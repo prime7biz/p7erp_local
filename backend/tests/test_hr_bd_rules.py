@@ -56,9 +56,10 @@ async def test_seed_patch_approve_and_overlap(db_session_integration):
         assert (await c.post(f"{URL}/rules/{rs_id}/approve")).status_code == 200
         assert (await c.patch(f"{URL}/rules/{rs_id}", json={"rules": {"casual_leave_days": 13}})).status_code == 409
 
-    # A second approved set with the same code and overlapping dates is refused.
+    # A second approved set that starts on the same day as the approved one is a real clash: refused.
+    # (A later start ends the earlier version the day before; see test_hr_bd_wage_schedule_version.py.)
     other = HrBdRuleSet(
-        tenant_id=tenant.id, code="BD-RMG", catalog_version="BD-RMG-2027.1", effective_from=date(2026, 1, 1),
+        tenant_id=tenant.id, code="BD-RMG", catalog_version="BD-RMG-2027.1", effective_from=date(2023, 12, 1),
         status="DRAFT", source_manifest_sha256="x" * 64, source_refs={}, rules_json={},
     )
     db.add(other)

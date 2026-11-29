@@ -8,12 +8,19 @@ import { money, todayIso, useAction, useEmployees, useLoad } from "@/components/
 import { SEPARATION_TYPE_LABELS } from "@/components/hr/bd/bdLabels";
 import { EmployeePicker } from "@/components/hr/bd/EmployeePicker";
 
-const GAP_TONE: Record<string, "green" | "red" | "amber"> = { ok: "green", below_minimum: "red", no_grade: "amber", no_salary_assignment: "amber" };
+const GAP_TONE: Record<string, "green" | "red" | "amber" | "gray"> = {
+  ok: "green",
+  below_minimum: "red",
+  no_grade: "amber",
+  no_salary_assignment: "amber",
+  exempt_management: "gray",
+};
 const GAP_LABEL: Record<string, string> = {
   ok: "OK",
   below_minimum: "Below minimum",
   no_grade: "No wage grade",
   no_salary_assignment: "No salary assignment",
+  exempt_management: "Management (exempt)",
 };
 
 function ResultBox({ result }: { result: Row | null }) {
@@ -65,6 +72,11 @@ export function ChecksTab() {
   return (
     <div className="space-y-4">
       <Messages error={error || wage.error} />
+      {wage.data?.truncated ? (
+        <Banner kind="warning">
+          Only {wage.data.employees.length} of {String(wage.data.total_active)} active employees are checked. Counts below may be incomplete.
+        </Banner>
+      ) : null}
       <Card
         title="Minimum wage check"
         description={`Compares each active employee's basic and gross with their Gazette grade. ${wage.data ? `${wage.data.gap_count} employee(s) need attention.` : ""}`}

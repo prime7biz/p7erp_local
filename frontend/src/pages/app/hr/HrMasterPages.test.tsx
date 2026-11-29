@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   listHrDesignations: vi.fn(),
   updateHrDepartment: vi.fn(),
   getHrDashboardData: vi.fn(),
+  getHrSalaryCost: vi.fn().mockResolvedValue({ allowed: false }),
   getHrSettings: vi.fn(),
   updateHrSettings: vi.fn(),
 }));

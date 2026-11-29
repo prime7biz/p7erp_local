@@ -2169,6 +2169,8 @@ A **temporary gate pass** lets someone without an ID card enter for a set time. 
 
 **Who uses it:** HR managers (\`hr.manpower.manage\` / \`hr.manpower.read\`); exception approvers need the explicit key \`hr.manpower.exception.approve\` (admin wildcards do **not** bypass).
 
+The **Sanctioned strength** tab shows a short **How to plan manpower** card with the three steps below. There is no separate manpower system: the same hub pages are used.
+
 ## Steps
 
 1. Open **Sanctioned strength** and set **Approved quota** per department + designation, or use **Seed from current** so today’s active headcount becomes the starting quota.
@@ -2201,7 +2203,7 @@ A **temporary gate pass** lets someone without an ID card enter for a set time. 
         "factory SMV",
         "operator helper ratio",
       ],
-      lastUpdated: "2026-11-19",
+      lastUpdated: "2026-11-29",
       relatedAppRoutes: [
         "/app/hr/manpower",
         "/app/hr/manpower/sanctioned",
@@ -2210,6 +2212,93 @@ A **temporary gate pass** lets someone without an ID card enter for a set time. 
         "/app/production/ie/line-balance",
       ],
       relatedArticleIds: ["hr-add-employee", "hr-overview", "hr-employee-workspace"],
+    },
+    {
+      id: "hr-salary-cost-wage-grades",
+      title: "Salary cost and Bangladesh wage grades (new schedule, move employees)",
+      summary:
+        "See the monthly salary bill and salary accrued to date on the HR dashboard, enter a new effective-dated wage schedule from the circular, then move employees to their new grade with a preview.",
+      estimatedMinutes: 9,
+      content: `## Overview
+
+Three things work together. Read them in this order:
+
+1. **Salary cost** on the HR dashboard (\`/app/hr\`): the money bill, read-only.
+2. **Current grades**: every worker needs a grade from the approved Gazette schedule (see **Set current grades for workers** in the Wage grades tab).
+3. **New wage schedule**: the figures from a new circular, entered by HR with an effective date, then moved to employees.
+
+**Who sees the money:** users with payroll manage permission (\`hr.payroll.manage\`). Other HR users do not see the salary cost banner.
+
+## Read the salary cost
+
+1. Open **HR** (\`/app/hr\`). The **Salary cost** card sits above the KPI tiles.
+2. **Monthly salary bill** (bold) = the full monthly gross of active employees who have a salary.
+3. **Accrued salary to date** = each salary pro-rated by the days employed so far this month, up to the date you are logged in.
+4. **Overtime + allowances to date** = approved overtime, approved or paid allowances and production bonuses this month so far. Pending items are not counted.
+5. **Needs attention** = active employees with no salary structure. They are counted but not costed.
+6. Open **Breakdown by department and grade** for the split.
+
+> **Tip:** The card is read-only. Nothing is posted and no payroll is changed.
+
+## Set current grades for workers
+
+1. Open **Bangladesh Rules** (\`/app/hr/bangladesh-rules?tab=grades\`) → **Wage grades**.
+2. The first card, **Set current grades for workers**, suggests a grade for each designation (for example Helper → W-G4, Sewing Operator → W-G2).
+3. Confirm each row. Management and office roles can be marked **Exempt (Management / Outside Wage Board)**; they do not get a Gazette grade.
+4. Use the bulk **Assign grades** action only after checking the preview.
+
+## Enter a new wage schedule from the circular
+
+1. In **Wage grades**, open **New wage schedule (from the circular)**. The rows start from the latest approved schedule, so you only change what the circular changes.
+2. Type the figures exactly as printed in the circular for each grade (W-G1 to W-G4, E-G1 to E-G4 and the apprentice rows). The app does not pre-fill unofficial numbers.
+3. Check **Adds up to** on each row: gross = basic + house rent + medical + transport + food + other allowance.
+4. Choose the **Effective from** date. It must be the **1st of a month** and later than the latest approved schedule. Enter the **circular reference**.
+5. Click **Save as draft**. Check it, then click **Approve** on the draft.
+6. Approval ends the previous schedule the day before the new date. The old figures are not changed.
+
+> **Warning:** A schedule is refused when grades are missing, out of order (for example W-G2 paying more than W-G1), or when the date is not the 1st of a month.
+
+## Move employees to the new grade
+
+1. In the same tab, open **Move employees to a new wage schedule**. It is available once a new schedule is approved.
+2. Click **Preview who moves**. Each row shows the current and new basic pay, and a reason:
+   - **Move to the new grade**: the grade changes from the effective date.
+   - **Already on this schedule**: nothing to do.
+   - **No salary structure. Set a salary first.**: add the salary structure first (Employment & Salary).
+   - **Leaves before the new schedule starts**: skipped.
+   - **No wage grade on record. Choose one.** or **Grade W-G2 is not in the new schedule**: skipped until the grade is fixed.
+3. Pay never goes down. If the current basic is already above the new minimum, the employee is not changed.
+4. Tick the rows, choose the grade, and click **Move N employee(s)**. Confirm the message.
+5. Running it again creates nothing new (the request is idempotent).
+6. If the result lists **stale payroll runs**, recalculate those runs before you finalize them.
+
+> **Tip:** Keep the effective date on the 1st of a month. Payroll uses one salary for a whole month, so mid-month changes are not pro-rated.
+
+## Common problems
+
+- **"Approve the official schedule first"** → approve the base Bangladesh schedule before you enter a new one.
+- **"Must be after …"** → choose a later effective date.
+- **Move button is greyed out** → choose a grade in the preview first.
+- **No preview rows** → the schedule has no approved version, or there are no active employees.`,
+      tags: ["HR", "salary", "wage grades", "Bangladesh", "payroll", "RMG"],
+      keywords: [
+        "salary cost",
+        "monthly salary bill",
+        "accrued salary",
+        "salary to date",
+        "wage schedule",
+        "wage grade",
+        "gazette",
+        "circular",
+        "effective date",
+        "move employees",
+        "W-G1",
+        "E-G1",
+        "exempt management",
+      ],
+      lastUpdated: "2026-11-29",
+      relatedAppRoutes: ["/app/hr", "/app/hr/bangladesh-rules"],
+      relatedArticleIds: ["hr-overview", "hr-pay-setup", "hr-manpower-control"],
     },
   ],
 };

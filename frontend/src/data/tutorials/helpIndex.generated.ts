@@ -1339,6 +1339,15 @@ export const tutorialHelpIndex: TutorialHelpEntry[] = [
     ]
   },
   {
+    "id": "hr-salary-cost-wage-grades",
+    "title": "Salary cost and Bangladesh wage grades (new schedule, move employees)",
+    "summary": "See the monthly salary bill and salary accrued to date on the HR dashboard, enter a new effective-dated wage schedule from the circular, then move employees to their new grade with a preview.",
+    "relatedAppRoutes": [
+      "/app/hr",
+      "/app/hr/bangladesh-rules"
+    ]
+  },
+  {
     "id": "hr-pay-overview",
     "title": "Payroll module map — how monthly salary works",
     "summary": "One-page map of every Payroll screen in the HR menu, the order to use them in, and who does each step.",

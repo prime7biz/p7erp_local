@@ -4,6 +4,7 @@ import { api, type HrDashboardData } from "@/api/client";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
 import { listPageErrorClass, listPageRootClass, listPageToolbarButtonClass } from "@/components/app/listPageLayout";
 import { KpiCard } from "@/components/hr/HrListParts";
+import { SalaryCostBanner } from "@/components/hr/SalaryCostBanner";
 import { useAuth } from "@/context/AuthContext";
 
 const PREFIX = "/app/hr";
@@ -128,6 +129,9 @@ export function HrDashboardPage() {
       />
 
       {error && <div className={listPageErrorClass}>{error}</div>}
+
+      {/* Payroll money: shown only to users the server allows (otherwise the banner renders nothing) */}
+      <SalaryCostBanner />
 
       {loading && !data ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" aria-busy="true" aria-label="Loading dashboard">

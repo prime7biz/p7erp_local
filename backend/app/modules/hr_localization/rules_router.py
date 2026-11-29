@@ -35,6 +35,7 @@ from app.modules.audit.service import log_action
 from app.modules.hr_localization import bd_calculations as calc
 from app.modules.hr_localization.employee_pay import employee_or_404, pay_snapshot
 from app.modules.hr_localization.enforcement_flags import ENFORCEMENT_FLAGS, enforcement_state
+from app.modules.hr_localization.wage_schedule_service import end_previous_version_on_approval
 from app.modules.hr_localization.rules_service import (
     approve,
     assert_no_overlap,
@@ -190,6 +191,8 @@ async def approve_rule_set(
         rs = await rule_set_or_404(db, tenant_id, rule_set_id, lock=True)
         if rs.status != "DRAFT":
             raise HTTPException(status_code=409, detail=f"Rule set is {rs.status}")
+        # A later schedule ends the one approved version before it (day before start); rate rows never change.
+        await end_previous_version_on_approval(db, tenant_id, rs, user_id)
         await assert_no_overlap(db, rs)
         approve(rs, user_id)
         await log_action(
@@ -388,6 +391,11 @@ async def preview_minimum_wage(
     await _payroll_manage(db, user, tenant.id)
     day = as_of or today_local(tenant)
     eff, rates = await _rules_and_rates(db, tenant.id, day)
+    total_active = (
+        await db.execute(
+            select(func.count()).select_from(Employee).where(Employee.tenant_id == tenant.id, Employee.is_active.is_(True))
+        )
+    ).scalar_one()
     employees = (
         await db.execute(
             select(Employee).where(Employee.tenant_id == tenant.id, Employee.is_active.is_(True)).order_by(Employee.employee_code).limit(limit)
@@ -400,6 +408,7 @@ async def preview_minimum_wage(
             "employee_id": emp.id,
             "employee_code": emp.employee_code,
             "name": " ".join(p for p in (emp.first_name, emp.last_name) if p),
+            "employee_category": emp.employee_category,
             "basic": str(snap.basic),
             "gross": str(snap.gross),
             "structure_code": snap.structure_code,
@@ -409,7 +418,11 @@ async def preview_minimum_wage(
             "shortfall_basic": "0.00",
             "shortfall_gross": "0.00",
         }
-        if snap.assignment_id is None:
+        is_management = (emp.employee_category or "").strip().upper() == "MANAGEMENT"
+        if snap.wage_rate is None and is_management:
+            # Management / office roles sit outside the Gazette worker schedule (HR decision 2026-11-29).
+            row["status"] = "exempt_management"
+        elif snap.assignment_id is None:
             row["status"] = "no_salary_assignment"
         elif snap.wage_rate is None:
             row["status"] = "no_grade"
@@ -419,10 +432,18 @@ async def preview_minimum_wage(
             row["shortfall_basic"], row["shortfall_gross"] = str(calc.money(sb)), str(calc.money(sg))
             if sb > 0 or sg > 0:
                 row["status"] = "below_minimum"
-        if row["status"] != "ok":
+        if row["status"] not in ("ok", "exempt_management"):
             gaps += 1
         rows.append(row)
-    return {**_meta(eff), "as_of": day.isoformat(), "employees": rows, "gap_count": gaps}
+    return {
+        **_meta(eff),
+        "as_of": day.isoformat(),
+        "employees": rows,
+        "gap_count": gaps,
+        "total_active": total_active,
+        "limit": limit,
+        "truncated": total_active > len(rows),
+    }
 
 
 @router.get("/rules/preview/overtime")

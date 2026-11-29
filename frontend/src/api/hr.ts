@@ -34,6 +34,7 @@ import type {
   HrComplianceRequirement,
   HrComplianceScore,
   HrDashboardData,
+  HrSalaryCostData,
   HrDepartmentCreate,
   HrDepartmentDeleteImpact,
   HrDepartmentResponse,
@@ -322,6 +323,9 @@ export const hrApi = {
   },
   async getHrDashboardData(): Promise<HrDashboardData> {
     return request<HrDashboardData>("/api/v1/hr/dashboard-data");
+  },
+  async getHrSalaryCost(): Promise<HrSalaryCostData> {
+    return request<HrSalaryCostData>("/api/v1/hr/dashboard/salary-cost");
   },
   async listHrSections(params?: { active_only?: boolean }): Promise<HrSectionResponse[]> {
     const q = new URLSearchParams();

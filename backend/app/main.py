@@ -57,6 +57,7 @@ from app.modules.job_work.router import router as job_work_router
 from app.modules.material_control.router import router as material_control_router
 from app.modules.material_control.allocation_router import router as material_control_ops_router
 from app.modules.hr.router import router as hr_router
+from app.modules.hr.salary_cost_router import router as hr_salary_cost_router
 from app.modules.hr.compensation_router import router as hr_compensation_router
 from app.modules.hr.onboarding_router import router as hr_onboarding_router
 from app.modules.hr_change_requests.router import router as hr_change_requests_router
@@ -401,6 +402,11 @@ app.include_router(
 )
 app.include_router(
     hr_router,
+    prefix=settings.api_v1_prefix,
+    dependencies=[Depends(require_internal_permission("hr.access"))],
+)
+app.include_router(
+    hr_salary_cost_router,
     prefix=settings.api_v1_prefix,
     dependencies=[Depends(require_internal_permission("hr.access"))],
 )

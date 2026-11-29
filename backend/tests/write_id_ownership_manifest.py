@@ -53,6 +53,11 @@ MANIFEST: dict[str, dict[str, str]] = {
         'interest_counterpart_account_id': 'reviewed: ensure_owned via validate_interest_policy',
         'parent_account_id': 'handler-calls-ensure_owned',
     },
+    'PATCH /api/v1/finance/sub-accounts/{sub_account_id}': {
+        'customer_id': 'reviewed: ensure_owned Customer',
+        'employee_id': 'reviewed: ensure_owned Employee',
+        'vendor_id': 'reviewed: ensure_owned Vendor',
+    },
     'PATCH /api/v1/finance/tax-ledgers/{ledger_id}': {
         'chart_account_id': 'unreviewed',
     },
@@ -463,11 +468,6 @@ MANIFEST: dict[str, dict[str, str]] = {
         'lines[].account_id': 'handler-calls-ensure_owned',
         'lines[].cost_center_id': 'handler-calls-ensure_owned',
     },
-    'PATCH /api/v1/finance/sub-accounts/{sub_account_id}': {
-        'customer_id': 'reviewed: ensure_owned Customer',
-        'employee_id': 'reviewed: ensure_owned Employee',
-        'vendor_id': 'reviewed: ensure_owned Vendor',
-    },
     'POST /api/v1/finance/chart-of-accounts': {
         'group_id': 'handler-calls-ensure_owned',
         'interest_counterpart_account_id': 'reviewed: ensure_owned via validate_interest_policy',
@@ -522,6 +522,11 @@ MANIFEST: dict[str, dict[str, str]] = {
         'items[].stock_item_id': 'unreviewed',
         'to_godown_id': 'unreviewed',
     },
+    'POST /api/v1/finance/sub-accounts': {
+        'customer_id': 'reviewed: ensure_owned Customer',
+        'employee_id': 'reviewed: ensure_owned Employee',
+        'vendor_id': 'reviewed: ensure_owned Vendor',
+    },
     'POST /api/v1/finance/tax-ledgers': {
         'chart_account_id': 'unreviewed',
     },
@@ -550,11 +555,6 @@ MANIFEST: dict[str, dict[str, str]] = {
     'POST /api/v1/finance/voucher-entry-assist/narration': {
         'exclude_voucher_id': 'unreviewed',
         'lines[].account_id': 'unreviewed',
-    },
-    'POST /api/v1/finance/sub-accounts': {
-        'customer_id': 'reviewed: ensure_owned Customer',
-        'employee_id': 'reviewed: ensure_owned Employee',
-        'vendor_id': 'reviewed: ensure_owned Vendor',
     },
     'POST /api/v1/finance/vouchers': {
         'bank_reconciliation_id': 'handler-calls-ensure_owned',
@@ -666,6 +666,14 @@ MANIFEST: dict[str, dict[str, str]] = {
     'POST /api/v1/hr/leave/requests': {
         'employee_id': 'unreviewed',
         'leave_type_id': 'unreviewed',
+    },
+    'POST /api/v1/hr/localization/bd-rmg/grade-sort/apply': {
+        'items[].employee_id': 'reviewed: grade_sort_service.apply_items loads Employee with tenant_id filter (404 if missing), test_hr_bd_grade_sort.py::test_apply_refuses_another_tenants_employee_and_grade',
+        'items[].wage_rate_id': 'reviewed: grade_sort_service.apply_items loads HrBdWageScheduleRate with tenant_id filter (404 if missing), test_hr_bd_grade_sort.py::test_apply_refuses_another_tenants_employee_and_grade',
+    },
+    'POST /api/v1/hr/localization/bd-rmg/rules/{rule_set_id}/apply': {
+        'items[].employee_id': 'reviewed: wage_schedule_apply_service.apply_items loads Employee with tenant_id filter (404 if missing), test_hr_bd_wage_schedule_apply.py::test_another_tenant_cannot_apply_this_schedule',
+        'items[].wage_rate_id': 'reviewed: rate must be one of rates_of(target rule set) which filters by tenant_id (404 otherwise), test_hr_bd_wage_schedule_apply.py::test_a_grade_from_another_schedule_is_refused',
     },
     'POST /api/v1/hr/localization/bd-rmg/maternity-cases': {
         'employee_id': 'unreviewed',

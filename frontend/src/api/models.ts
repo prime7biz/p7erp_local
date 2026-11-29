@@ -1180,6 +1180,41 @@ export interface HrDashboardData {
   today_attendance_rate_percent: number;
 }
 
+/** Read-only salary bill and month-to-date accrual (`GET /hr/dashboard/salary-cost`). Money is a 4-dp string. */
+export interface HrSalaryCostBucket {
+  name: string;
+  headcount: number;
+  monthly_salary: string;
+  accrued_salary: string;
+  overtime_to_date: string;
+  allowances_to_date: string;
+}
+
+export interface HrSalaryCostData {
+  allowed: boolean;
+  as_of?: string;
+  month_start?: string;
+  days_in_month?: number;
+  days_elapsed?: number;
+  rule_set_status?: string | null;
+  headcount_active?: number;
+  headcount_costed?: number;
+  headcount_without_salary?: number;
+  truncated?: boolean;
+  totals?: {
+    monthly_salary_bill: string;
+    monthly_basic_bill: string;
+    accrued_salary_to_date: string;
+    accrued_basic_to_date: string;
+    overtime_to_date: string;
+    allowances_to_date: string;
+    overtime_and_allowances_to_date: string;
+  };
+  by_department?: HrSalaryCostBucket[];
+  by_grade?: HrSalaryCostBucket[];
+  basis?: string;
+}
+
 export interface HrSectionResponse {
   id: number;
   tenant_id: number;

@@ -13,6 +13,7 @@ import { HrPageHeader } from "@/components/hr/HrPageHeader";
 import { HrRowActions } from "@/components/hr/kit/HrRowActions";
 import type { HrRowAction } from "@/components/hr/kit/rowActions";
 import { logApiError } from "@/utils/logApiError";
+import { ManpowerSteps } from "@/pages/app/hr/manpower/ManpowerSteps";
 
 type FormState = {
   department_id: string;
@@ -147,6 +148,8 @@ export function HrManpowerSanctionedPage() {
         title="Sanctioned strength"
         description="Approved manpower quota by department and designation, compared with people currently employed (active)."
       />
+
+      <ManpowerSteps />
 
       {error ? <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
       {info ? <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{info}</p> : null}

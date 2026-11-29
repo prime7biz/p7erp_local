@@ -11,6 +11,63 @@ const HR = "/api/v1/hr";
 
 export type Row = Record<string, unknown>;
 
+export type GradeSortAction = "GRADE" | "MANAGEMENT_EXEMPT" | "SKIP" | "HAS_GRADE";
+
+export interface GradeSortRow {
+  employee_id: number;
+  employee_code: string;
+  name: string;
+  designation: string | null;
+  employee_category: string | null;
+  current_grade: string | null;
+  current_grade_source: string | null;
+  structure_code: string | null;
+  structure_grade: string | null;
+  basic: string;
+  gross: string;
+  suggested_action: GradeSortAction;
+  suggested_wage_rate_id: number | null;
+  suggested_rate_code: string | null;
+  reason: string;
+  start_date: string | null;
+  grade_structure_mismatch: boolean;
+}
+
+export interface GradeSortGrade {
+  id: number;
+  rate_code: string;
+  schedule_class: string;
+  basic: string;
+  gross: string;
+  effective_from: string;
+}
+
+export interface GradeSortPreview {
+  as_of: string;
+  rule_set_id: number | null;
+  rule_set_effective_from: string | null;
+  rule_set_status: string | null;
+  total_active: number;
+  limit: number;
+  truncated: boolean;
+  counts: Record<string, number>;
+  grades: GradeSortGrade[];
+  rows: GradeSortRow[];
+}
+
+export interface GradeSortItemInput {
+  employee_id: number;
+  action: "GRADE" | "MANAGEMENT_EXEMPT" | "SKIP";
+  wage_rate_id?: number | null;
+}
+
+export interface GradeSortApplyResult {
+  request_id: string;
+  assigned: string[];
+  management_exempt: string[];
+  skipped: string[];
+}
+
 export interface BdPresetItem {
   area: string;
   code: string;
@@ -57,6 +114,7 @@ export interface BdRuleSet {
   effective_to: string | null;
   status: "DRAFT" | "APPROVED" | "RETIRED";
   rules_json: Record<string, unknown>;
+  source_refs?: Record<string, unknown>;
   approved_at: string | null;
   rates?: BdWageRate[];
 }
@@ -73,9 +131,64 @@ export interface BdWageRate {
   medical: string;
   transport: string;
   food: string;
+  other_allowance?: string;
   gross: string;
   apprentice_months: number | null;
   source_page: string;
+}
+
+/** One grade of a new wage schedule version: every figure is typed by HR from the circular. */
+export interface WageScheduleRateRow {
+  rate_code: string;
+  basic: string;
+  house_rent: string;
+  medical: string;
+  transport: string;
+  food: string;
+  gross: string;
+}
+
+export interface WageScheduleVersionInput {
+  effective_from: string;
+  circular_reference: string;
+  rates: WageScheduleRateRow[];
+}
+
+export interface WageApplyRow {
+  employee_id: number;
+  employee_code: string;
+  name: string;
+  current_grade: string | null;
+  current_basic: string;
+  current_gross: string;
+  target_wage_rate_id: number | null;
+  target_grade: string | null;
+  start_date: string;
+  new_basic: string | null;
+  new_gross: string | null;
+  above_new_minimum: boolean;
+  suggested_action: "APPLY" | "SKIP";
+  reason: string | null;
+}
+
+export interface WageApplyPreview {
+  rule_set_id: number;
+  catalog_version: string;
+  effective_from: string;
+  as_of: string;
+  total_active: number;
+  limit: number;
+  truncated: boolean;
+  counts: Record<string, number>;
+  grades: { id: number; rate_code: string; basic: string; gross: string }[];
+  rows: WageApplyRow[];
+}
+
+export interface WageApplyResult {
+  request_id: string;
+  applied: string[];
+  skipped: string[];
+  stale_payroll_runs: number;
 }
 
 function qs(params: Record<string, string | number | boolean | null | undefined>): string {
@@ -101,10 +214,22 @@ export const hrBangladeshApi = {
     request<BdRuleSet>(`${BD}/rules/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   bdApproveRuleSet: (id: number) => post<BdRuleSet>(`${BD}/rules/${id}/approve`),
   bdRetireRuleSet: (id: number) => post<BdRuleSet>(`${BD}/rules/${id}/retire`),
+  // New wage schedule version (HR figures) + bulk move of employees
+  bdCreateWageSchedule: (body: WageScheduleVersionInput) => post<BdRuleSet>(`${BD}/rules/new-version`, body),
+  bdUpdateWageScheduleDraft: (id: number, body: { circular_reference: string; rates: WageScheduleRateRow[] }) =>
+    request<BdRuleSet>(`${BD}/rules/${id}/draft`, { method: "PUT", body: JSON.stringify(body) }),
+  bdWageApplyPreview: (id: number, limit = 2000) => request<WageApplyPreview>(`${BD}/rules/${id}/apply-preview${qs({ limit })}`),
+  bdWageApply: (
+    id: number,
+    body: { request_id: string; items: { employee_id: number; action: "APPLY" | "SKIP"; wage_rate_id?: number | null }[] },
+  ) => post<WageApplyResult>(`${BD}/rules/${id}/apply`, body),
   bdEnforcement: () => request<{ flags: Record<string, boolean>; approved_rule_set: BdRuleSet | null }>(`${BD}/enforcement`),
   bdSetEnforcement: (flags: Record<string, boolean>) =>
     request<{ flags: Record<string, boolean> }>(`${BD}/enforcement`, { method: "PUT", body: JSON.stringify({ flags }) }),
-  bdPreviewMinimumWage: () => request<{ employees: Row[]; gap_count: number; warnings: string[]; source: string }>(`${BD}/rules/preview/minimum-wage`),
+  bdPreviewMinimumWage: (limit = 2000) =>
+    request<{ employees: Row[]; gap_count: number; warnings: string[]; source: string; total_active?: number; truncated?: boolean }>(
+      `${BD}/rules/preview/minimum-wage${qs({ limit })}`,
+    ),
   bdPreviewServiceBenefit: (p: { employee_id: number; separation_type: string; separation_date: string }) =>
     request<Row>(`${BD}/rules/preview/service-benefit${qs(p)}`),
   bdPreviewMaternity: (p: { employee_id: number; expected_delivery_date: string; surviving_children: number }) =>
@@ -113,6 +238,9 @@ export const hrBangladeshApi = {
 
   bdWageAssignments: (employee_id?: number) => request<Row[]>(`${BD}/wage-assignments${qs({ employee_id })}`),
   bdAssignWage: (body: { employee_id: number; wage_rate_id: number; effective_from: string }) => post<Row>(`${BD}/wage-assignments`, body),
+  bdGradeSortPreview: (limit = 2000) => request<GradeSortPreview>(`${BD}/grade-sort/preview${qs({ limit })}`),
+  bdGradeSortApply: (body: { request_id: string; items: GradeSortItemInput[] }) =>
+    post<GradeSortApplyResult>(`${BD}/grade-sort/apply`, body),
   bdMaternityCases: () => request<Row[]>(`${BD}/maternity-cases`),
   bdCreateMaternity: (body: { employee_id: number; expected_delivery_date: string; surviving_children: number }) =>
     post<Row>(`${BD}/maternity-cases`, body),

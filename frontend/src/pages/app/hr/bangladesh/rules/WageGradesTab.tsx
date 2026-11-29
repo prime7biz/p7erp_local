@@ -5,6 +5,9 @@ import { KitTable } from "@/components/hr/bd/BdKitTable";
 import { Banner, Card, Field, Messages, btnPrimary, inputCls } from "@/components/hr/bd/BdUi";
 import { employeeLabel, money, todayIso, useAction, useEmployees, useLoad } from "@/components/hr/bd/bdHooks";
 import { EmployeePicker } from "@/components/hr/bd/EmployeePicker";
+import { GradeSortCard } from "./GradeSortCard";
+import { NewWageScheduleCard } from "./NewWageScheduleCard";
+import { WageBulkApplyCard } from "./WageBulkApplyCard";
 
 export function WageGradesTab() {
   const employees = useEmployees();
@@ -25,6 +28,9 @@ export function WageGradesTab() {
 
   return (
     <div className="space-y-4">
+      <GradeSortCard />
+      <NewWageScheduleCard />
+      <WageBulkApplyCard />
       <Messages error={error || list.error || rates.error} notice={notice} />
       {rates.data && rates.data.length === 0 ? <Banner kind="warning">Approve a rule set first; grades come from the approved Gazette schedule.</Banner> : null}
       <Card title="Assign wage grade" description="The grade decides the legal minimum basic and gross for this employee from the given date.">

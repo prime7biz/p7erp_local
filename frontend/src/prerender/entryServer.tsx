@@ -15,6 +15,8 @@ import { AppRouter } from "@/app/router";
 import { Seo } from "@/components/Seo";
 import { AppRoot } from "@/AppRoot";
 import { LoginPrerenderSummary } from "@/prerender/LoginPrerenderSummary";
+import { FormPagePrerenderSummary } from "@/prerender/FormPagePrerenderSummary";
+import { FORM_PAGE_SUMMARIES } from "@/prerender/formPageSummaries";
 
 /** Which lazy public routes the last page rendered (written into the HTML for hydration preloading). */
 export { renderedRouteIds, resetRenderedRouteIds } from "@/app/lazyRoute";
@@ -32,8 +34,9 @@ export function headElement(pathname: string, helmetContext: object): ReactEleme
 
 /**
  * Head tags plus the page body. For /login the body is a static, form-free summary (LoginPrerenderSummary)
- * because the real login page is client-only; every other page renders exactly as the public route does
- * on first load (swap mode).
+ * because the real login page is client-only. Pages with a form (FORM_PAGE_SUMMARIES) get the same kind of
+ * static copy so search engines do not see an empty page. Every other page renders exactly as the public
+ * route does on first load (swap mode).
  */
 export function pageElement(pathname: string, helmetContext: object): ReactElement {
   if (pathname === "/login") {
@@ -42,6 +45,17 @@ export function pageElement(pathname: string, helmetContext: object): ReactEleme
         <StaticRouter location={pathname}>
           <Seo />
           <LoginPrerenderSummary />
+        </StaticRouter>
+      </HelmetProvider>
+    );
+  }
+  const formSummary = FORM_PAGE_SUMMARIES[pathname];
+  if (formSummary) {
+    return (
+      <HelmetProvider context={helmetContext}>
+        <StaticRouter location={pathname}>
+          <Seo />
+          <FormPagePrerenderSummary summary={formSummary} />
         </StaticRouter>
       </HelmetProvider>
     );

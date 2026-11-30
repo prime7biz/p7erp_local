@@ -34,16 +34,11 @@ export const PUBLIC_MARKETING_PATHS: readonly string[] = [
 ];
 
 /**
- * Indexable pages that get head tags only, no pre-rendered body (scripts/inject-static-route-html.ts):
- * pages outside the public layout, and pages with forms (text typed before the app takes over would be lost).
- * Keep in sync with HEAD_ONLY in scripts/verify-seo-build.mjs.
+ * Indexable pages that get head tags only, no pre-rendered body (scripts/inject-static-route-html.ts).
+ * Pages with forms are NOT listed here: they get a static, form-free summary (src/prerender/formPageSummaries.ts),
+ * so search engines read real text. Keep in sync with HEAD_ONLY in scripts/verify-seo-build.mjs.
  */
-export const PRERENDER_HEAD_ONLY_PATHS: ReadonlySet<string> = new Set([
-  "/signup",
-  "/contact",
-  "/book-demo",
-  "/roi-calculator",
-]);
+export const PRERENDER_HEAD_ONLY_PATHS: ReadonlySet<string> = new Set<string>();
 
 /** Valid single-segment paths under /legal/... */
 export const LEGAL_DOC_SEGMENTS: ReadonlySet<string> = new Set([

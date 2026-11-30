@@ -15,6 +15,11 @@ from app.main import app
 EXCEPTIONS: dict[str, tuple[int, str]] = {
     "/api/v1/reports/customer-performance": (10000, "documented report cap (Finding #3, reports/router.py)"),
     "/api/v1/hr/localization/bd-rmg/rules/preview/minimum-wage": (2000, "whole-workforce compliance preview"),
+    "/api/v1/hr/localization/bd-rmg/grade-sort/preview": (2000, "whole-workforce read-only grade-sort preview (PREVIEW_EMPLOYEE_CAP)"),
+    "/api/v1/hr/localization/bd-rmg/rules/{rule_set_id}/apply-preview": (
+        2000,
+        "whole-workforce read-only wage-schedule apply preview (PREVIEW_EMPLOYEE_CAP)",
+    ),
 }
 # Named heavy-list caps from app.common.pagination (Finding #3) used by HR and other heavy lists.
 NAMED_CAPS = {HR_LIST_MAX_LIMIT, HR_REPORT_SUB_MAX}

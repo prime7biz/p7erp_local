@@ -39,7 +39,6 @@ export const PUBLIC_MARKETING_PATHS: readonly string[] = [
  * Keep in sync with HEAD_ONLY in scripts/verify-seo-build.mjs.
  */
 export const PRERENDER_HEAD_ONLY_PATHS: ReadonlySet<string> = new Set([
-  "/login",
   "/signup",
   "/contact",
   "/book-demo",

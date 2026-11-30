@@ -19,6 +19,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
+import { HERO_IMAGE_PNG_SRC, HERO_IMAGE_SIZES, HERO_IMAGE_WEBP_SRCSET } from "@/config/heroImage";
 import { customerLogos, industrySegments, testimonials } from "@/data/marketing/socialProof";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -156,13 +157,9 @@ export function HeroEnhancedSection() {
             <DemoVideoDialog open={demoOpen} onClose={() => setDemoOpen(false)} />
           </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.6, ease: "easeOut" }}
-            className="relative order-1 lg:order-2"
-          >
+          {/* Not a motion.div with an opacity:0 start: the hero image is the LCP element and must be visible in the
+              pre-rendered HTML (opacity:0 would hide it until JavaScript runs). */}
+          <div className="relative order-1 lg:order-2">
             <div className="rounded-xl border border-border bg-surface-raised/5 shadow-2xl overflow-hidden">
               <div className="rounded-xl overflow-hidden bg-gray-900/90 border border-border/50">
                 <div className="h-8 sm:h-10 border-b border-border/50 bg-gray-900/80 px-3 sm:px-4 flex items-center gap-2">
@@ -173,9 +170,9 @@ export function HeroEnhancedSection() {
                 </div>
                 <div className="relative aspect-video sm:aspect-[16/10] bg-gradient-to-br from-gray-900 to-gray-900">
                   <picture className="contents">
-                    <source srcSet="/images/prime7-dashboard.webp" type="image/webp" />
+                    <source srcSet={HERO_IMAGE_WEBP_SRCSET} sizes={HERO_IMAGE_SIZES} type="image/webp" />
                     <img
-                      src="/images/prime7-dashboard.png"
+                      src={HERO_IMAGE_PNG_SRC}
                       alt="Prime7 ERP home dashboard with approvals, TNA, alerts and order KPIs"
                       className="absolute inset-0 w-full h-full object-cover object-top"
                       loading="eager"
@@ -209,7 +206,7 @@ export function HeroEnhancedSection() {
               </div>
               <p className="min-w-0 text-sm font-semibold text-white">Real product screen, demo data</p>
             </motion.div>
-          </motion.div>
+          </div>
         </div>
       </div>
     </section>

@@ -51,24 +51,41 @@ export async function promptInstall(): Promise<InstallOutcome> {
   return choice.outcome;
 }
 
+/**
+ * The helpers below also run during the build-time pre-render (Node, no `window` or `navigator`).
+ * Without a browser they return the safe answer instead of throwing.
+ */
+function browserWindow(): Window | undefined {
+  return typeof window === "undefined" ? undefined : window;
+}
+
+function browserNavigator(): Navigator | undefined {
+  return typeof navigator === "undefined" ? undefined : navigator;
+}
+
 /** True when this page is running as the installed home-screen app (no browser bars). */
-export function isRunningAsInstalledApp(win: Window = window): boolean {
-  const standaloneMedia = typeof win.matchMedia === "function" && win.matchMedia("(display-mode: standalone)").matches;
-  const iosStandalone = (win.navigator as Navigator & { standalone?: boolean }).standalone === true;
+export function isRunningAsInstalledApp(win?: Window): boolean {
+  const target = win ?? browserWindow();
+  if (!target) return false;
+  const standaloneMedia = typeof target.matchMedia === "function" && target.matchMedia("(display-mode: standalone)").matches;
+  const iosStandalone = (target.navigator as Navigator & { standalone?: boolean } | undefined)?.standalone === true;
   return standaloneMedia || iosStandalone;
 }
 
 type NavigatorLike = Pick<Navigator, "userAgent" | "platform" | "maxTouchPoints">;
 
-export function detectInstallPlatform(nav: NavigatorLike = navigator): InstallPlatform {
-  if (isAppleMobileDevice(nav)) return "ios";
-  if (/Android/i.test(nav.userAgent || "")) return "android";
+export function detectInstallPlatform(nav?: NavigatorLike): InstallPlatform {
+  const source = nav ?? browserNavigator();
+  if (!source) return "desktop";
+  if (isAppleMobileDevice(source)) return "ios";
+  if (/Android/i.test(source.userAgent || "")) return "android";
   return "desktop";
 }
 
 /** Chrome, Firefox, Edge or Opera on iPhone: Add to Home Screen is easiest from Safari. */
-export function isIosOtherBrowser(userAgent: string = navigator.userAgent): boolean {
-  return /CriOS|FxiOS|EdgiOS|OPiOS/.test(userAgent);
+export function isIosOtherBrowser(userAgent?: string): boolean {
+  const ua = userAgent ?? browserNavigator()?.userAgent ?? "";
+  return /CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
 }
 
 function subscribe(listener: () => void): () => void {

@@ -40,6 +40,27 @@ Then:
 - Share a module page link in WhatsApp or LinkedIn and check that the preview shows the right title and image (LinkedIn
   [Post Inspector](https://www.linkedin.com/post-inspector/) refreshes its cache).
 
+### 3a. Re-indexing checklist for `/` and `/login` (brand search fix)
+
+Use this after the release that fixes "prime7erp" search (homepage pre-render was broken when the installable app was
+on, so Google saw an empty homepage; `/login` was head-only and now has a readable summary).
+
+1. **Before deploy:** nothing to change in Search Console. The sitemap already lists `/` and `/login`
+   (`/login` priority is now 0.8).
+2. **After deploy, check the live HTML** (must show the text, not an empty shell):
+   ```bash
+   curl -s https://prime7erp.com/ | grep -c "<h1"                      # expect 1
+   curl -s https://prime7erp.com/login | grep -E "<h1|Prime7ERP Login"  # expect the h1 text
+   ```
+3. In Search Console → **URL Inspection** → enter `https://prime7erp.com/` → **Test live URL** → check the **HTML** tab
+   shows the H1 and the title "Prime7 ERP". Click **Request indexing**.
+4. Repeat step 3 for `https://prime7erp.com/login` (title "Prime7ERP Login – Prime7 ERP"). Click **Request indexing**.
+5. In **Sitemaps**, re-submit `https://prime7erp.com/sitemap.xml` so Google reads the new `/login` priority.
+6. Check **Pages** (Indexing) in 1–2 weeks: `/` and `/login` should move to "Indexed". Search `site:prime7erp.com`
+   and `prime7erp login` to confirm; new results can take days to weeks.
+7. Brand queries ("prime7erp", "prime7erp login") are checked in **Performance** → filter by query. Google decides the
+   address shown under a result; the `alternateName` brand data on `/` helps but does not force it.
+
 ## 4. What to monitor (weekly for the first 8 weeks)
 
 | Report | Look for |

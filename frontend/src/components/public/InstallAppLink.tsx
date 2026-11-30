@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Download, Smartphone } from "lucide-react";
 import { trackEvent } from "@/lib/analytics";
@@ -20,11 +21,24 @@ function shouldOfferApp(): boolean {
 }
 
 /**
+ * Browser checks run only after mount. The build-time pre-render (Node) and the first browser render
+ * therefore both show no install link, so the pre-rendered HTML never depends on the visitor's device.
+ */
+function useOfferAfterMount(): boolean {
+  const [offer, setOffer] = useState(false);
+  useEffect(() => {
+    setOffer(shouldOfferApp());
+  }, []);
+  return offer;
+}
+
+/**
  * Shortcut to the "Install the mobile app" page. Hidden when the mobile app is switched off
  * (VITE_PWA_ENABLED), on iPhone / iPad, or when the page already runs as the installed app.
  */
 export function InstallAppLink({ from, label = "Get the mobile app", className }: Props) {
-  if (!shouldOfferApp()) return null;
+  const offer = useOfferAfterMount();
+  if (!offer) return null;
   return (
     <Link
       to={INSTALL_PAGE_PATH}
@@ -39,7 +53,8 @@ export function InstallAppLink({ from, label = "Get the mobile app", className }
 
 /** Direct download of the Android app file (APK). Hidden until VITE_ANDROID_APK_URL is set. */
 export function AndroidApkLink({ from, label = "Download Android app", className }: Props) {
-  if (!shouldOfferApp() || !ANDROID_APK_URL) return null;
+  const offer = useOfferAfterMount();
+  if (!offer || !ANDROID_APK_URL) return null;
   return (
     <a
       href={ANDROID_APK_URL}

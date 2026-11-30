@@ -27,7 +27,7 @@ export const SEO_BY_PATH: Record<string, SeoMeta> = {
   "/": {
     title: "Prime7 ERP – AI-Powered Garments ERP Software",
     description:
-      "Cloud garments ERP for manufacturers and buying houses: merchandising, costing, production, inventory, back-to-back LC, accounting and HR in one system.",
+      "Prime7 ERP (prime7erp.com): cloud garment ERP for manufacturers and buying houses. Merchandising, costing, production, inventory, LC, accounting and HR.",
   },
   "/features": {
     title: "Garment ERP Features and Modules – Prime7 ERP",
@@ -158,9 +158,9 @@ export const SEO_BY_PATH: Record<string, SeoMeta> = {
       "Ask us to delete your Prime7 ERP login account and personal profile, and see which business records your company keeps.",
   },
   "/login": {
-    title: "Login – Prime7 ERP",
+    title: "Prime7ERP Login – Prime7 ERP",
     description:
-      "Sign in to Prime7 ERP with your company code, email and password. Staff, tenant admins, customers, financiers and suppliers use one login page.",
+      "Sign in to Prime7ERP at prime7erp.com/login with your company code, email and password. Staff, admins, customers, financiers and suppliers share one login page.",
   },
   "/signup": {
     title: "Sign Up – Prime7 ERP",

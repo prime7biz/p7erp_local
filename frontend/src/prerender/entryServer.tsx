@@ -14,6 +14,7 @@ import { StaticRouter } from "react-router-dom";
 import { AppRouter } from "@/app/router";
 import { Seo } from "@/components/Seo";
 import { AppRoot } from "@/AppRoot";
+import { LoginPrerenderSummary } from "@/prerender/LoginPrerenderSummary";
 
 /** Which lazy public routes the last page rendered (written into the HTML for hydration preloading). */
 export { renderedRouteIds, resetRenderedRouteIds } from "@/app/lazyRoute";
@@ -29,8 +30,22 @@ export function headElement(pathname: string, helmetContext: object): ReactEleme
   );
 }
 
-/** Head tags plus the page body, exactly as the public route renders on first load (swap mode). */
+/**
+ * Head tags plus the page body. For /login the body is a static, form-free summary (LoginPrerenderSummary)
+ * because the real login page is client-only; every other page renders exactly as the public route does
+ * on first load (swap mode).
+ */
 export function pageElement(pathname: string, helmetContext: object): ReactElement {
+  if (pathname === "/login") {
+    return (
+      <HelmetProvider context={helmetContext}>
+        <StaticRouter location={pathname}>
+          <Seo />
+          <LoginPrerenderSummary />
+        </StaticRouter>
+      </HelmetProvider>
+    );
+  }
   return (
     <HelmetProvider context={helmetContext}>
       <StaticRouter location={pathname}>

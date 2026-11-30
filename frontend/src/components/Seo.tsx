@@ -6,6 +6,7 @@ import { resourceArticleDateToIsoDate, resourceArticleDateToIsoDateTime } from "
 import { breadcrumbJsonLd } from "@/utils/seoBreadcrumbs";
 import { jsonLd } from "@/utils/jsonLd";
 import { getRobotsMetaContent } from "@/utils/seoRobots";
+import { HERO_IMAGE_SIZES, HERO_IMAGE_WEBP_SRC, HERO_IMAGE_WEBP_SRCSET } from "@/config/heroImage";
 
 /** Base URL for canonical and Open Graph. Set via VITE_SITE_URL or default for production. */
 const raw = typeof import.meta.env?.VITE_SITE_URL === "string" ? import.meta.env.VITE_SITE_URL : "";
@@ -24,6 +25,7 @@ const LANDING_JSON_LD = {
       "@type": "Organization",
       "@id": ORG_ID,
       name: "Prime7 ERP",
+      alternateName: ["Prime7ERP", "prime7erp.com", "Prime7"],
       description:
         "AI-powered cloud ERP for garment manufacturers and buying houses. Merchandising, production, inventory, LC management, accounting, and HR in one platform.",
       url: SITE_URL,
@@ -68,11 +70,25 @@ const LANDING_JSON_LD = {
       "@type": "WebSite",
       "@id": `${SITE_URL}/#website`,
       name: "Prime7 ERP",
+      alternateName: ["Prime7ERP", "prime7erp.com", "Prime7"],
       url: SITE_URL,
       inLanguage: "en",
       publisher: { "@id": ORG_ID },
     },
   ],
+};
+
+/** JSON-LD for the login page: a WebPage that belongs to the WebSite (brand search for "prime7erp login"). */
+const LOGIN_JSON_LD = {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "@id": `${SITE_URL}/login#webpage`,
+  url: `${SITE_URL}/login`,
+  name: "Prime7ERP Login – Prime7 ERP",
+  description:
+    "Sign in to Prime7ERP at prime7erp.com/login with your company code, email and password. Staff, admins, customers, financiers and suppliers share one login page.",
+  isPartOf: { "@id": `${SITE_URL}/#website` },
+  inLanguage: "en",
 };
 
 /** JSON-LD for the contact page: LocalBusiness. */
@@ -105,6 +121,7 @@ export function Seo() {
   const meta = getSeoForPath(pathname);
   const isLanding = pathname === "/";
   const isContact = pathname === "/contact";
+  const isLogin = pathname === "/login";
   const articleMatch = pathname.match(/^\/resources\/([^/]+)$/);
   const articleSlug = articleMatch?.[1];
   const article = articleSlug ? getArticleBySlug(articleSlug) : null;
@@ -171,6 +188,17 @@ export function Seo() {
       <meta name="twitter:description" content={meta.description} />
       {isLanding && <script type="application/ld+json">{jsonLd(LANDING_JSON_LD)}</script>}
       {isContact && <script type="application/ld+json">{jsonLd(CONTACT_JSON_LD)}</script>}
+      {isLogin && <script type="application/ld+json">{jsonLd(LOGIN_JSON_LD)}</script>}
+      {isLanding && (
+        // Preload the homepage hero at the same sizes the <img> uses, so the browser downloads it once.
+        <link
+          rel="preload"
+          as="image"
+          type="image/webp"
+          href={HERO_IMAGE_WEBP_SRC}
+          {...({ imagesrcset: HERO_IMAGE_WEBP_SRCSET, imagesizes: HERO_IMAGE_SIZES } as Record<string, string>)}
+        />
+      )}
       {articleJsonLd && <script type="application/ld+json">{jsonLd(articleJsonLd)}</script>}
       {crumbs && <script type="application/ld+json">{jsonLd(crumbs)}</script>}
     </Helmet>

@@ -37,7 +37,11 @@ RUN --mount=type=cache,target=/root/.npm \
     npm ci --include=dev
 COPY . .
 # release-assets.txt lists only this build's own files, so copied old files never pile up.
-RUN npm run build && (cd dist && find assets -type f | sort > ../release-assets.txt)
+# verify:seo fails the build if the pre-rendered public pages are broken (scripts/verify-seo-build.mjs).
+# It runs only when pre-rendering is on, because with PRERENDER_PUBLIC_HTML=false only head tags are written.
+RUN npm run build && \
+    if [ "$PRERENDER_PUBLIC_HTML" != "false" ]; then npm run verify:seo; fi && \
+    (cd dist && find assets -type f | sort > ../release-assets.txt)
 
 FROM ${PREVIOUS_FRONTEND_IMAGE} AS previous
 

@@ -46,7 +46,10 @@ function urlSeoMeta(path: string, article: ResourceArticle | null) {
   } else if (path.startsWith("/legal/")) {
     priority = "0.55";
     changefreq = "yearly";
-  } else if (path === "/login" || path === "/signup") {
+  } else if (path === "/login") {
+    priority = "0.8";
+    changefreq = "monthly";
+  } else if (path === "/signup") {
     priority = "0.5";
     changefreq = "monthly";
   } else {

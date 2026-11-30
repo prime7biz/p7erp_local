@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
-import { captureInstallPrompt, detectInstallPlatform, isIosOtherBrowser, promptInstall } from "./installPrompt";
+import {
+  captureInstallPrompt,
+  detectInstallPlatform,
+  isIosOtherBrowser,
+  isRunningAsInstalledApp,
+  promptInstall,
+} from "./installPrompt";
 
 const IPHONE_SAFARI =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1";
@@ -21,6 +27,26 @@ describe("install platform", () => {
   it("spots other browsers on iPhone so we can suggest Safari", () => {
     expect(isIosOtherBrowser(IPHONE_CHROME)).toBe(true);
     expect(isIosOtherBrowser(IPHONE_SAFARI)).toBe(false);
+  });
+});
+
+describe("install helpers without a browser (build-time pre-render)", () => {
+  it("return safe answers when window and navigator do not exist", () => {
+    vi.stubGlobal("window", undefined);
+    vi.stubGlobal("navigator", undefined);
+    try {
+      expect(isRunningAsInstalledApp()).toBe(false);
+      expect(detectInstallPlatform()).toBe("desktop");
+      expect(isIosOtherBrowser()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("still answer normally when explicit arguments are passed", () => {
+    expect(detectInstallPlatform({ userAgent: ANDROID_CHROME, platform: "Linux armv8l", maxTouchPoints: 5 })).toBe("android");
+    expect(isIosOtherBrowser(IPHONE_CHROME)).toBe(true);
+    expect(isRunningAsInstalledApp({ matchMedia: () => ({ matches: true }), navigator: {} } as unknown as Window)).toBe(true);
   });
 });
 

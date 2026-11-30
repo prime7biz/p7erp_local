@@ -170,7 +170,10 @@ function ModuleVisual({ mod, index }: { mod: typeof modules[0]; index: number })
   if (imageData) {
     return (
       <div className="relative rounded-2xl overflow-hidden shadow-xl border border-border">
-        <img src={imageData.src} alt={imageData.alt} width={1200} height={800} className="w-full h-auto" loading="lazy" />
+        <picture>
+          <source srcSet={imageData.src.replace(/\.png$/, ".webp")} type="image/webp" />
+          <img src={imageData.src} alt={imageData.alt} width={1376} height={768} className="w-full h-auto" loading="lazy" />
+        </picture>
         <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none" />
       </div>
     );

@@ -125,7 +125,14 @@ jobs:
         working-directory: frontend
         env:
           VITE_API_BASE_URL: http://localhost:8000
+          # Production builds the installable app (service worker) on the live site, and that path once broke
+          # the public pre-render (window is not defined). Build it here too so CI catches it.
+          VITE_PWA_ENABLED: "true"
         run: npm run build
+
+      - name: SEO and pre-render check
+        working-directory: frontend
+        run: npm run verify:seo
 
       - name: Run tests
         working-directory: frontend

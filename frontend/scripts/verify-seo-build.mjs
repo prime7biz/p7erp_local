@@ -19,7 +19,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST = path.join(__dirname, "..", "dist");
 const SITE = (process.env.SITEMAP_SITE_URL || "https://prime7erp.com").replace(/\/$/, "");
 /** Same list as PRERENDER_HEAD_ONLY_PATHS in src/config/publicMarketingPaths.ts. */
-const HEAD_ONLY = new Set(["/login", "/signup", "/contact", "/book-demo", "/roi-calculator"]);
+const HEAD_ONLY = new Set(["/signup", "/contact", "/book-demo", "/roi-calculator"]);
 /** Routes that exist in the app but have no page file on purpose (noindex or behind login). */
 const KNOWN_ROUTE_PREFIXES = ["/app", "/portal", "/verify/", "/install", "/account-deletion", "/forgot-password", "/resources/"];
 

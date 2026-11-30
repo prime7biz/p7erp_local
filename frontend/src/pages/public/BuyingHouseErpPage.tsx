@@ -182,7 +182,10 @@ export function BuyingHouseErpPage() {
             </p>
           </div>
           <div className="relative rounded-2xl overflow-hidden shadow-xl max-w-5xl mx-auto">
-            <img src="/images/buying-house-global.png" alt="Global Buying House Operations Diagram" width={1200} height={800} className="w-full h-auto" loading="lazy" />
+            <picture>
+              <source srcSet="/images/buying-house-global.webp" type="image/webp" />
+              <img src="/images/buying-house-global.png" alt="Global Buying House Operations Diagram" width={1376} height={768} className="w-full h-auto" loading="lazy" />
+            </picture>
             <div className="absolute inset-0 bg-gradient-to-t from-black/20 to-transparent pointer-events-none" />
           </div>
         </div>

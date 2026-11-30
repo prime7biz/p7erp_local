@@ -1,0 +1,33 @@
+# Prime7 ERP
+
+> Prime7 ERP is a cloud ERP for garment manufacturers and buying houses. It covers merchandising, costing, production, inventory, back-to-back letters of credit, accounts and HR in one multi-tenant system.
+
+This site is the public marketing site for Prime7 ERP. Product screens sit behind a login and are not public. Pages marked noindex are for the app itself and are not useful content.
+
+Content use: per the Content-Signal in robots.txt, AI training (ai-train=no) and generative answers (ai-input=no) are not permitted without written permission. Search indexing is allowed (search=yes).
+
+## Key pages
+
+- [Home](https://prime7erp.com/): what Prime7 ERP is and who it is for
+- [Features](https://prime7erp.com/features): the modules and what each one does
+- [Garment ERP software](https://prime7erp.com/garments-erp): ERP for garment manufacturers
+- [Buying house ERP](https://prime7erp.com/buying-house-erp): ERP for merchandising and buying houses
+- [Garment costing software](https://prime7erp.com/garment-costing-software): costing for garment quotations
+- [Pricing](https://prime7erp.com/pricing): plans and user limits
+- [How it works](https://prime7erp.com/how-it-works): implementation and go-live steps
+- [ERP comparison](https://prime7erp.com/erp-comparison): how Prime7 compares with other approaches
+- [Security](https://prime7erp.com/security): security practices
+- [Trust center](https://prime7erp.com/trust-center): compliance and trust information
+- [Resources](https://prime7erp.com/resources): guides on garment ERP, LC management and inventory
+- [Book a demo](https://prime7erp.com/book-demo): request a live demonstration
+
+## Technical resources
+
+- [API catalog](https://prime7erp.com/.well-known/api-catalog): links to the public REST API and its description
+- [OpenAPI description (public subset)](https://prime7erp.com/.well-known/openapi.json): machine-readable description of the public API
+- [Health status](https://prime7erp.com/health): service status
+
+## Legal
+
+- [Terms of service](https://prime7erp.com/legal/terms)
+- [Privacy policy](https://prime7erp.com/legal/privacy)

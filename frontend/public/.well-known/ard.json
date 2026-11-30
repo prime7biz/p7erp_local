@@ -1,0 +1,26 @@
+{
+  "entries": [
+    {
+      "identifier": "urn:air:prime7erp.com:api:rest",
+      "displayName": "Prime7 ERP REST API",
+      "type": "application/linkset+json",
+      "url": "https://prime7erp.com/.well-known/api-catalog",
+      "description": "Catalog of the Prime7 ERP REST API, with links to its public OpenAPI description and status endpoint.",
+      "representativeQueries": [
+        "what REST API does Prime7 ERP offer",
+        "where is the Prime7 ERP API description"
+      ],
+      "capabilities": ["ERPApi"]
+    },
+    {
+      "identifier": "urn:air:prime7erp.com:api:openapi",
+      "displayName": "Prime7 ERP public OpenAPI description",
+      "type": "application/vnd.oai.openapi+json",
+      "url": "https://prime7erp.com/.well-known/openapi.json",
+      "description": "Slim OpenAPI description of the public Prime7 ERP API endpoints.",
+      "representativeQueries": [
+        "Prime7 ERP OpenAPI specification"
+      ]
+    }
+  ]
+}

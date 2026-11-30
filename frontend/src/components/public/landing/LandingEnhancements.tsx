@@ -303,7 +303,8 @@ export function TrustBadgesBar() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {productFacts.map((fact) => (
             <div key={fact.label} className="rounded-xl bg-white/10 border border-white/20 px-4 py-3 text-center">
-              <p className="text-xl font-bold text-brand-primary">{fact.value}</p>
+              {/* Dark band (bg-gray-900): the brand orange is too dark to read here (PageSpeed accessibility). */}
+              <p className="text-xl font-bold text-orange-300">{fact.value}</p>
               <p className="text-xs sm:text-sm text-white/80">{fact.label}</p>
             </div>
           ))}

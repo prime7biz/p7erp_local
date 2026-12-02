@@ -65,3 +65,22 @@ def lookup_ip_location(ip: str | None) -> str | None:
         return city or country or None
     except Exception:
         return None
+
+
+def lookup_country_iso(ip: str | None) -> str | None:
+    """Return ISO-3166-1 alpha-2 country code for a public IP, or None."""
+    if not ip or ip in ("unknown", "0.0.0.0", "::"):
+        return None
+    if _classify_non_public(ip):
+        return None
+    reader = _reader()
+    if reader is None:
+        return None
+    try:
+        resp = reader.city(ip)
+        code = (resp.country.iso_code or "").strip().upper()
+        if len(code) == 2 and code.isalpha():
+            return code
+        return None
+    except Exception:
+        return None

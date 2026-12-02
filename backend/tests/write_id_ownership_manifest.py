@@ -75,6 +75,9 @@ MANIFEST: dict[str, dict[str, str]] = {
     'PATCH /api/v1/hr/attendance/devices/{device_id}': {
         'default_shift_id': 'handler-calls-ensure_owned',
     },
+    'PATCH /api/v1/hr/attendance/overrides/{sheet_id}/lines/bulk': {
+        'lines[].employee_id': 'unreviewed',
+    },
     'PATCH /api/v1/hr/attendance/rosters/{roster_id}': {
         'shift_id': 'unreviewed',
     },
@@ -293,6 +296,9 @@ MANIFEST: dict[str, dict[str, str]] = {
     'POST /api/v1/ai-tool/sessions/{session_id}/messages': {
         'context[].record_id': 'unreviewed',
     },
+    'POST /api/v1/ai-tool/sessions/{session_id}/messages/stream': {
+        'context[].record_id': 'unreviewed',
+    },
     'POST /api/v1/authority/change-requests': {
         'resource_id': 'reviewed: load_before rejects other-tenant resource (test_authority_inbox)',
     },
@@ -445,6 +451,10 @@ MANIFEST: dict[str, dict[str, str]] = {
     'POST /api/v1/finance/banking/reconciliation': {
         'bank_account_id': 'unreviewed',
     },
+    'POST /api/v1/finance/banking/reconciliation/{recon_id}/confirm-matches': {
+        'items[].payment_run_id': 'unreviewed',
+        'items[].statement_line_id': 'unreviewed',
+    },
     'POST /api/v1/finance/banking/reconciliation/{recon_id}/statement-lines/{line_id}/match': {
         'payment_run_id': 'unreviewed',
     },
@@ -506,6 +516,11 @@ MANIFEST: dict[str, dict[str, str]] = {
         'vendor_id': 'unreviewed',
     },
     'POST /api/v1/finance/party-ledgers/auto-allocate': {
+        'bill_ids': 'unreviewed',
+        'party_ledger_id': 'unreviewed',
+        'voucher_id': 'unreviewed',
+    },
+    'POST /api/v1/finance/party-ledgers/auto-allocate/propose': {
         'bill_ids': 'unreviewed',
         'party_ledger_id': 'unreviewed',
         'voucher_id': 'unreviewed',
@@ -593,6 +608,9 @@ MANIFEST: dict[str, dict[str, str]] = {
     'POST /api/v1/hr/attendance/manual/out': {
         'employee_id': 'unreviewed',
     },
+    'POST /api/v1/hr/attendance/overrides': {
+        'period_id': 'unreviewed',
+    },
     'POST /api/v1/hr/attendance/overtime': {
         'employee_id': 'handler-calls-ensure_owned',
         'rule_id': 'handler-calls-ensure_owned',
@@ -671,12 +689,12 @@ MANIFEST: dict[str, dict[str, str]] = {
         'items[].employee_id': 'reviewed: grade_sort_service.apply_items loads Employee with tenant_id filter (404 if missing), test_hr_bd_grade_sort.py::test_apply_refuses_another_tenants_employee_and_grade',
         'items[].wage_rate_id': 'reviewed: grade_sort_service.apply_items loads HrBdWageScheduleRate with tenant_id filter (404 if missing), test_hr_bd_grade_sort.py::test_apply_refuses_another_tenants_employee_and_grade',
     },
+    'POST /api/v1/hr/localization/bd-rmg/maternity-cases': {
+        'employee_id': 'unreviewed',
+    },
     'POST /api/v1/hr/localization/bd-rmg/rules/{rule_set_id}/apply': {
         'items[].employee_id': 'reviewed: wage_schedule_apply_service.apply_items loads Employee with tenant_id filter (404 if missing), test_hr_bd_wage_schedule_apply.py::test_another_tenant_cannot_apply_this_schedule',
         'items[].wage_rate_id': 'reviewed: rate must be one of rates_of(target rule set) which filters by tenant_id (404 otherwise), test_hr_bd_wage_schedule_apply.py::test_a_grade_from_another_schedule_is_refused',
-    },
-    'POST /api/v1/hr/localization/bd-rmg/maternity-cases': {
-        'employee_id': 'unreviewed',
     },
     'POST /api/v1/hr/localization/bd-rmg/service-benefits': {
         'employee_id': 'unreviewed',
@@ -1267,6 +1285,10 @@ MANIFEST: dict[str, dict[str, str]] = {
     'POST /api/v1/merch/styles': {
         'buyer_customer_id': 'unreviewed',
     },
+    'POST /api/v1/merch/tech-packs': {
+        'order_id': 'unreviewed',
+        'style_id': 'unreviewed',
+    },
     'POST /api/v1/mfg-intelligence/line-assignments/employees': {
         'employee_id': 'reviewed: ensure_owned + tenant-filtered row lock in line_assignment_service.create_employee_assignment; test_mfg_line_assignments.py',
         'sewing_line_id': 'reviewed: ensure_owned in line_assignment_service._owned_line; test_mfg_line_assignments.py',
@@ -1303,6 +1325,7 @@ MANIFEST: dict[str, dict[str, str]] = {
         'items[].style_id': 'reviewed: ensure_owned in plan_revision_service._check_after_fields; test_mfg_plan_revisions.py',
     },
     'POST /api/v1/mfg-intelligence/predictive/explain': {
+        'job_id': 'unreviewed',
         'record_id': 'reviewed: tenant-filtered order / finding loader in mfg_planning.predictive_router (404 for another tenant); test_mfg_predictive_explain.py',
     },
     'POST /api/v1/mfg-intelligence/scheduler/convert': {

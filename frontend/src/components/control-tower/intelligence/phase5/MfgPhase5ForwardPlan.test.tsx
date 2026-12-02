@@ -28,6 +28,9 @@ const mi = vi.hoisted(() => ({
 vi.mock("@/api/mfgAdvancedPlanning", () => ({ mfgAdvancedPlanningApi: map }));
 vi.mock("@/api/mfgPlanning", () => ({ mfgPlanningApi: mp }));
 vi.mock("@/api/manufacturingIntelligence", () => ({ manufacturingIntelligenceApi: mi }));
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ me: { id: 1, role: "admin", feature_flags: {} } }),
+}));
 
 import { ManufacturingIntelligenceSection } from "../ManufacturingIntelligenceSection";
 import { NO_PHASE2 } from "../phase2/phase2Logic";

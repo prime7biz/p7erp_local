@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
     reopenAccountingPeriod: vi.fn(),
     deleteAccountingPeriod: vi.fn(),
     checkAccountingPeriodLock: vi.fn(),
+    getAccountingPeriodCloseReadiness: vi.fn(),
   },
 }));
 
@@ -41,6 +42,17 @@ beforeEach(() => {
   ]);
   h.api.closeAccountingPeriod.mockResolvedValue({ ok: true });
   h.api.reopenAccountingPeriod.mockResolvedValue({ ok: true });
+  h.api.getAccountingPeriodCloseReadiness.mockResolvedValue({
+    generated_at: "2026-11-30T12:00:00Z",
+    period_id: 3,
+    period_name: "Nov-2026",
+    start_date: "2026-11-01",
+    end_date: "2026-11-30",
+    is_closed: false,
+    ready_to_close: true,
+    summary: "Ready to close",
+    items: [],
+  });
 });
 
 afterEach(cleanup);
@@ -64,11 +76,12 @@ describe("AccountingPeriodsPage", () => {
     const openRow = screen.getByText("OPEN").closest("tr") as HTMLElement;
     fireEvent.click(within(openRow).getByRole("button", { name: "Actions" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Close" }));
-    expect(h.api.closeAccountingPeriod).toHaveBeenCalledWith(3);
+    await waitFor(() => expect(h.api.getAccountingPeriodCloseReadiness).toHaveBeenCalledWith(3));
+    await waitFor(() => expect(h.api.closeAccountingPeriod).toHaveBeenCalledWith(3));
 
     const closedRow = screen.getByText("CLOSED").closest("tr") as HTMLElement;
     fireEvent.click(within(closedRow).getByRole("button", { name: "Actions" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Reopen" }));
-    expect(h.api.reopenAccountingPeriod).toHaveBeenCalledWith(2);
+    await waitFor(() => expect(h.api.reopenAccountingPeriod).toHaveBeenCalledWith(2));
   });
 });

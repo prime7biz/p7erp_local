@@ -63,6 +63,9 @@ const mi = vi.hoisted(() => ({
 vi.mock("@/api/mfgPredictive", () => ({ mfgPredictiveApi: mpr }));
 vi.mock("@/api/mfgPlanning", () => ({ mfgPlanningApi: mp }));
 vi.mock("@/api/manufacturingIntelligence", () => ({ manufacturingIntelligenceApi: mi }));
+vi.mock("@/context/AuthContext", () => ({
+  useAuth: () => ({ me: { id: 1, role: "admin", feature_flags: {} } }),
+}));
 
 import { ControlTowerShortLinkRedirect } from "../../ControlTowerShortLinkRedirect";
 import { ManufacturingIntelligenceSection } from "../ManufacturingIntelligenceSection";

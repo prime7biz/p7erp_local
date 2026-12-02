@@ -87,7 +87,17 @@ def agent_env(monkeypatch):
         legacy_calls.append("triage")
         return "", None
 
-    async def fake_compose(user_prompt, tool_results, intent, blocked, *, tenant=None, screen_ctx=None):
+    async def fake_compose(
+        user_prompt,
+        tool_results,
+        intent,
+        blocked,
+        *,
+        tenant=None,
+        screen_ctx=None,
+        on_llm_delta=None,
+        **_kwargs,
+    ):
         legacy_calls.append("compose")
         return LEGACY_TEXT
 

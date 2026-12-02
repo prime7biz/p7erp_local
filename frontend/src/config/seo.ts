@@ -125,7 +125,7 @@ export const SEO_BY_PATH: Record<string, SeoMeta> = {
   "/integrations": {
     title: "Integrations & API – Prime7 ERP",
     description:
-      "Prime7 ERP REST API, document QR verification, shop-floor barcode scan, ZKTeco attendance push, SMTP email, and customer/financier portals — with honest EDI and Shopify boundaries.",
+      "Prime7 ERP REST API, document QR verification, shop-floor barcode scan, ZKTeco attendance push, SMTP email, and customer/financier portals.",
   },
   "/changelog": {
     title: "Product Changelog – Prime7 ERP",

@@ -6,6 +6,9 @@ import { MemoryRouter } from "react-router-dom";
 
 let flags: Record<string, boolean> = {};
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ me: { feature_flags: flags } }) }));
+vi.mock("@/context/AiChatContext", () => ({
+  useAiChatContext: () => ({ askAboutRecord: vi.fn(), openChat: vi.fn() }),
+}));
 
 const api = vi.hoisted(() => ({
   listPurchaseOrdersPaginated: vi.fn(),

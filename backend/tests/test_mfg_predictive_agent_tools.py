@@ -23,7 +23,8 @@ def _ctx(db, tenant, user) -> AgentContext:
     "flags, offered",
     [
         ({}, False),
-        (FLAGS_P4, False),
+        # Read tools need predictive intelligence only (not the LLM wording flag).
+        (FLAGS_P4, True),
         ({"mfg_predictive_ai_text_v1": True, "manufacturing_intelligence_v1": True}, False),
         ({"mfg_predictive_intelligence_v1": True, "mfg_predictive_ai_text_v1": True}, False),  # needs MI too
         (BOTH, True),
@@ -41,7 +42,10 @@ def test_tool_specs_filter(flags, offered):
 @pytest.mark.asyncio
 async def test_handlers_refuse_when_flags_off(db_session_integration):
     db = db_session_integration
-    tenant, user, _fx = await new_predictive_tenant(db, flags=FLAGS_P4)
+    # Predictive flag off: handlers must refuse even when manufacturing intelligence is on.
+    tenant, user, _fx = await new_predictive_tenant(
+        db, flags={"manufacturing_intelligence_v1": True, "planning_math_v2": True}
+    )
     for name in catalog.MFG_PREDICTIVE_TOOL_NAMES:
         out = await catalog.AGENT_TOOLS[name].handler(_ctx(db, tenant, user), {})
         assert out["blocked"] is True and out["summary"].startswith("FEATURE_DISABLED")

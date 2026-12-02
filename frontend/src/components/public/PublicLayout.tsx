@@ -80,7 +80,7 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-14 sm:h-16 gap-2 min-w-0">
             <Link to="/" className="flex items-center gap-2 shrink-0">
-              <img src="/images/logo-header.webp" alt="Prime7 ERP" width={358} height={80} className="h-8 sm:h-10 w-auto max-w-full object-contain" />
+              <img src="/images/logo-header.webp" alt="Prime7 ERP" width={358} height={80} className="h-8 sm:h-9 w-auto max-w-full object-contain" />
             </Link>
 
             <nav className="hidden xl:flex items-center gap-0.5 flex-shrink-0" aria-label="Main">

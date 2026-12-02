@@ -191,7 +191,7 @@ export function UnifiedLoginPage() {
           />
           <div className="w-full max-w-md space-y-6 relative z-10">
             <div className="text-center lg:text-left">
-              <img src="/images/logo.png" alt="Prime7 ERP" className="h-12 w-auto mx-auto lg:mx-0 mb-4" />
+              <img src="/images/logo.png" alt="Prime7 ERP" className="h-12 w-auto max-w-full object-contain mx-auto lg:mx-0 mb-4" />
               <h2 className="text-2xl font-bold text-text-primary">Welcome Back</h2>
               <p className="text-sm text-text-secondary mt-1">Sign in with company code, role, email, and password</p>
               <p className="text-xs text-text-muted mt-1">Fields marked with ** are mandatory.</p>

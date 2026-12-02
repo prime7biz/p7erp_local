@@ -131,7 +131,7 @@ export function Login() {
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_0%,rgba(249,115,22,0.06),transparent)] pointer-events-none" aria-hidden="true" />
           <div className="w-full max-w-md space-y-6 relative z-10">
             <div className="text-center lg:text-left">
-              <img src="/images/logo.png" alt="Prime7 ERP" className="h-12 w-auto mx-auto lg:mx-0 mb-4" />
+              <img src="/images/logo.png" alt="Prime7 ERP" className="h-12 w-auto max-w-full object-contain mx-auto lg:mx-0 mb-4" />
               <h2 className="text-2xl font-bold text-text-primary">Welcome Back</h2>
               <p className="text-sm text-text-secondary mt-1">Sign in to your company account</p>
               <p className="text-xs text-text-muted mt-1">Fields marked with ** are mandatory.</p>

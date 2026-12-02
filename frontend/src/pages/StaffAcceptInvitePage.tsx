@@ -76,7 +76,7 @@ export function StaffAcceptInvitePage() {
       <div className="flex-1 flex flex-col justify-center px-6 py-10 bg-gradient-to-b from-surface-subtle to-surface-raised">
         <div className="w-full max-w-md mx-auto space-y-6">
           <div className="text-center lg:text-left">
-            <img src="/images/logo.png" alt="Prime7 ERP" className="h-10 w-auto mx-auto lg:mx-0 mb-3" />
+            <img src="/images/logo.png" alt="Prime7 ERP" className="h-10 w-auto max-w-full object-contain mx-auto lg:mx-0 mb-3" />
             <h2 className="text-xl font-bold text-text-primary">Create your password</h2>
             <p className="text-sm text-text-secondary mt-1">You can adjust your name if needed</p>
           </div>

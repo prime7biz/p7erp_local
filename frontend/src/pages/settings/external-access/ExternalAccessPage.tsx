@@ -68,9 +68,19 @@ export function ExternalAccessPage() {
               >
                 Quotations: {o.customer_portal_quotations_enabled ? "on" : "off"}
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy || !o.customer_portal_enabled}
+                onClick={() => void toggle("customer_portal_ai_qa_v1")}
+              >
+                AI Q&amp;A: {o.customer_portal_ai_qa_v1 ? "on" : "off"}
+              </Button>
             </div>
             <p className="mt-2 text-xs text-text-muted">
-              Quotations lets buyers review SENT quotes and reply Accept / Request revision (notify-only).
+              Quotations lets buyers review SENT quotes and reply Accept / Request revision (notify-only). AI Q&amp;A
+              answers only over that buyer&apos;s safe order/shipment facts (off by default).
             </p>
             <Link className="mt-3 inline-block text-sm text-brand-primary" to="/app/settings/external-access/customers">
               Manage customer access →

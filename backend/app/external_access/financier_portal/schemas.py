@@ -67,6 +67,22 @@ class FinancierAlertsResponse(BaseModel):
     items: list[FinancierAlertItem]
 
 
+class FinancierAlertExplainIn(BaseModel):
+    code: str
+    severity: str = "medium"
+    title: str = ""
+    detail: str = ""
+
+
+class FinancierAlertExplainOut(BaseModel):
+    code: str
+    severity: str
+    summary: str
+    findings: list[str]
+    source: str = "rules"
+    warn_only: bool = True
+
+
 class FinancierDashboardNextDue(BaseModel):
     """Next payable (EMI) or next BTB tranche / funding maturity in financier scope."""
 

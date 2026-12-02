@@ -94,6 +94,25 @@ export const LC_FIELD_LABELS: Record<string, string> = {
   notes: "Notes",
 };
 
+export const PI_FIELD_LABELS: Record<string, string> = {
+  reference: "Reference",
+  invoice_date: "Invoice date",
+  amount: "Amount",
+  currency: "Currency",
+  buyer_name: "Buyer name",
+  buyer_address: "Buyer address",
+  consignee_name: "Consignee name",
+  consignee_address: "Consignee address",
+  terms_of_shipping: "Terms of shipping",
+  terms_of_payment: "Terms of payment",
+  shipping_country: "Shipping country",
+  destination_port_or_airport: "Destination port",
+  shipment_port: "Shipment port",
+  documents_to_provide: "Documents to provide",
+  incoterms: "Incoterms",
+  notes: "Notes",
+};
+
 export const SHIPPING_FIELD_LABELS: Record<string, string> = {
   reference: "Reference",
   carrier: "Carrier",
@@ -104,12 +123,24 @@ export const SHIPPING_FIELD_LABELS: Record<string, string> = {
   origin_port: "Origin port",
   dest_port: "Destination port",
   container_number: "Container number",
+  charges: "Freight / charges amount",
+  duty_amount: "Duty amount",
   notes: "Notes",
 };
+
+/** Subset used on Landed Cost draft prefill (confirm-first; never auto-allocate). */
+export const LANDED_COST_EXTRACT_LABELS: Record<string, string> = {
+  charges: "Freight / charges amount",
+  duty_amount: "Duty amount",
+  reference: "Bill / BL reference",
+};
+
+const LANDED_COST_KEYS = Object.keys(LANDED_COST_EXTRACT_LABELS);
 
 const CUSTOMER_KEYS = Object.keys(CUSTOMER_FIELD_LABELS);
 const INQUIRY_KEYS = Object.keys(INQUIRY_FIELD_LABELS);
 const LC_KEYS = Object.keys(LC_FIELD_LABELS);
+const PI_KEYS = Object.keys(PI_FIELD_LABELS);
 const SHIPPING_KEYS = Object.keys(SHIPPING_FIELD_LABELS);
 
 export function buildCustomerFieldApplyStates(
@@ -401,9 +432,23 @@ export function buildLcFieldApplyStates(
   return buildFieldApplyStatesFromMap(LC_KEYS, LC_FIELD_LABELS, res.fields, current);
 }
 
+export function buildPiFieldApplyStates(
+  res: import("@/types/extraction").PiExtractionResponse,
+  current: Record<string, string>,
+): FieldApplyState[] {
+  return buildFieldApplyStatesFromMap(PI_KEYS, PI_FIELD_LABELS, res.fields, current);
+}
+
 export function buildShippingFieldApplyStates(
   res: ShippingDocExtractionResponse,
   current: Record<string, string>,
 ): FieldApplyState[] {
   return buildFieldApplyStatesFromMap(SHIPPING_KEYS, SHIPPING_FIELD_LABELS, res.fields, current);
+}
+
+export function buildLandedCostFieldApplyStates(
+  res: ShippingDocExtractionResponse,
+  current: Record<string, string>,
+): FieldApplyState[] {
+  return buildFieldApplyStatesFromMap(LANDED_COST_KEYS, LANDED_COST_EXTRACT_LABELS, res.fields, current);
 }

@@ -502,6 +502,56 @@ async def resolve_assignment(
     return rows[0] if rows else None
 
 
+def compute_override_salary_overtime(
+    *,
+    tenant: Tenant | None,
+    paid_ot_hours: Decimal,
+    display_base: Decimal,
+) -> SalaryOvertime:
+    """Price month-end override OT hours with the tenant default weekday multiplier."""
+    from app.common.tenant_feature_keys import get_hr_ot_hours_per_month, get_hr_ot_multiplier
+
+    flags = tenant.feature_flags if tenant is not None else None
+    hours_per_month = Decimal(str(get_hr_ot_hours_per_month(flags)))
+    multiplier = Decimal(str(get_hr_ot_multiplier(flags)))
+    zero = Decimal("0")
+    display_rate = quantize_money(display_base / hours_per_month) if hours_per_month > 0 else zero
+    if paid_ot_hours <= 0 or display_base <= 0 or hours_per_month <= 0:
+        return SalaryOvertime(zero, display_rate, zero, [], [])
+    amount = quantize_money(paid_ot_hours * (display_base / hours_per_month) * multiplier)
+    return SalaryOvertime(
+        paid_hours=paid_ot_hours,
+        hourly_rate=display_rate,
+        amount=amount,
+        warnings=[],
+        entries=[
+            {
+                "source": "MONTH_END_OVERRIDE",
+                "paid_hours": decimal_to_money_response(paid_ot_hours),
+                "base_salary": decimal_to_money_response(display_base),
+                "multiplier": str(multiplier),
+                "amount": decimal_to_money_response(amount),
+            }
+        ],
+    )
+
+
+async def _override_working_days_in_window(
+    db: AsyncSession,
+    *,
+    tenant: Tenant,
+    employee: Employee,
+    start: date,
+    end: date,
+) -> Decimal:
+    employed_from = max(start, employee.joining_date) if employee.joining_date else start
+    employed_to = min(end, employee.exit_date) if employee.exit_date else end
+    if employed_to < employed_from:
+        return Decimal("0")
+    off = await non_working_dates(db, tenant, employed_from, employed_to)
+    return Decimal(sum(1 for d in each_date(employed_from, employed_to) if d not in off))
+
+
 async def calculate_employee_payroll(
     db: AsyncSession,
     *,
@@ -514,21 +564,47 @@ async def calculate_employee_payroll(
     ot_from_salary: bool = False,
     apply_bd_tds: bool = False,
     run_line_id: int | None = None,
+    override_sheet: Any | None = None,
+    override_line: Any | None = None,
+    override_effective: bool = False,
 ) -> EmployeeCalcPreview:
     """Build a read-only payroll preview for one employee in a pay period.
 
     ``apply_lop`` prorates period-salary earnings (FIXED / PERCENT_OF_BASE) by payable days.
     ``ot_from_salary`` adds an ``OT_SALARY`` earning (see ``compute_salary_overtime``) and pays
     PER_HOUR_OT components 0, so overtime is never paid twice.
+    When ``override_effective`` is True, daily attendance and leave are ignored in favour of the
+    month-end override sheet line (disaster-recovery path).
     """
     as_of_date = as_of or period.end_date
     name = _employee_display_name(employee)
     lop: LopDays | None = None
+    override_meta: dict[str, Any] = {}
+    tenant_row = await db.get(Tenant, tenant_id) if (apply_lop or override_effective) else None
     if apply_lop:
-        tenant_row = await db.get(Tenant, tenant_id)
-        lop = await compute_lop_days(
-            db, tenant=tenant_row, employee=employee, start=period.start_date, end=period.end_date
-        )
+        if override_effective:
+            zero = Decimal("0")
+            period_days = Decimal((period.end_date - period.start_date).days + 1)
+            employed_from = max(period.start_date, employee.joining_date) if employee.joining_date else period.start_date
+            employed_to = min(period.end_date, employee.exit_date) if employee.exit_date else period.end_date
+            if employed_to < employed_from:
+                lop = LopDays(period_days, None, None, zero, zero, zero, zero)
+            else:
+                employed_days = Decimal((employed_to - employed_from).days + 1)
+                absent = api_money_to_decimal(getattr(override_line, "absent_days", None) or 0) if override_line else zero
+                lop = LopDays(
+                    period_days=period_days,
+                    employed_from=employed_from,
+                    employed_to=employed_to,
+                    employed_days=employed_days,
+                    absent_days=absent,
+                    unpaid_leave_days=zero,
+                    payable_days=max(employed_days - absent, zero),
+                )
+        else:
+            lop = await compute_lop_days(
+                db, tenant=tenant_row, employee=employee, start=period.start_date, end=period.end_date
+            )
         if lop.employed_to is None:
             return EmployeeCalcPreview(
                 employee_id=employee.id,
@@ -588,32 +664,74 @@ async def calculate_employee_payroll(
             trace={"as_of": as_of_date.isoformat(), "missing_assignment": True},
         )
 
-    days_present = await count_present_days(
-        db, tenant_id=tenant_id, employee_id=employee.id, start=period.start_date, end=period.end_date
-    )
-    absent_days, late_days = await count_absent_and_late_days(
-        db, tenant_id=tenant_id, employee_id=employee.id, start=period.start_date, end=period.end_date
-    )
-    ot_hours = await sum_approved_ot_hours(
-        db, tenant_id=tenant_id, employee_id=employee.id, start=period.start_date, end=period.end_date
-    )
+    warnings: list[str] = []
+    if override_effective:
+        absent_days = (
+            api_money_to_decimal(getattr(override_line, "absent_days", None) or 0) if override_line else Decimal("0")
+        )
+        ot_hours = (
+            api_money_to_decimal(getattr(override_line, "ot_hours", None) or 0) if override_line else Decimal("0")
+        )
+        late_days = Decimal("0")
+        paid_leave = Decimal("0")
+        unpaid_leave = Decimal("0")
+        if override_line is not None and getattr(override_line, "working_days_in_window", None) is not None:
+            working_days = api_money_to_decimal(override_line.working_days_in_window)
+        else:
+            if tenant_row is None:
+                tenant_row = await db.get(Tenant, tenant_id)
+            working_days = await _override_working_days_in_window(
+                db, tenant=tenant_row, employee=employee, start=period.start_date, end=period.end_date
+            )
+            if override_line is None:
+                warnings.append(
+                    "No month-end override line for this employee; treated as present with 0 OT "
+                    "(refresh the override sheet to add them)"
+                )
+        days_present = max(working_days - absent_days, Decimal("0"))
+        override_meta = {
+            "attendance_source": "MONTH_END_OVERRIDE",
+            "override_sheet_id": getattr(override_sheet, "id", None),
+            "override_activated_at": (
+                override_sheet.activated_at.isoformat()
+                if override_sheet is not None and getattr(override_sheet, "activated_at", None)
+                else None
+            ),
+            "override_class1_status": getattr(override_sheet, "class1_approval_status", None),
+            "working_days_in_window": decimal_to_money_response(working_days),
+        }
+    else:
+        days_present = await count_present_days(
+            db, tenant_id=tenant_id, employee_id=employee.id, start=period.start_date, end=period.end_date
+        )
+        absent_days, late_days = await count_absent_and_late_days(
+            db, tenant_id=tenant_id, employee_id=employee.id, start=period.start_date, end=period.end_date
+        )
+        ot_hours = await sum_approved_ot_hours(
+            db, tenant_id=tenant_id, employee_id=employee.id, start=period.start_date, end=period.end_date
+        )
+        paid_leave, unpaid_leave = await leave_days_in_period(
+            db, tenant_id=tenant_id, employee_id=employee.id, start=period.start_date, end=period.end_date
+        )
     overtime_on = await is_employee_overtime_enabled(db, tenant_id, employee.id)
     paid_ot_hours = ot_hours if overtime_on else Decimal("0")
-    paid_leave, unpaid_leave = await leave_days_in_period(
-        db, tenant_id=tenant_id, employee_id=employee.id, start=period.start_date, end=period.end_date
-    )
     # PER_DAY uses paid attendance days (present + paid leave).
     paid_days_for_allowance = days_present + paid_leave
 
     base = api_money_to_decimal(asgn.base_salary) if asgn.base_salary is not None else Decimal("0")
-    warnings: list[str] = []
     if asgn.base_salary is None:
         warnings.append("No base_salary on assignment; PERCENT_OF_BASE uses 0 until set")
     if has_manual_override:
         warnings.append("Has manual override — will be skipped unless forced")
     if not overtime_on and ot_hours > 0:
-        warnings.append(f"Overtime is switched off for this employee: {ot_hours} approved overtime hour(s) are not paid")
-
+        if override_effective:
+            warnings.append(
+                f"Overtime is switched off for this employee: {ot_hours} override overtime hour(s) are not paid"
+            )
+        else:
+            warnings.append(
+                f"Overtime is switched off for this employee: {ot_hours} approved overtime hour(s) are not paid"
+            )
     lines = (
         await db.execute(
             select(PayrollStructureLine, PayrollComponent)
@@ -721,14 +839,21 @@ async def calculate_employee_payroll(
 
     salary_ot: SalaryOvertime | None = None
     if ot_from_salary and overtime_on:
-        salary_ot = await compute_salary_overtime(
-            db,
-            tenant=await db.get(Tenant, tenant_id),
-            employee=employee,
-            start=period.start_date,
-            end=period.end_date,
-            display_base=base,
-        )
+        if override_effective:
+            if tenant_row is None:
+                tenant_row = await db.get(Tenant, tenant_id)
+            salary_ot = compute_override_salary_overtime(
+                tenant=tenant_row, paid_ot_hours=paid_ot_hours, display_base=base
+            )
+        else:
+            salary_ot = await compute_salary_overtime(
+                db,
+                tenant=await db.get(Tenant, tenant_id),
+                employee=employee,
+                start=period.start_date,
+                end=period.end_date,
+                display_base=base,
+            )
         warnings.extend(salary_ot.warnings)
         if salary_ot.paid_hours > 0:
             gross += salary_ot.amount
@@ -997,7 +1122,7 @@ async def calculate_employee_payroll(
         "leave_days_paid": decimal_to_money_response(paid_leave),
         "leave_days_unpaid": decimal_to_money_response(unpaid_leave),
         "paid_days_for_per_day": decimal_to_money_response(paid_days_for_allowance),
-        "ot_hours": decimal_to_money_response(ot_hours),
+        "ot_hours": decimal_to_money_response(paid_ot_hours if override_effective else ot_hours),
         "pay_basis": pay_basis,
         "pieces": decimal_to_money_response(pieces),
         "earned_minutes": decimal_to_money_response(earned_minutes),
@@ -1015,6 +1140,7 @@ async def calculate_employee_payroll(
         **ot_fields,
         **({"ot_salary_entries": salary_ot.entries} if salary_ot is not None else {}),
         **({"bd_extra_sources": extras.sources} if extras.sources else {}),
+        **override_meta,
     }
     return EmployeeCalcPreview(
         employee_id=employee.id,
@@ -1026,7 +1152,8 @@ async def calculate_employee_payroll(
         days_present=decimal_to_money_response(days_present),
         absent_days=decimal_to_money_response(absent_days),
         late_days=decimal_to_money_response(late_days),
-        ot_hours=decimal_to_money_response(ot_hours),
+        # Override snapshots store paid OT hours (0 when the employee OVERTIME switch is off).
+        ot_hours=decimal_to_money_response(paid_ot_hours if override_effective else ot_hours),
         paid_leave_days=decimal_to_money_response(paid_leave),
         unpaid_leave_days=decimal_to_money_response(unpaid_leave),
         gross_pay=decimal_to_money_response(quantize_money(gross)),

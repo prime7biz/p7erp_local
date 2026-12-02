@@ -1185,7 +1185,7 @@ A **payment run** pays many supplier bills from one bank account in one batch. E
 3. Set the **statement date**, type the **Statement balance** from the bank and click **Add Statement**. A row appears with **Statement**, **Book** and **Difference**.
 4. Click **Open** on that row (it changes to **Selected**).
 5. Add the bank's lines under **Statement Lines**: type date, **Description**, **Reference**, **Debit**, **Credit** and click **Add Line** — or paste CSV in **CSV Import (paste CSV text)** with the heading \`transaction_date,description,reference,debit_amount,credit_amount,running_balance\` and click **Import CSV**.
-6. Click **Auto Match**. Lines that match an executed payment run show **MATCHED** with the run number.
+6. Click **Propose matches**. Review the suggested pairs (amount and date), tick the ones you agree with, then **Confirm selected**. Nothing is saved until you confirm. Lines then show **MATCHED** with the run number.
 7. For the rest, choose a run in **Select run** and click **Match**. Use **Unmatch** to undo a wrong match.
 8. Check the summary boxes: **Lines**, **Matched**, **Unmatched**, **Difference**.
 9. When everything agrees, a manager types a **Finalize reason**, clicks **Finalize**, then **Yes, Finalize**.
@@ -1199,7 +1199,7 @@ A **payment run** pays many supplier bills from one bank account in one batch. E
 ## Tips
 
 - Reconcile every bank at least once a week, and all banks before month-end close.
-- Use the payment run code as the reference on bank transfers — Auto Match then finds it easily.
+- Use the payment run code as the reference on bank transfers — Propose matches then finds it easily.
 - Bank charges and interest on the statement need a **journal** or **payment** voucher; post it, then re-check the difference.
 
 ## Common problems
@@ -1222,7 +1222,7 @@ A **payment run** pays many supplier bills from one bank account in one batch. E
         "CSV import",
       ],
       estimatedMinutes: 7,
-      lastUpdated: "2026-11-06",
+      lastUpdated: "2026-12-01",
       featured: true,
       audience: "finance",
       coverImage: "/tutorials/screens/banking-reconciliation.jpg",
@@ -1232,7 +1232,7 @@ A **payment run** pays many supplier bills from one bank account in one batch. E
           poster: "/tutorials/videos/fin-bank-reconciliation-tour-poster.jpg",
           title: "Tour of bank reconciliation",
           caption:
-            "Choose the bank, enter the statement balance, paste statement lines as CSV, then see Auto Match, Finalize and the Match Audit Trail. Nothing is saved in the demo.",
+            "Choose the bank, enter the statement balance, paste statement lines as CSV, then see Propose matches, Finalize and the Match Audit Trail. Nothing is saved in the demo.",
           durationSeconds: 62,
         },
       ],
@@ -1256,8 +1256,8 @@ A **payment run** pays many supplier bills from one bank account in one batch. E
               href: "/app/banking/reconciliation",
             },
             {
-              title: "Auto Match, then match the rest",
-              body: "**Auto Match** pairs lines with executed payment runs; use **Select run → Match** for the rest.",
+              title: "Propose matches, then match the rest",
+              body: "**Propose matches** suggests pairs with executed payment runs — confirm the ones you agree with; use **Select run → Match** for the rest.",
             },
             {
               title: "Finalize",

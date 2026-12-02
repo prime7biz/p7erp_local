@@ -3131,6 +3131,23 @@ async def update_purchase_order_status(
         await _record_po_status_event(db, tenant.id, user.id, row, previous_status, status_body.get("reason"))
     await db.commit()
     await db.refresh(row)
+    if next_status == "APPROVED" and previous_status != "APPROVED":
+        from app.modules.integrations.outbound_webhooks import emit_outbound_event
+
+        await emit_outbound_event(
+            db,
+            tenant_id=tenant.id,
+            feature_flags=tenant.feature_flags,
+            event_type="po.issued",
+            payload={
+                "purchase_order_id": row.id,
+                "po_code": row.po_code,
+                "status": row.status,
+                "vendor_id": row.vendor_id,
+                "source_order_id": row.source_order_id,
+            },
+            commit=True,
+        )
     items_result = await db.execute(select(PurchaseOrderItem).where(PurchaseOrderItem.purchase_order_id == row.id))
     return _purchase_order_to_out(row, list(items_result.scalars().all()))
 
@@ -3860,6 +3877,22 @@ async def _apply_grn_receive_goods(
                 note=f"[auto-sync] GRN {row.grn_code} received",
             )
         await db.commit()
+    from app.modules.integrations.outbound_webhooks import emit_outbound_event
+
+    await emit_outbound_event(
+        db,
+        tenant_id=tenant.id,
+        feature_flags=tenant.feature_flags,
+        event_type="grn.posted",
+        payload={
+            "goods_receiving_id": row.id,
+            "grn_code": row.grn_code,
+            "status": row.status,
+            "purchase_order_id": row.purchase_order_id,
+            "source_order_id": row.source_order_id,
+        },
+        commit=True,
+    )
     return _goods_receiving_to_out(row, items)
 
 
@@ -5006,6 +5039,21 @@ async def update_delivery_challan_status(
                 note=f"[auto-sync] Delivery challan {row.challan_code} posted",
             )
         await db.commit()
+        from app.modules.integrations.outbound_webhooks import emit_outbound_event
+
+        await emit_outbound_event(
+            db,
+            tenant_id=tenant.id,
+            feature_flags=tenant.feature_flags,
+            event_type="shipment.dispatched",
+            payload={
+                "delivery_challan_id": row.id,
+                "challan_code": row.challan_code,
+                "status": row.status,
+                "delivery_date": row.delivery_date.isoformat() if row.delivery_date else None,
+            },
+            commit=True,
+        )
     oids_result = await db.execute(
         select(DeliveryChallanOrder.order_id).where(
             DeliveryChallanOrder.tenant_id == tenant.id,

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import {
   api,
   type AccountingPeriodResponse,
+  type ApprovalsBriefingResponse,
   type BankReconciliationResponse,
   type PaymentRunResponse,
   type VoucherResponse,
@@ -24,6 +25,9 @@ import {
   type OpsDocType,
 } from "./approvals/approvalSources";
 import { AuthorityInboxPanel } from "@/components/authority/AuthorityInboxPanel";
+import { useMobileUiV2 } from "@/hooks/useMobileUiV2";
+import { useResponsiveListPreference } from "@/hooks/useInventoryListView";
+import { InventoryListViewToggle } from "@/components/inventory/InventoryMobileList";
 
 type FinanceDocType = "VOUCHER" | "PAYMENT_RUN" | "BANK_RECONCILIATION" | "ACCOUNTING_PERIOD";
 type ApprovalDocType = "ALL" | FinanceDocType | OpsDocType;
@@ -103,6 +107,8 @@ function docTypeLabel(type: ApprovalRow["doc_type"]) {
 
 export function AllApprovalsPage() {
   const { me } = useAuth();
+  const mobileV2 = useMobileUiV2();
+  const phoneList = useResponsiveListPreference("approvals.all", mobileV2);
   const [rows, setRows] = useState<ApprovalRow[]>([]);
   const [search, setSearch] = useState("");
   const [docType, setDocType] = useState<ApprovalDocType>("ALL");
@@ -113,6 +119,7 @@ export function AllApprovalsPage() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [openActionsId, setOpenActionsId] = useState<string | number | null>(null);
   const [reasonFor, setReasonFor] = useState<{ row: ApprovalRow; action: string } | null>(null);
+  const [briefing, setBriefing] = useState<ApprovalsBriefingResponse | null>(null);
 
   // Role comes from /auth/me; listing users needs settings access that finance users lack.
   const myRole = (me?.role_name ?? "").trim().toLowerCase();
@@ -128,7 +135,7 @@ export function AllApprovalsPage() {
     setError("");
     setSuccess("");
     try {
-      const [voucherPages, runs, reconciliations, periods, opsRows] = await Promise.all([
+      const [voucherPages, runs, reconciliations, periods, opsRows, briefingRes] = await Promise.all([
         // One request per queue status so older pending vouchers are not cut off by the default page size.
         Promise.all(
           VOUCHER_QUEUE_STATUSES.map((s) =>
@@ -142,6 +149,10 @@ export function AllApprovalsPage() {
         api.listBankReconciliations(),
         api.listAccountingPeriods(),
         loadOpsApprovals({ canApprove: canApproveOrProcess, canApproveHr, requisitionsEnabled }),
+        api.getApprovalsBriefing().catch((e) => {
+          logApiError("AllApprovalsPage.getApprovalsBriefing", e);
+          return null;
+        }),
       ]);
       const queueVouchers = voucherPages.flatMap((p) => p.rows);
       const voucherActionMap: Record<number, string[]> = {};
@@ -216,6 +227,7 @@ export function AllApprovalsPage() {
       }));
 
       if (!latest.isCurrent(token)) return;
+      setBriefing(briefingRes);
       setRows([
         ...voucherRows.map((r) => ({ ...r, href: `/app/accounts/vouchers/${r.id}` })),
         ...runRows,
@@ -247,6 +259,19 @@ export function AllApprovalsPage() {
 
   const totalRows = rows.length;
   const actionableRows = rows.filter((r) => r.actions.length > 0).length;
+  // HR counts from the same ops load as the table (leave PENDING + payroll FINALIZED/CHECKED).
+  const leavePendingCount = useMemo(() => rows.filter((r) => r.doc_type === "LEAVE").length, [rows]);
+  const payrollPendingCount = useMemo(() => rows.filter((r) => r.doc_type === "PAYROLL_RUN").length, [rows]);
+  const financePendingCount = useMemo(
+    () =>
+      rows.filter((r) =>
+        r.doc_type === "VOUCHER" ||
+        r.doc_type === "PAYMENT_RUN" ||
+        r.doc_type === "BANK_RECONCILIATION" ||
+        r.doc_type === "ACCOUNTING_PERIOD",
+      ).length,
+    [rows],
+  );
 
   function requestAction(row: ApprovalRow, action: string) {
     if (OPS_REASON_ACTIONS.has(action)) {
@@ -331,8 +356,37 @@ export function AllApprovalsPage() {
           <Link to="/app/hr/leave/approvals" className="rounded border border-border bg-surface-raised px-2 py-1 text-xs text-text-secondary hover:bg-surface-subtle">Leave Approvals</Link>
           <Link to="/app/hr/payroll/approvals" className="rounded border border-border bg-surface-raised px-2 py-1 text-xs text-text-secondary hover:bg-surface-subtle">Payroll Approvals</Link>
           <Link to="/app/accounts/purchase-workflow" className="rounded border border-border bg-surface-raised px-2 py-1 text-xs text-text-secondary hover:bg-surface-subtle">Purchase & AP</Link>
+          <Link to="/app/ai/automation?tab=approvals" className="rounded border border-border bg-surface-raised px-2 py-1 text-xs text-text-secondary hover:bg-surface-subtle">AI Approvals</Link>
+          <Link to="/app/ai/agents" className="rounded border border-border bg-surface-raised px-2 py-1 text-xs text-text-secondary hover:bg-surface-subtle">Open AI Agents</Link>
         </div>
       </div>
+      {briefing ? (
+        <div className="no-print rounded-xl border border-border bg-surface-raised p-3 space-y-2">
+          <p className="text-sm text-text-primary">{briefing.summary}</p>
+          {briefing.ranked.length > 0 ? (
+            <ul className="flex flex-wrap gap-2 text-xs">
+              {briefing.ranked.slice(0, 6).map((q) => (
+                <li key={q.key}>
+                  {q.href ? (
+                    <Link
+                      to={q.href}
+                      className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-subtle px-2 py-1 text-text-secondary hover:bg-surface-subtle/80"
+                    >
+                      <span className="font-medium text-text-primary">{q.label}</span>
+                      <span className="tabular-nums">{q.count}</span>
+                    </Link>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-text-secondary">
+                      <span className="font-medium text-text-primary">{q.label}</span>
+                      <span className="tabular-nums">{q.count}</span>
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       {error ? <div className="no-print rounded border border-status-danger/20 bg-status-danger-subtle px-3 py-2 text-sm text-status-danger-foreground">{error}</div> : null}
       {success ? <div className="no-print rounded border border-status-success/30 bg-status-success-subtle px-3 py-2 text-sm text-status-success-foreground">{success}</div> : null}
 
@@ -340,7 +394,7 @@ export function AllApprovalsPage() {
         <AuthorityInboxPanel variant="page" />
       </div>
 
-      <div className="no-print grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="no-print grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
         <div className="rounded border bg-surface-raised p-2 text-sm">
           Total Queue Items: <b>{totalRows}</b>
         </div>
@@ -350,6 +404,21 @@ export function AllApprovalsPage() {
         <div className="rounded border bg-surface-raised p-2 text-sm">
           Shown by Filters: <b>{filteredRows.length}</b>
         </div>
+        <div className="rounded border bg-surface-raised p-2 text-sm">
+          Finance waiting: <b>{financePendingCount}</b>
+        </div>
+        <Link
+          to="/app/hr/leave?tab=approvals"
+          className="rounded border border-border bg-surface-raised p-2 text-sm text-text-secondary hover:bg-surface-subtle"
+        >
+          Leave approvals: <b className="text-text-primary">{leavePendingCount}</b>
+        </Link>
+        <Link
+          to="/app/hr/payroll?tab=approvals"
+          className="rounded border border-border bg-surface-raised p-2 text-sm text-text-secondary hover:bg-surface-subtle"
+        >
+          Payroll approvals: <b className="text-text-primary">{payrollPendingCount}</b>
+        </Link>
       </div>
 
       <div className="no-print grid gap-2 rounded-xl border border-border bg-surface-raised p-3 sm:grid-cols-2 lg:grid-cols-6">
@@ -392,6 +461,61 @@ export function AllApprovalsPage() {
         </button>
       </div>
 
+      {phoneList.showToggle ? (
+        <div className="no-print mb-2">
+          <InventoryListViewToggle value={phoneList.view} onChange={phoneList.setView} />
+        </div>
+      ) : null}
+
+      {phoneList.showCards ? (
+        <div className="no-print space-y-3">
+          {loading ? (
+            <p className="rounded-xl border border-border bg-surface-raised px-3 py-5 text-sm text-text-muted">
+              Loading approval queue...
+            </p>
+          ) : filteredRows.length === 0 ? (
+            <p className="rounded-xl border border-border bg-surface-raised px-3 py-5 text-sm text-text-muted">
+              No approvals found for the current filters.
+            </p>
+          ) : (
+            filteredRows.map((r) => (
+              <div key={`${r.doc_type}-${r.id}`} className="rounded-xl border border-border bg-surface-raised p-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-medium uppercase tracking-wide text-text-muted">{docTypeLabel(r.doc_type)}</p>
+                    <p className="font-semibold text-text-primary">{r.number}</p>
+                    <p className="mt-0.5 text-xs text-text-muted">
+                      {r.date} · {r.status}
+                      {r.amount != null ? ` · ${r.amount.toLocaleString()}` : ""}
+                    </p>
+                    <p className="mt-1 line-clamp-2 text-sm text-text-secondary">{r.details}</p>
+                  </div>
+                  {r.actions.length === 0 && !r.href ? (
+                    <span className="text-xs text-text-muted">No action</span>
+                  ) : (
+                    <RowActionsMenu
+                      rowId={`${r.doc_type}-${r.id}`}
+                      openId={openActionsId}
+                      onOpenChange={setOpenActionsId}
+                      label={busyKey === `${r.doc_type}-${r.id}` ? "Working…" : "Actions"}
+                      items={[
+                        ...(r.href ? [{ key: "open", label: "Open", href: r.href }] : []),
+                        ...r.actions.map((action) => ({
+                          key: action,
+                          label: ACTION_LABEL[action] ?? action,
+                          danger: action === "reject" || action === "cancel",
+                          disabled: busyKey != null,
+                          onClick: () => requestAction(r, action),
+                        })),
+                      ]}
+                    />
+                  )}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
       <div className="print-card overflow-x-auto rounded-xl border border-border bg-surface-raised">
         <table className="min-w-full text-sm">
           <thead className="bg-surface-subtle text-left">
@@ -455,6 +579,7 @@ export function AllApprovalsPage() {
           </tbody>
         </table>
       </div>
+      )}
 
       <VoucherActionReasonModal
         open={reasonFor != null}

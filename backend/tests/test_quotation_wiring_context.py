@@ -21,7 +21,15 @@ from app.database import get_db
 from app.main import app
 from app.models import Quotation
 from app.models.costing import CurrencyExchangeRate, Item, ItemCategory, ItemUnit
-from app.models.inventory import PurchaseOrder, PurchaseOrderItem
+from app.models.inventory import (
+    GoodsReceiving,
+    GoodsReceivingItem,
+    InventoryCostLayer,
+    PurchaseOrder,
+    PurchaseOrderItem,
+    StockMovement,
+    Warehouse,
+)
 from app.models.merch import Bom, BomItem, StyleSizeScale
 from tests.merch_fixtures import create_customer, create_garment_style, create_merch_tenant_with_user
 
@@ -94,6 +102,75 @@ async def _po_line(db: AsyncSession, tenant, item: Item, *, price: str, currency
     )
     await db.flush()
     return po
+
+
+async def _grn_line(
+    db: AsyncSession,
+    tenant,
+    item: Item,
+    po: PurchaseOrder,
+    *,
+    price: str,
+    days_ago: int = 1,
+    status: str = "RECEIVED",
+) -> GoodsReceiving:
+    slug = uuid.uuid4().hex[:8]
+    wh = Warehouse(tenant_id=tenant.id, warehouse_code=f"W{slug}"[:12], name=f"WH {slug}")
+    db.add(wh)
+    await db.flush()
+    grn = GoodsReceiving(
+        tenant_id=tenant.id,
+        grn_code=f"GRN-{slug}",
+        purchase_order_id=po.id,
+        status=status,
+        received_date=date.today() - timedelta(days=days_ago),
+    )
+    db.add(grn)
+    await db.flush()
+    db.add(
+        GoodsReceivingItem(
+            tenant_id=tenant.id,
+            goods_receiving_id=grn.id,
+            item_id=item.id,
+            warehouse_id=wh.id,
+            quantity=Decimal("10"),
+            unit_price=price,
+        )
+    )
+    await db.flush()
+    return grn
+
+
+async def _landed_layer(db: AsyncSession, tenant, item: Item, *, unit_cost: str = "5.1000") -> InventoryCostLayer:
+    slug = uuid.uuid4().hex[:6]
+    wh = Warehouse(tenant_id=tenant.id, warehouse_code=f"L{slug}"[:12], name=f"Layer {slug}")
+    db.add(wh)
+    await db.flush()
+    mv = StockMovement(
+        tenant_id=tenant.id,
+        item_id=item.id,
+        warehouse_id=wh.id,
+        movement_type="IN",
+        quantity=Decimal("10"),
+        movement_date=date.today(),
+        reference_type="TEST",
+        movement_kind="TEST_IN",
+    )
+    db.add(mv)
+    await db.flush()
+    layer = InventoryCostLayer(
+        tenant_id=tenant.id,
+        item_id=item.id,
+        warehouse_id=wh.id,
+        source_movement_id=mv.id,
+        qty_original=Decimal("10"),
+        qty_remaining=Decimal("10"),
+        unit_cost=Decimal(unit_cost),
+        layer_date=date.today(),
+    )
+    db.add(layer)
+    await db.flush()
+    return layer
 
 
 async def _quotation(db: AsyncSession, tenant, customer, style=None, **kw) -> Quotation:
@@ -302,3 +379,26 @@ async def test_item_price_hints_validation_and_cross_tenant(db_session_integrati
         cross = await c.get(f"{API}/item-price-hints", params={"item_ids": str(foreign.id)})
     assert too_many.status_code == 422 and junk.status_code == 422 and empty.status_code == 422
     assert cross.status_code == 200 and cross.json()["items"] == []  # foreign item looks absent
+
+
+@pytest.mark.asyncio
+async def test_item_price_hints_include_grn_and_landed(db_session_integration):
+    db = db_session_integration
+    tenant, user, _ = await create_merch_tenant_with_user(db)
+    item = await _item(db, tenant, unit_code="KG")
+    po = await _po_line(db, tenant, item, price="4.0000", currency="USD", days_ago=10)
+    await _grn_line(db, tenant, item, po, price="4.7500", days_ago=1)
+    await _grn_line(db, tenant, item, po, price="3.0000", days_ago=5, status="DRAFT")  # ignored
+    await _landed_layer(db, tenant, item, unit_cost="5.1000")
+    await db.commit()
+    async with _api(db, tenant, user) as c:
+        res = await c.get(
+            f"{API}/item-price-hints",
+            params={"item_ids": str(item.id), "currency": "USD", "uom": "KG"},
+        )
+    assert res.status_code == 200, res.text
+    row = res.json()["items"][0]
+    assert row["comparable"] is True
+    assert row["last_po"]["unit_price"] == "4.0000"
+    assert row["last_grn"]["unit_price"] == "4.7500"
+    assert row["last_landed"]["unit_cost"] == "5.1000"

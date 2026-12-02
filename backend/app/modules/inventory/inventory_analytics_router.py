@@ -26,6 +26,7 @@ from app.common.tenant import require_tenant
 from app.common.tenant_feature_keys import (
     is_abc_analysis_enabled,
     is_cycle_counting_enabled,
+    is_dead_stock_actions_enabled,
     is_eoq_calculation_enabled,
     is_stock_aging_enabled,
 )
@@ -34,6 +35,7 @@ from app.models import Tenant, User
 from app.modules.inventory import (
     abc_analysis_service,
     cycle_count_service,
+    dead_stock_action_service,
     eoq_service,
     stock_aging_service,
 )
@@ -214,6 +216,28 @@ async def stock_aging_report(
         warehouse_id=warehouse_id,
         bucket=bucket,
     )
+
+
+@router.get("/reports/dead-stock-actions")
+async def dead_stock_actions_report(
+    aging_days: int = Query(default=90, ge=30, le=365),
+    idle_days: int = Query(default=90, ge=30, le=365),
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """P1-7: read-only action list for old batches with no recent outflow. Flag `dead_stock_actions_v1` (strict OFF)."""
+    _ensure_tenant(user, tenant)
+    await assert_soft_permission_allowed(
+        db, user, tenant.id, permission_key=PERMISSION_INVENTORY_STOCK_AGING_VIEW
+    )
+    # The report reads the same aging data, so it also needs the stock-aging switch (default ON) to be on.
+    if not (is_dead_stock_actions_enabled(tenant.feature_flags) and is_stock_aging_enabled(tenant.feature_flags)):
+        return {"enabled": False, "row_count": 0, "rows": [], "by_action": []}
+    report = await dead_stock_action_service.build_dead_stock_actions(
+        db, tenant.id, aging_days=aging_days, idle_days=idle_days
+    )
+    return {"enabled": True, **report}
 
 
 @router.get("/cycle-count/schedule")

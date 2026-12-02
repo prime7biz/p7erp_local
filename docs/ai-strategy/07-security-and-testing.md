@@ -93,8 +93,11 @@ backend/tests/ai/
     test_extract_uploads.py      # type/size limits, no persistence
     eval/
         scenarios.yaml           # golden garment ERP questions with expected tool + expected numbers
+        harness.py               # deterministic scenario runners (Wave 3 stub, no live LLM)
         run_eval.py              # offline evaluation harness, stub or live provider
 ```
+
+**Shipped (2026-12-01, Wave 3 stub):** `eval/scenarios.yaml` + `eval/harness.py` + `eval/run_eval.py` cover MCP simulation (T6), automation keyword block (T7), ErpToolSpec/agent/Celery/flag guards. Run: `docker compose exec backend python -m tests.ai.eval.run_eval` or `pytest tests/test_ai_eval_harness.py`. Remaining guard files above and live-provider eval are still planned.
 
 All tests run with `StubLlmProvider` / `StubExtractionProvider` so they are deterministic and free. A separate, manually triggered eval run can use a live provider.
 

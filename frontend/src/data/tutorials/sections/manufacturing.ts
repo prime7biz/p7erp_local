@@ -923,18 +923,20 @@ All AI output is **advice only**. Bookings and releases always need a person to 
 5. Click **Details** on a row, then click a pill (for example **Materials**) to see exactly what is missing.
 6. Click **AI allocate** to get a suggested **Line** and **Start** date with a reason. Click **Open line plan board** in that window to book it, or **Close**.
 7. Optional: click **Refresh analysis** on **AI insights (Gemini)**, **Refresh** on **Predictive manufacturing (heuristic)** and on **AI efficiency forecast (Gemini)**.
+8. When Settings → Configuration has **Start readiness alerts** on, a **Material start readiness** card lists line plans that are short of materials before their start date (read-only; open the order from the card).
+9. When **Production completion forecast** is on, a **Completion forecast** card shows EWMA end dates and delay vs plan for in-progress line plans (needs real hourly output; no invented dates).
 
 ### What-if / MRP tab
 
-8. **AI move prediction:** enter the **Config id** (the booking id from the Line plan board), choose **Target line** and **Start date**, click **Predict**.
-9. **Capacity (manufacturing):** read the load per line.
-10. **MRP run:** optional **Plan ID**, horizon start and end dates, then **Run MRP**. The table lists **Item**, **Type**, **Suggested Qty**, **Due** and **Reason**.
+10. **AI move prediction:** enter the **Config id** (the booking id from the Line plan board), choose **Target line** and **Start date**, click **Predict**.
+11. **Capacity (manufacturing):** read the load per line.
+12. **MRP run:** optional **Plan ID**, horizon start and end dates, then **Run MRP**. The table lists **Item**, **Type**, **Suggested Qty**, **Due** and **Reason**.
 
 ### Plan history tab
 
-11. **Create production plan (items / WOs):** period start and end, optional plan code; add lines (item, **Planned qty**, due date, priority) with **Add Line**, then **Create Plan**.
-12. In the plan list, click **Generate WOs** to create work orders.
-13. Click **Release to Shop Floor**. A box asks *"Release to Shop Floor?"* and shows how many work orders will be released. Click **Confirm release** only when you are sure, or **Cancel**.
+13. **Create production plan (items / WOs):** period start and end, optional plan code; add lines (item, **Planned qty**, due date, priority) with **Add Line**, then **Create Plan**.
+14. In the plan list, click **Generate WOs** to create work orders.
+15. Click **Release to Shop Floor**. A box asks *"Release to Shop Floor?"* and shows how many work orders will be released. Click **Confirm release** only when you are sure, or **Cancel**.
 
 ## What happens next
 
@@ -969,9 +971,13 @@ All AI output is **advice only**. Bookings and releases always need a person to 
         "Gemini",
         "capacity",
         "pipeline",
+        "start readiness",
+        "material shortage",
+        "completion forecast",
+        "EWMA",
       ],
-      estimatedMinutes: 9,
-      lastUpdated: "2026-11-06",
+      estimatedMinutes: 10,
+      lastUpdated: "2026-12-02",
       featured: true,
       audience: "planning",
       coverImage: "/tutorials/screens/production-planning.jpg",

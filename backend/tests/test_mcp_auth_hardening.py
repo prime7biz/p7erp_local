@@ -233,7 +233,16 @@ async def test_execute_tool_call_passes_caller_to_forecast(monkeypatch):
         captured.update(kwargs)
         return {"status": "SUCCESS"}
 
+    async def allow_perm(**_kwargs):
+        return True, None, {}
+
+    async def no_rate(**_kwargs):
+        return None
+
     monkeypatch.setattr(job_manager, "run_forecast_for_mcp", fake_run)
+    # Fake SimpleNamespace caller has no DB row; stub Wave 3 permission/rate gates.
+    monkeypatch.setattr("app.modules.mcp_server.tools._check_mcp_tool_permission", allow_perm)
+    monkeypatch.setattr("app.modules.mcp_server.tools._enforce_mcp_rate_limit", no_rate)
     caller = SimpleNamespace(id=42, tenant_id=7)
 
     out = await execute_tool_call(

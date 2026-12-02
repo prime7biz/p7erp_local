@@ -74,6 +74,33 @@ describe("AiChatThread agent answers", () => {
     expect(screen.getByText("**not bold**")).toBeTruthy();
     expect(screen.queryByTestId("ai-agent-checked")).toBeNull();
   });
+
+  it("shows a fallback note when agent mode could not finish", () => {
+    renderThread([
+      message(4, "Simpler answer", {
+        fallback_reason: "The advanced assistant could not finish in time, so a simpler answer was used.",
+        tool_results: [toolResults[0]],
+      }),
+    ]);
+    expect(screen.getByTestId("ai-agent-fallback").textContent).toMatch(/simpler answer/i);
+  });
+
+  it("renders suggestion chips with internal links only", () => {
+    renderThread([
+      message(5, "Try this next", {
+        mode: "agent",
+        suggestions: [
+          { kind: "open", label: "Open orders", href: "/app/orders" },
+          { kind: "draft_note", label: "Draft a note", note: "Confirm on Automation" },
+          { kind: "bad", label: "External", href: "https://evil.example" },
+        ],
+      }),
+    ]);
+    expect(screen.getByTestId("ai-chat-suggestions")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open orders" }).getAttribute("href")).toBe("/app/orders");
+    expect(screen.getByText("Draft a note")).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "External" })).toBeNull();
+  });
 });
 
 describe("agent helpers", () => {

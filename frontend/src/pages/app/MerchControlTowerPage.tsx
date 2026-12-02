@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, type MerchControlTowerSummaryResponse } from "@/api/client";
+import { CommercialDriftExplainPanel } from "@/components/merch/CommercialDriftExplainPanel";
+import { OrderRiskPanel } from "@/components/merch/OrderRiskPanel";
 import { logApiError } from "@/utils/logApiError";
 import { RefreshCw, ClipboardList, FileText, ShoppingCart, AlertTriangle, Layers, Activity, TrendingUp } from "lucide-react";
 
@@ -73,15 +75,23 @@ export function MerchControlTowerPage() {
           </p>
           <p className="mt-1 text-xs text-text-muted">Last updated: {generated}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-primary hover:bg-surface-subtle disabled:opacity-50"
-        >
-          <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/app/ai/agents"
+            className="inline-flex items-center rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-primary hover:bg-surface-subtle"
+          >
+            Open AI Agents
+          </Link>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="inline-flex items-center gap-2 rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-primary hover:bg-surface-subtle disabled:opacity-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {error ? (
@@ -172,6 +182,10 @@ export function MerchControlTowerPage() {
           />
         </div>
       ) : null}
+
+      <CommercialDriftExplainPanel />
+
+      <OrderRiskPanel />
 
       <div className="rounded-xl border border-border bg-surface-subtle/40 p-4 text-sm text-text-secondary">
         <p className="font-medium text-text-primary">Quick links</p>

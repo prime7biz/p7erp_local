@@ -524,8 +524,21 @@ async def vendor_scorecard(
                 "alert": rate > 5.0,
             }
         )
-    out.sort(key=lambda r: r["rejection_rate_pct"], reverse=True)
-    return out
+    # P2-4: merge on-time delivery (PO expected_date vs GRN received_date) without changing QC fields.
+    from app.modules.inventory.supplier_otd_qc_service import build_vendor_otd_stats, enrich_scorecard_with_otd
+
+    otd = await build_vendor_otd_stats(db, tenant_id, days=days)
+    merged = enrich_scorecard_with_otd(out, otd)
+    # Fill vendor names for OTD-only rows (no QC in window).
+    missing_name_ids = [r["vendor_id"] for r in merged if r.get("vendor_id") and not r.get("vendor_name")]
+    if missing_name_ids:
+        for v in (
+            await db.execute(select(Vendor).where(Vendor.tenant_id == tenant_id, Vendor.id.in_(missing_name_ids)))
+        ).scalars().all():
+            for row in merged:
+                if row.get("vendor_id") == v.id and not row.get("vendor_name"):
+                    row["vendor_name"] = v.name
+    return merged
 
 
 async def vendor_rejection_rate(

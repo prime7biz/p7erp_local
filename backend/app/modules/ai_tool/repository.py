@@ -524,6 +524,15 @@ async def get_knowledge_document_by_code(
     return result.scalar_one_or_none()
 
 
+async def get_knowledge_document_by_id(
+    db: AsyncSession,
+    *,
+    document_id: int,
+) -> AiKnowledgeDocument | None:
+    result = await db.execute(select(AiKnowledgeDocument).where(AiKnowledgeDocument.id == document_id))
+    return result.scalar_one_or_none()
+
+
 async def create_knowledge_document(
     db: AsyncSession,
     *,

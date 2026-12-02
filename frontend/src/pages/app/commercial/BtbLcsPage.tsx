@@ -14,12 +14,20 @@ import {
 import { AppPageHeader } from "@/components/app/AppPageHeader";
 import { RemoteSearchSelect } from "@/components/app/RemoteSearchSelect";
 import { listPageRootClass } from "@/components/app/listPageLayout";
+import { AutofillReviewPanel } from "@/components/ai-extract/AutofillReviewPanel";
+import { ExtractionAlertsBanner } from "@/components/ai-extract/ExtractionAlertsBanner";
+import { FileImportCard } from "@/components/ai-extract/FileImportCard";
+import { useAiChatContext } from "@/context/AiChatContext";
+import { useCommercialDocExtraction } from "@/hooks/useCommercialDocExtraction";
 import { logApiError } from "@/utils/logApiError";
 import { todayLocalISO } from "@/lib/dates";
 import { addMoney, subtractMoney, sumMoneyBy } from "@/lib/money";
 import { useLatestRequest } from "@/hooks/useLatestRequest";
 import { getVendorsCached } from "@/lib/masterData";
+import { screenContextForRecord } from "@/lib/screenContext";
 import { fetchChartAccountPage, hydrateChartAccount } from "@/lib/remoteSelectFetchers";
+import type { ConflictResolutionChoice, FieldApplyState } from "@/types/extraction";
+import { buildLcFieldApplyStates } from "@/utils/extractionHelpers";
 
 const STATUS_OPTIONS = ["DRAFT", "OPEN", "AMENDED", "CLOSED"] as const;
 
@@ -72,6 +80,9 @@ const emptyForm: BtbLcCreate = {
 };
 
 export function BtbLcsPage() {
+  const { askAboutRecord } = useAiChatContext();
+  const btbExtract = useCommercialDocExtraction("lc");
+  const [btbReviewRows, setBtbReviewRows] = useState<FieldApplyState[]>([]);
   const [items, setItems] = useState<BtbLcRow[]>([]);
   const [allLcs, setAllLcs] = useState<BtbLcRow[]>([]);
   const [masterContracts, setMasterContracts] = useState<MasterContractRow[]>([]);
@@ -89,6 +100,7 @@ export function BtbLcsPage() {
   const [updatingLcId, setUpdatingLcId] = useState<number | null>(null);
   const [openActionsId, setOpenActionsId] = useState<number | null>(null);
   const actionsMenuRef = useRef<HTMLDivElement | null>(null);
+  const formRef = useRef(form);
 
   const [accountingDrawerOpen, setAccountingDrawerOpen] = useState(false);
   const [selectedAccountingLc, setSelectedAccountingLc] = useState<BtbLcRow | null>(null);
@@ -200,6 +212,51 @@ export function BtbLcsPage() {
       }));
     }
   }, [form.master_contract_id, form.amount, form.currency, masterContracts]);
+
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
+
+  useEffect(() => {
+    if (!btbExtract.response) {
+      setBtbReviewRows([]);
+      return;
+    }
+    const formNow = formRef.current;
+    const current: Record<string, string> = {
+      reference: formNow.reference ?? "",
+      amount: formNow.amount != null ? String(formNow.amount) : "",
+      currency: formNow.currency ?? "",
+      contract_date: formNow.lc_date ?? "",
+      issue_date: formNow.lc_date ?? "",
+      expiry_date: formNow.expiry_date ?? "",
+      lc_number: formNow.reference ?? "",
+    };
+    setBtbReviewRows(buildLcFieldApplyStates(btbExtract.response, current));
+  }, [btbExtract.response]);
+
+  const applyBtbField = (fieldKey: string) => {
+    const row = btbReviewRows.find((r) => r.fieldKey === fieldKey);
+    if (!row || row.skipped) return;
+    if (row.hasConflict && row.conflictResolution !== "use_extracted" && row.conflictResolution !== "merge") return;
+    setForm((prev) => {
+      const next = { ...prev };
+      if (fieldKey === "amount") {
+        const n = Number(row.extractedValue);
+        next.amount = Number.isFinite(n) ? n : prev.amount;
+      } else if (fieldKey === "reference" || fieldKey === "lc_number") {
+        next.reference = row.extractedValue;
+      } else if (fieldKey === "currency") {
+        next.currency = row.extractedValue.toUpperCase();
+      } else if (fieldKey === "contract_date" || fieldKey === "issue_date") {
+        next.lc_date = row.extractedValue;
+      } else if (fieldKey === "expiry_date") {
+        next.expiry_date = row.extractedValue;
+      }
+      return next;
+    });
+    setBtbReviewRows((prev) => prev.map((r) => (r.fieldKey === fieldKey ? { ...r, applied: true } : r)));
+  };
 
   useEffect(() => {
     if (openActionsId == null) return;
@@ -462,6 +519,43 @@ export function BtbLcsPage() {
         <div className="border-b border-border bg-surface-subtle/70 px-5 py-3">
           <h2 className="text-base font-semibold text-text-primary">Open BTB LC</h2>
           <p className="mt-0.5 text-xs text-text-muted">Link master contract, vendor PI, and procurement in one flow.</p>
+        </div>
+        <div className="space-y-4 border-b border-border p-5">
+          <FileImportCard
+            title="Extract from BTB / LC document"
+            subtitle="Upload a PDF or image of the BTB LC. Fields are reviewed before save — nothing is auto-saved."
+            status={btbExtract.status}
+            error={btbExtract.error}
+            onExtract={btbExtract.extract}
+            onClear={() => {
+              btbExtract.clear();
+              setBtbReviewRows([]);
+            }}
+          />
+          {btbExtract.response ? (
+            <ExtractionAlertsBanner
+              alerts={btbExtract.response.alerts}
+              suggestCreateMasterContract={false}
+            />
+          ) : null}
+          {btbReviewRows.length > 0 ? (
+            <AutofillReviewPanel
+              title="Review BTB extracted fields"
+              fields={btbReviewRows}
+              onApply={applyBtbField}
+              onApplyAllHigh={() => {
+                btbReviewRows
+                  .filter((r) => r.confidenceLevel === "high" && !r.applied && !r.skipped && !r.hasConflict)
+                  .forEach((r) => applyBtbField(r.fieldKey));
+              }}
+              onSkip={(k) => setBtbReviewRows((prev) => prev.map((r) => (r.fieldKey === k ? { ...r, skipped: true } : r)))}
+              onResolveConflict={(k, choice: ConflictResolutionChoice) =>
+                setBtbReviewRows((prev) =>
+                  prev.map((r) => (r.fieldKey === k ? { ...r, conflictResolution: choice } : r)),
+                )
+              }
+            />
+          ) : null}
         </div>
         <form onSubmit={createLc} className="grid grid-cols-1 gap-4 p-5 md:grid-cols-3">
           <div>
@@ -833,7 +927,23 @@ export function BtbLcsPage() {
                           {updatingLcId === row.id ? "Saving..." : "Actions"}
                         </button>
                         {openActionsId === row.id && (
-                          <div className="absolute right-0 z-10 mt-1 w-36 rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
+                          <div className="absolute right-0 z-10 mt-1 w-44 rounded-lg border border-gray-200 bg-white p-1 shadow-lg">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setOpenActionsId(null);
+                                const ctx = screenContextForRecord("btb_lc", row.id);
+                                if (!ctx) return;
+                                const label = row.reference || row.lc_number || `#${row.id}`;
+                                void askAboutRecord(
+                                  `Summarize BTB LC ${label}: status, amount, linked master contract, and what I should check next.`,
+                                  ctx,
+                                );
+                              }}
+                              className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-gray-700 hover:bg-gray-50"
+                            >
+                              Ask AI about this BTB LC
+                            </button>
                             <button
                               type="button"
                               onClick={() => void openAccountingDrawer(row)}

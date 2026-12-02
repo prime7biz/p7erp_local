@@ -60,6 +60,9 @@ import { fetchExchangeRate } from "@/lib/fxRates";
 import { isZeroMoney, moneyEquals, subtractMoney, sumMoneyBy, toMoneyString } from "@/lib/money";
 import { useLatestRequest } from "@/hooks/useLatestRequest";
 import { useConfirm } from "@/components/app/useConfirm";
+import { useMobileUiV2 } from "@/hooks/useMobileUiV2";
+import { useResponsiveListPreference } from "@/hooks/useInventoryListView";
+import { InventoryListViewToggle } from "@/components/inventory/InventoryMobileList";
 
 const CTL =
   "w-full rounded-lg border border-border-strong bg-surface-raised px-3 py-2 text-sm text-text-primary outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/20";
@@ -89,6 +92,8 @@ function makeLine(accountId: number, currency: string, exchangeRate: string, ent
 export function VouchersPage() {
   const confirm = useConfirm();
   const { me } = useAuth();
+  const mobileV2 = useMobileUiV2();
+  const phoneList = useResponsiveListPreference("finance.vouchers", mobileV2);
   const gstEnabled = me?.feature_flags?.gst_system_enabled === true;
   const subLedgerOn = me?.feature_flags?.finance_sub_ledger_tracking_v1 === true;
   const [subAccounts, setSubAccounts] = useState<SubAccount[]>([]);
@@ -1388,6 +1393,84 @@ export function VouchersPage() {
           </div>
         </div>
 
+        {phoneList.showToggle ? (
+          <div className="mb-3">
+            <InventoryListViewToggle value={phoneList.view} onChange={phoneList.setView} />
+          </div>
+        ) : null}
+
+        {!loading && rows.length === 0 ? (
+          <div className="space-y-3 py-8 text-center">
+            <p className="text-sm text-text-muted">No vouchers found.</p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                className="rounded-lg bg-brand-primary px-3 py-1.5 text-xs font-semibold text-brand-primary-foreground"
+                onClick={() => {
+                  resetForm();
+                  setShowCreate(true);
+                }}
+              >
+                Create first voucher
+              </button>
+              <Link
+                to="/app/tutorials/fin-voucher-entry"
+                className="rounded-lg border border-border-strong px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-surface-subtle"
+              >
+                Help: Voucher entry
+              </Link>
+            </div>
+          </div>
+        ) : phoneList.showCards ? (
+          <div className="space-y-3">
+            {loading ? (
+              <p className="py-5 text-sm text-text-muted">Loading vouchers...</p>
+            ) : (
+              rows.map((row) => {
+                const amount = sumMoneyBy(row.lines.filter((l) => l.entry_type === "DEBIT"), (l) => l.amount);
+                return (
+                  <div key={row.id} className="rounded-xl border border-border bg-surface-subtle/40 p-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <button
+                        type="button"
+                        className="min-w-0 text-left"
+                        onClick={() => navigate(`/app/accounts/vouchers/${row.id}`)}
+                      >
+                        <div className="font-semibold text-brand-primary">{row.voucher_number}</div>
+                        <div className="mt-0.5 text-xs text-text-muted">
+                          {row.voucher_date} · {row.voucher_type}
+                        </div>
+                        <div className="mt-1 text-sm font-medium text-text-primary">
+                          {amount.toLocaleString(undefined, { maximumFractionDigits: 2 })} {row.currency}
+                        </div>
+                      </button>
+                      <span className="rounded-md bg-surface-raised px-2 py-0.5 text-xs font-medium">{row.status}</span>
+                    </div>
+                    <div className="mt-2 flex justify-end">
+                      <RowActionsMenu
+                        menuPortal
+                        rowId={row.id}
+                        openId={openActionsId}
+                        onOpenChange={(id) => setOpenActionsId(id == null ? null : Number(id))}
+                        items={[
+                          { key: "view", label: "View Details", onClick: () => navigate(`/app/accounts/vouchers/${row.id}`) },
+                          { key: "edit", label: "Edit", onClick: () => startEdit(row) },
+                          { key: "print", label: "Print / PDF", onClick: () => navigate(`/app/accounts/vouchers/print?voucher_id=${row.id}`) },
+                          ...(availableActionMap[row.id] ?? []).map((action) => ({
+                            key: `wf-${action}`,
+                            label: ACTION_LABEL[action] ?? action,
+                            onClick: () => void takeAction(row.id, action),
+                          })),
+                          { key: "delete", label: "Delete", danger: true, onClick: () => void handleDelete(row.id) },
+                        ]}
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : (
         <ScrollTableCard maxHeight="panel">
           <table className="min-w-full text-sm">
             <thead className={`${listTableTheadClass} text-left`}>
@@ -1407,8 +1490,6 @@ export function VouchersPage() {
             <tbody>
               {loading ? (
                 <tr><td className="px-3 py-5 text-text-muted" colSpan={10}>Loading vouchers...</td></tr>
-              ) : rows.length === 0 ? (
-                <tr><td className="px-3 py-5 text-text-muted" colSpan={10}>No vouchers found.</td></tr>
               ) : (
                 rows.map((row) => {
                   const amount = sumMoneyBy(row.lines.filter((l) => l.entry_type === "DEBIT"), (l) => l.amount);
@@ -1455,6 +1536,7 @@ export function VouchersPage() {
             </tbody>
           </table>
         </ScrollTableCard>
+        )}
         {!loading && totalRows > 0 ? (
           <DataTablePagination
             page={page}

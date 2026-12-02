@@ -563,6 +563,7 @@ async def upload_trade_document(
     if linked_model is not None:
         await ensure_owned(db, linked_model, linked_entity_id, tenant.id, "Linked record")
 
+    content_type = file.content_type or ""
     safe_name, _api_url, full_path_str = await FileStorageService.save_file(file, tenant.id, "trade_docs")
 
     version_result = await db.execute(
@@ -596,14 +597,40 @@ async def upload_trade_document(
         resource="trade.document",
         details=f"Uploaded {row.document_type} for trade case {trade_case.reference}",
     )
-    return {
+
+    out: dict = {
         "id": row.id,
         "trade_case_id": row.trade_case_id,
         "document_type": row.document_type,
         "file_name": row.file_name,
         "version": row.version,
         "created_at": row.created_at.isoformat(),
+        "extract_suggestions": None,
     }
+    # Wave 2: optional confirm-first field suggestions (never auto-transitions stages).
+    from app.common.tenant_feature_keys import is_trade_document_extract_v1_enabled
+
+    if is_trade_document_extract_v1_enabled(tenant.feature_flags):
+        try:
+            from pathlib import Path
+
+            from app.modules.ai_extract.service import extract_shipping_doc_form
+
+            raw = Path(full_path_str).read_bytes()
+            # Soft cap so a huge PDF cannot stall upload response.
+            if len(raw) <= 8 * 1024 * 1024:
+                extracted = await extract_shipping_doc_form(
+                    db, tenant.id, raw, content_type or "application/octet-stream"
+                )
+                # Response-only; nothing is written onto shipment / trade case automatically.
+                if hasattr(extracted, "model_dump"):
+                    out["extract_suggestions"] = extracted.model_dump()
+                elif isinstance(extracted, dict):
+                    out["extract_suggestions"] = extracted
+        except Exception:
+            # Fail closed to a normal upload; suggestions are optional.
+            out["extract_suggestions"] = None
+    return out
 
 
 @router.get("/{trade_case_id}/documents")

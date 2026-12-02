@@ -16,6 +16,12 @@ import { logApiError } from "@/utils/logApiError";
 import { ProformaPaymentPanel } from "@/components/commercial/ProformaPaymentPanel";
 import { getCustomersCached, getVendorsCached, getBankAccountsCached } from "@/lib/masterData";
 import { fetchActiveCustomerPage, hydrateCustomer } from "@/lib/remoteSelectFetchers";
+import { FileImportCard } from "@/components/ai-extract/FileImportCard";
+import { AutofillReviewPanel } from "@/components/ai-extract/AutofillReviewPanel";
+import { ExtractionAlertsBanner } from "@/components/ai-extract/ExtractionAlertsBanner";
+import { useCommercialDocExtraction } from "@/hooks/useCommercialDocExtraction";
+import { buildPiFieldApplyStates } from "@/utils/extractionHelpers";
+import type { ConflictResolutionChoice, FieldApplyState } from "@/types/extraction";
 
 const INCOTERMS_OPTIONS = ["EXW", "FCA", "FAS", "FOB", "CFR", "CIF", "CIP", "DAP", "DPU", "DDP"] as const;
 const PAYMENT_TERM_OPTIONS = [
@@ -98,6 +104,8 @@ export function ProformaInvoiceFormPage() {
   const [saving, setSaving] = useState(false);
   const [issuing, setIssuing] = useState(false);
   const [error, setError] = useState("");
+  const piExtract = useCommercialDocExtraction("pi");
+  const [piReviewRows, setPiReviewRows] = useState<FieldApplyState[]>([]);
 
   const customerMap = useMemo(() => new Map(customers.map((c) => [c.id, c])), [customers]);
   const selectedOrders = useMemo(
@@ -436,6 +444,55 @@ export function ProformaInvoiceFormPage() {
     }
   };
 
+  useEffect(() => {
+    if (!piExtract.response) {
+      setPiReviewRows([]);
+      return;
+    }
+    const current: Record<string, string> = {
+      reference: form.reference || "",
+      invoice_date: form.invoice_date || "",
+      amount: form.amount != null ? String(form.amount) : "",
+      currency: form.currency || "",
+      buyer_name: form.buyer_name || "",
+      buyer_address: form.buyer_address || "",
+      consignee_name: form.consignee_name || "",
+      consignee_address: form.consignee_address || "",
+      terms_of_shipping: form.terms_of_shipping || "",
+      terms_of_payment: form.terms_of_payment || "",
+      shipping_country: form.shipping_country || "",
+      destination_port_or_airport: form.destination_port_or_airport || "",
+      shipment_port: form.shipment_port || "",
+      documents_to_provide: (form.documents_to_provide || []).join(", "),
+      notes: "",
+    };
+    setPiReviewRows(buildPiFieldApplyStates(piExtract.response, current));
+  }, [piExtract.response]); // eslint-disable-line react-hooks/exhaustive-deps -- rebuild only when extract result changes
+
+  const applyPiField = (fieldKey: string) => {
+    const row = piReviewRows.find((r) => r.fieldKey === fieldKey);
+    if (!row || row.skipped) return;
+    const raw = row.extractedValue;
+    setForm((prev) => {
+      if (fieldKey === "amount") {
+        const n = Number(raw);
+        return { ...prev, amount: Number.isFinite(n) ? n : prev.amount };
+      }
+      if (fieldKey === "documents_to_provide") {
+        const parts = raw
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean);
+        return { ...prev, documents_to_provide: parts };
+      }
+      if (fieldKey === "incoterms" && !prev.terms_of_shipping) {
+        return { ...prev, terms_of_shipping: raw };
+      }
+      return { ...prev, [fieldKey]: raw } as FormState;
+    });
+    setPiReviewRows((prev) => prev.map((r) => (r.fieldKey === fieldKey ? { ...r, applied: true } : r)));
+  };
+
   const inputClass =
     "w-full rounded-lg border border-border-strong bg-surface-raised px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus:border-brand-primary focus:outline-none focus:ring-2 focus:ring-focus-ring/20";
   const labelClass = "mb-1.5 block text-sm font-medium text-text-secondary";
@@ -491,6 +548,41 @@ export function ProformaInvoiceFormPage() {
           direction={form.direction}
         />
       )}
+
+      <div className="space-y-4 rounded-xl border border-border bg-surface-raised p-5 shadow-sm">
+        <FileImportCard
+          title="Extract from PI document"
+          subtitle="Upload a PDF or image of the proforma. Review each field before applying — nothing is auto-saved."
+          status={piExtract.status}
+          error={piExtract.error}
+          onExtract={piExtract.extract}
+          onClear={() => {
+            piExtract.clear();
+            setPiReviewRows([]);
+          }}
+        />
+        {piExtract.response?.alerts?.length ? (
+          <ExtractionAlertsBanner alerts={piExtract.response.alerts} />
+        ) : null}
+        {piReviewRows.length > 0 ? (
+          <AutofillReviewPanel
+            title="Review PI extracted fields"
+            fields={piReviewRows}
+            onApply={applyPiField}
+            onApplyAllHigh={() => {
+              piReviewRows
+                .filter((r) => r.confidenceLevel === "high" && !r.applied && !r.skipped && !r.hasConflict)
+                .forEach((r) => applyPiField(r.fieldKey));
+            }}
+            onSkip={(k) => setPiReviewRows((prev) => prev.map((r) => (r.fieldKey === k ? { ...r, skipped: true } : r)))}
+            onResolveConflict={(k, choice: ConflictResolutionChoice) =>
+              setPiReviewRows((prev) =>
+                prev.map((r) => (r.fieldKey === k ? { ...r, conflictResolution: choice } : r)),
+              )
+            }
+          />
+        ) : null}
+      </div>
 
       <form onSubmit={handleSaveDraft} className="space-y-8">
         <section className="rounded-xl border border-border bg-surface-raised shadow-sm">

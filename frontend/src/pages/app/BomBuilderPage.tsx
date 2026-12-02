@@ -8,13 +8,14 @@ import { BomMaterialsTable } from "@/components/merch/bom/BomMaterialsTable";
 import { BomLineEditDrawer } from "@/components/merch/bom/BomLineEditDrawer";
 import { BomLinePoDrawer } from "@/components/merch/bom/BomLinePoDrawer";
 import { BomLinkedPosDrawer } from "@/components/merch/bom/BomLinkedPosDrawer";
+import { BomSimilarSuggestModal } from "@/components/merch/bom/BomSimilarSuggestModal";
 import { useBomPage } from "@/components/merch/bom/useBomPage";
 import type { OrderDrivenBomLine } from "@/api/client";
 import { useFormDirty } from "@/hooks/useFormDirty";
-import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
+import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { useConfirm } from "@/components/app/useConfirm";
 
-export function BomBuilderPage() {
+export function BomBuilderPage() {
   const confirm = useConfirm();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -36,6 +37,7 @@ export function BomBuilderPage() {
     approve,
     reject,
     freeze,
+    reviseFromFrozen,
     bulkPos,
   } = useBomPage();
 
@@ -43,6 +45,7 @@ export function BomBuilderPage() {
   const [poLine, setPoLine] = useState<OrderDrivenBomLine | null>(null);
   const [linkedLineId, setLinkedLineId] = useState<number | null>(null);
   const [savingLine, setSavingLine] = useState(false);
+  const [similarOpen, setSimilarOpen] = useState(false);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectComment, setRejectComment] = useState("");
   const [bulkConfirm, setBulkConfirm] = useState(false);
@@ -191,14 +194,24 @@ export function BomBuilderPage() {
           <BomHeaderSummary bom={bom} isLegacy={bom.is_legacy} />
           <div className="sticky top-0 z-[2] flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface-raised/95 p-3 backdrop-blur">
             {st === "DRAFT" && (
-              <button
-                type="button"
-                disabled={loading}
-                className="rounded-lg bg-brand-primary px-3 py-1.5 text-sm font-medium text-brand-primary-foreground disabled:opacity-50"
-                onClick={() => bom && void submit(bom.id)}
-              >
-                Submit
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={loading}
+                  className="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-primary disabled:opacity-50"
+                  onClick={() => setSimilarOpen(true)}
+                >
+                  Suggest from similar style
+                </button>
+                <button
+                  type="button"
+                  disabled={loading}
+                  className="rounded-lg bg-brand-primary px-3 py-1.5 text-sm font-medium text-brand-primary-foreground disabled:opacity-50"
+                  onClick={() => bom && void submit(bom.id)}
+                >
+                  Submit
+                </button>
+              </>
             )}
             {st === "SUBMITTED" && (
               <>
@@ -228,6 +241,16 @@ export function BomBuilderPage() {
                 onClick={() => bom && void freeze(bom.id)}
               >
                 Freeze
+              </button>
+            )}
+            {st === "FROZEN" && (
+              <button
+                type="button"
+                disabled={loading}
+                className="rounded-lg border border-border-strong px-3 py-1.5 text-sm disabled:opacity-50"
+                onClick={() => bom && void reviseFromFrozen(bom.id)}
+              >
+                Revise from frozen
               </button>
             )}
             {(st === "APPROVED" || st === "FROZEN") && (
@@ -375,6 +398,26 @@ export function BomBuilderPage() {
       />
 
       <BomLinkedPosDrawer open={linkedLineId != null} lineId={linkedLineId} onClose={() => setLinkedLineId(null)} />
+
+      {bom ? (
+        <BomSimilarSuggestModal
+          bomId={bom.id}
+          open={similarOpen}
+          onClose={() => setSimilarOpen(false)}
+          onApplyLine={async (ln) => {
+            await addLine(bom.id, {
+              item_id: ln.item_id,
+              description: ln.description ?? ln.item_name ?? null,
+              uom: ln.uom ?? null,
+              bom_net_consumption_per_unit: ln.bom_net_consumption_per_unit,
+              wastage_pct: ln.wastage_pct,
+              process_loss_pct: ln.process_loss_pct,
+              bom_expected_unit_price: ln.bom_expected_unit_price,
+              category: ln.category || "MATERIAL",
+            });
+          }}
+        />
+      ) : null}
 
       {rejectOpen && bom && (
         <div

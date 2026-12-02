@@ -275,6 +275,7 @@ export function CustomersPage() {
         id: "name",
         header: "Customer",
         alwaysVisible: true,
+        mobile: "title",
         value: (c) => c.name,
         cell: (c) => (
           <>
@@ -286,16 +287,18 @@ export function CustomersPage() {
           </>
         ),
       },
-      { id: "code", header: "ID", value: (c) => c.customer_code, cell: (c) => c.customer_code },
+      { id: "code", header: "ID", mobile: "subtitle", value: (c) => c.customer_code, cell: (c) => c.customer_code },
       {
         id: "country",
         header: "Country",
+        mobile: "detail",
         value: (c) => c.billing_country ?? c.country ?? "",
         cell: (c) => c.billing_country ?? c.country ?? "—",
       },
       {
         id: "contact",
         header: "Primary Contact",
+        mobile: "detail",
         value: (c) => c.primary_contact_name ?? "",
         cell: (c) => (
           <>
@@ -361,6 +364,7 @@ export function CustomersPage() {
       {
         id: "status",
         header: "Status",
+        mobile: "status",
         value: (c) => (c.status || "active").toLowerCase(),
         cell: (c) => {
           const status = (c.status || "active").toLowerCase();
@@ -377,12 +381,13 @@ export function CustomersPage() {
           );
         },
       },
-      { id: "updated", header: "Updated", value: (c) => c.updated_at, cell: (c) => formatDate(c.updated_at) },
+      { id: "updated", header: "Updated", mobile: "detail", value: (c) => c.updated_at, cell: (c) => formatDate(c.updated_at) },
       {
         id: "actions",
         header: "Actions",
         align: "right",
         alwaysVisible: true,
+        mobile: "actions",
         noExport: true,
         enableSorting: false,
         cell: (c) => (
@@ -616,8 +621,8 @@ export function CustomersPage() {
             <div className="p-12 text-center">
               <Users className="mx-auto mb-3 h-12 w-12 text-border-strong" />
               <h3 className="text-base font-semibold text-text-primary">No matching customers</h3>
-              <p className="mt-1 text-sm text-text-muted">Try changing filters or create a new customer profile.</p>
-              <div className="mt-4 flex items-center justify-center gap-2">
+              <p className="mt-1 text-sm text-text-muted">Try changing filters or create your first customer profile.</p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
                   onClick={resetFilters}
@@ -630,7 +635,13 @@ export function CustomersPage() {
                   className="inline-flex items-center gap-2 rounded-lg bg-brand-primary px-3 py-2 text-sm font-semibold text-brand-primary-foreground hover:bg-brand-primary/90"
                 >
                   <Plus className="h-4 w-4" />
-                  New customer
+                  Create first customer
+                </Link>
+                <Link
+                  to="/app/tutorials/merch-customers"
+                  className="rounded-lg border border-border-strong px-3 py-2 text-sm font-medium text-text-secondary hover:bg-surface-subtle"
+                >
+                  Help: Customers
                 </Link>
               </div>
             </div>

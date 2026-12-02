@@ -1,13 +1,15 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Path, Query, Response, UploadFile, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.auth import get_current_user
 from app.common.tenant import require_tenant
+from app.common.tenant_feature_keys import is_ai_chat_streaming_v1_enabled, is_ai_prediction_log_v1_enabled
 from app.database import get_db
 from app.models import AiWeeklyReport, Tenant, User
 from app.modules.ai_tool import repository, service
@@ -22,6 +24,12 @@ from app.modules.ai_tool.automation import ensure_default_rules
 from app.modules.dashboard.ai_services import generate_data_quality_scan
 from app.modules.ai_tool.authz import ensure_tenant_access, require_ai_access
 from app.modules.ai_tool.guardrails import enforce_ai_daily_tenant_quota, rate_limit_dependency
+from app.modules.ai_tool.prediction_log import accuracy_summary
+from app.modules.ai_tool.unified_approvals import (
+    UnifiedApprovalDecisionRequest,
+    UnifiedApprovalDecisionResponse,
+    UnifiedApprovalListResponse,
+)
 from app.modules.ai_tool.schemas import (
     AiChatRequest,
     AiChatResponse,
@@ -40,6 +48,8 @@ from app.modules.ai_tool.schemas import (
     AiKnowledgeDocumentResponse,
     AiKnowledgeQueryRequest,
     AiKnowledgeQueryResponse,
+    AiKnowledgeUploadRequest,
+    AiKnowledgeUploadResponse,
     AiProposeActionRequest,
     AiGenerateReportRequest,
     AiMessageResponse,
@@ -213,6 +223,100 @@ async def send_message(
     if result.escalation is not None:
         response.status_code = status.HTTP_202_ACCEPTED
     return result
+
+
+@router.post("/sessions/{session_id}/messages/stream")
+async def send_message_stream(
+    session_id: int,
+    body: AiChatRequest,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = chat_limit,
+    __: None = daily_quota,
+):
+    """P2-11 / I5: stream chat answer as SSE (flag ai_chat_streaming_v1).
+
+    Legacy OpenRouter rewrite emits live ``token`` deltas via ``on_llm_delta``.
+    Agent / stub / cache-miss-free paths still finish then chunk. Use fetch (not
+    EventSource) so Authorization headers work. Flag off → 404.
+    """
+    if not is_ai_chat_streaming_v1_enabled(tenant.feature_flags):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+    async def event_gen():
+        import asyncio
+
+        yield service.format_sse("meta", {"status": "started"})
+        queue: asyncio.Queue = asyncio.Queue()
+        streamed_live = False
+
+        async def on_llm_delta(text: str) -> None:
+            nonlocal streamed_live
+            streamed_live = True
+            await queue.put(("token", text))
+
+        async def run_prompt() -> None:
+            try:
+                result = await service.process_prompt(
+                    db,
+                    tenant=tenant,
+                    user=user,
+                    session_id=session_id,
+                    prompt=body.prompt.strip(),
+                    screen_context=body.context,
+                    on_llm_delta=on_llm_delta,
+                )
+                await queue.put(("done", result))
+            except HTTPException as exc:
+                await queue.put(("http_error", exc))
+            except Exception:  # noqa: BLE001 - stream must close cleanly
+                await queue.put(("error", None))
+
+        task = asyncio.create_task(run_prompt())
+        try:
+            while True:
+                kind, payload = await queue.get()
+                if kind == "token":
+                    yield service.format_sse("token", {"text": payload})
+                    continue
+                if kind == "http_error":
+                    detail = payload.detail if isinstance(payload.detail, str) else "Request failed"
+                    yield service.format_sse(
+                        "error", {"detail": detail, "status_code": payload.status_code}
+                    )
+                    return
+                if kind == "error":
+                    yield service.format_sse(
+                        "error", {"detail": "The assistant failed. Please try again."}
+                    )
+                    return
+                # done
+                result = payload
+                if not streamed_live:
+                    text = (result.assistant_message.content if result.assistant_message else "") or ""
+                    for chunk in service.chunk_text_for_sse(text):
+                        yield service.format_sse("token", {"text": chunk})
+                yield service.format_sse("done", result.model_dump(mode="json"))
+                return
+        finally:
+            if not task.done():
+                task.cancel()
+                try:
+                    await task
+                except (asyncio.CancelledError, Exception):  # noqa: BLE001
+                    pass
+            else:
+                await task
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache, no-transform",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/sessions/{session_id}/approve-escalation", response_model=AiChatResponse)
@@ -421,6 +525,83 @@ async def list_knowledge_documents(
     return await service.list_knowledge_documents(db, tenant=tenant, user=user, limit=limit)
 
 
+@router.post("/knowledge/documents", response_model=AiKnowledgeUploadResponse, status_code=status.HTTP_201_CREATED)
+async def upload_knowledge_document(
+    body: AiKnowledgeUploadRequest,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = chat_limit,
+):
+    """P2-13: upload a tenant SOP/manual as plain text (flag ai_tenant_knowledge_upload_v1)."""
+    return await service.upload_tenant_knowledge_document(
+        db,
+        tenant=tenant,
+        user=user,
+        title=body.title.strip(),
+        body=body.body,
+        document_code=body.document_code,
+        doc_type=body.doc_type,
+        source_area=body.source_area,
+        version_tag=body.version_tag,
+    )
+
+
+@router.post(
+    "/knowledge/documents/upload-file",
+    response_model=AiKnowledgeUploadResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+async def upload_knowledge_document_file(
+    *,
+    file: UploadFile = File(...),
+    title: str | None = Form(default=None),
+    doc_type: str = Form(default="sop"),
+    source_area: str = Form(default="knowledge"),
+    version_tag: str | None = Form(default=None),
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = chat_limit,
+):
+    """P2-13: multipart .txt/.md/.pdf upload (same flag; virus-scanned when ClamAV host is set)."""
+    # Cap read before scan (SEC-L4-02): reject oversized uploads without loading unbounded bytes.
+    from app.modules.ai_tool.knowledge import _MAX_TEXT_UPLOAD_BYTES
+
+    raw = await file.read(_MAX_TEXT_UPLOAD_BYTES + 1)
+    if len(raw) > _MAX_TEXT_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail=f"File too large (max {_MAX_TEXT_UPLOAD_BYTES // 1024} KB).",
+        )
+    return await service.upload_tenant_knowledge_file(
+        db,
+        tenant=tenant,
+        user=user,
+        filename=file.filename,
+        content_type=file.content_type,
+        raw=raw,
+        title=title,
+        doc_type=doc_type,
+        source_area=source_area,
+        version_tag=version_tag,
+    )
+
+
+@router.delete("/knowledge/documents/{document_id}", response_model=AiKnowledgeDocumentResponse)
+async def deactivate_knowledge_document(
+    document_id: int = Path(..., ge=1),
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = chat_limit,
+):
+    """P2-13: soft-deactivate a tenant-owned knowledge document (same flag)."""
+    return await service.deactivate_tenant_knowledge_document(
+        db, tenant=tenant, user=user, document_id=document_id
+    )
+
+
 @router.post("/knowledge/query", response_model=AiKnowledgeQueryResponse)
 async def query_knowledge(
     body: AiKnowledgeQueryRequest,
@@ -581,6 +762,39 @@ async def data_quality_scan(
     return await generate_data_quality_scan(db, tenant.id)
 
 
+@router.get("/accuracy")
+async def prediction_accuracy(
+    capability: str | None = Query(default=None, max_length=64),
+    since: date | None = Query(default=None),
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = read_limit,
+):
+    """P1-1: prediction-outcome accuracy counts (tenant-scoped). Empty summary when flag off."""
+    ensure_tenant_access(user, tenant)
+    await require_ai_access(db, user)
+    if not is_ai_prediction_log_v1_enabled(tenant.feature_flags):
+        return {
+            "capability": capability,
+            "since": since.isoformat() if since else None,
+            "prediction_count": 0,
+            "outcome_count": 0,
+            "pct_with_outcomes": None,
+            "enough_outcomes": False,
+            "mae_days": None,
+            "mean_error_days": None,
+            "error_sample_count": 0,
+            "on_time_pct": None,
+            "on_time_sample_count": 0,
+            "enabled": False,
+            "metric_note": "Prediction log is off (ai_prediction_log_v1).",
+        }
+    summary = await accuracy_summary(db, tenant_id=tenant.id, capability=capability, since=since)
+    summary["enabled"] = True
+    return summary
+
+
 @router.get("/automation/rules", response_model=list[AiAutomationRuleOut])
 async def list_automation_rules(
     tenant: Tenant = Depends(require_tenant),
@@ -709,6 +923,95 @@ async def rollback_ai_artifact(
 ):
     return await service.rollback_approval_artifact_direct(
         db, tenant=tenant, user=user, artifact_id=artifact_id, body=body
+    )
+
+
+@router.get("/approvals-briefing")
+async def approvals_briefing(
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = read_limit,
+):
+    """Deterministic ranked pending-approvals briefing for All Approvals (Wave 1A). Counts only."""
+    ensure_tenant_access(user, tenant)
+    from app.modules.ai_tool.screen_context import can_access_module
+    from app.modules.ai_tool.tools.approvals_tools import build_approvals_briefing
+
+    return await build_approvals_briefing(
+        db,
+        tenant_id=tenant.id,
+        include_finance=await can_access_module(db, tenant, user, "finance.access"),
+        include_hr=await can_access_module(db, tenant, user, "hr.access"),
+        include_inventory=await can_access_module(db, tenant, user, "inventory.access"),
+    )
+
+
+@router.get("/approvals", response_model=UnifiedApprovalListResponse)
+async def list_unified_ai_approvals(
+    status_filter: str = Query(default="pending", alias="status"),
+    limit: int = Query(default=50, ge=1, le=100),
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = read_limit,
+):
+    """Aggregated pending AI approvals (flag ``ai_unified_approvals_enabled``)."""
+    from app.modules.ai_tool.unified_approvals import list_unified_approvals
+
+    filt = "pending" if status_filter not in ("pending", "all") else status_filter  # type: ignore[assignment]
+    return await list_unified_approvals(
+        db, tenant=tenant, user=user, status_filter=filt, limit=limit  # type: ignore[arg-type]
+    )
+
+
+@router.post("/approvals/{source}/{record_id}/approve", response_model=UnifiedApprovalDecisionResponse)
+async def approve_unified_ai_approval(
+    source: str = Path(..., pattern="^(artifact|governance|action_run|governed_ai)$"),
+    record_id: int = Path(..., ge=1),
+    body: UnifiedApprovalDecisionRequest | None = None,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = heavy_limit,
+):
+    from app.modules.ai_tool.unified_approvals import decide_unified_approval
+
+    return await decide_unified_approval(
+        db,
+        tenant=tenant,
+        user=user,
+        source=source,  # type: ignore[arg-type]
+        record_id=record_id,
+        decision="approve",
+        comments=(body.comments if body else None),
+        exception_key=(body.exception_key if body else None),
+        confirmation_token=(body.confirmation_token if body else None),
+    )
+
+
+@router.post("/approvals/{source}/{record_id}/reject", response_model=UnifiedApprovalDecisionResponse)
+async def reject_unified_ai_approval(
+    source: str = Path(..., pattern="^(artifact|governance|action_run|governed_ai)$"),
+    record_id: int = Path(..., ge=1),
+    body: UnifiedApprovalDecisionRequest | None = None,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = heavy_limit,
+):
+    from app.modules.ai_tool.unified_approvals import decide_unified_approval
+
+    return await decide_unified_approval(
+        db,
+        tenant=tenant,
+        user=user,
+        source=source,  # type: ignore[arg-type]
+        record_id=record_id,
+        decision="reject",
+        comments=(body.comments if body else None),
+        exception_key=(body.exception_key if body else None),
+        confirmation_token=(body.confirmation_token if body else None),
     )
 
 

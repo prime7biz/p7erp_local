@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { ScrollTableCard } from "@/components/finance/kit";
 import { api, type BillsAgingResponse } from "@/api/client";
 import { downloadCsv, printCurrentPage } from "@/lib/reportExport";
@@ -66,7 +67,13 @@ export function ArApAgingReportPage() {
       {!embedded && (
         <>
         <h1 className="text-2xl font-semibold text-text-primary">AR/AP Aging Report</h1>
-        <p className="text-sm text-text-muted">Dedicated aging analysis view for receivables and payables.</p>
+        <p className="text-sm text-text-muted">
+          Dedicated aging analysis view for receivables and payables.{" "}
+          <Link className="underline" to="/app/accounts/reports/buyer-ar-scorecard">
+            Buyer AR Scorecard
+          </Link>{" "}
+          (flag off by default).
+        </p>
         </>
       )}
       </div>

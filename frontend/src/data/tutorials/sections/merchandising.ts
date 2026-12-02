@@ -32,9 +32,9 @@ The happy path, in order:
 
 1. **Customer** — create the buyer once under **Merchandising → Customers** (\`/app/customers\`).
 2. **Inquiry** — record the buyer's request: style, quantity, target price (\`/app/inquiries\`). Click **Submit inquiry** when it is complete.
-3. **Quotation + costing** — click **Convert to quotation**, build the costing (materials, CM, other costs), then **Submit for review → Approve → Send** (\`/app/quotations\`).
+3. **Quotation + costing** — click **Convert to quotation**, build the costing (materials, CM, other costs), then **Submit for review → Approve → Send** (\`/app/quotations\`). The quotation workspace can use AI suggestions and Send/print helpers; nothing posts without you.
 4. **Order** — when the buyer accepts, click **Create Order** on the quotation (\`/app/orders\`). Enter the **Colour / size breakdown**.
-5. **Order BOM** — open **View BOM** on the order. **Submit → Approve → Freeze** the materials list (\`/app/bom\`).
+5. **Order BOM** — open **View BOM** on the order. **Submit → Approve → Freeze** the materials list (\`/app/bom\`). You can also suggest lines from a similar style's BOM (review, then apply one by one).
 6. **Follow-up TNA** — the task calendar for the order: samples, approvals, fabric in-house, shipment (\`/app/followup\`).
 7. **Samples** — proto, fit, PP and other samples under **Sample Development** (\`/app/merchandising/samples\`).
 8. **Purchase orders** — click **Generate POs from BOM**. From here Inventory, Manufacturing and Commercial take over.
@@ -46,7 +46,7 @@ After the order is confirmed, the **order pipeline** moves on by itself as real 
 ## Tips
 
 - Lost? Open the order and read **Next required action** at the top of the page.
-- Use **Control Tower** (\`/app/merchandising/control-tower\`) each morning to see what is late.
+- Use **Control Tower** (\`/app/merchandising/control-tower\`) each morning to see what is late — **Open AI Agents** jumps to exception agents when that feature is on.
 - **Document Flow** (\`/app/flow\`) shows the whole chain Inquiry → Quotation → Order → PI on one line per order.
 - Every list uses one **Actions** button per row for View, Edit, Print and workflow steps.
 
@@ -70,7 +70,7 @@ After the order is confirmed, the **order pipeline** moves on by itself as real 
         "pipeline",
       ],
       estimatedMinutes: 5,
-      lastUpdated: "2026-11-06",
+      lastUpdated: "2026-12-02",
       featured: true,
       audience: "merchandiser",
       coverImage: `${D}/merch-module-map.svg`,
@@ -1277,10 +1277,14 @@ A **garment style** is the design you sell (for example "LKH-STY-07 Woven shirt"
    - **OTD at risk** — on-time delivery risk and overdue deliveries.
 3. Click a card to open the matching list, then fix the items there.
 4. Use **Quick links** for Inquiries, Quotations, Orders, Alerts, BOM builder, TNA / Follow-up and Pipeline.
+5. If your administrator has turned on **Order risk score & TNA heatmap** (Settings → Configuration), two more panels appear below the cards:
+   - **Top risk orders** — open orders with a delivery date, highest score first, with a High / Medium / Low band and the two main reasons (for example overdue TNA milestones or delivery in 5 days). Use the **Actions** menu on a row to open the order list or the TNA / Follow-up page. The score is advisory: it does not change the order, TNA or any alert. When the production delivery forecast is on (Manufacturing Intelligence Phase 4) and you have production planning read access, its latest forecast is part of the score; it is marked as not yet calibrated. Material is not part of the score yet.
+   - **TNA heatmap (open milestones)** — open TNA milestones per phase: the first column is overdue, then one column per week from Monday.
 
 ## Tips
 
 - Aim to keep red cards at zero before noon.
+- The risk panels show nothing when the switch is off; the cards above always show.
 - For one order across all departments, use the order page's **Control Tower** link (operations control tower), if your company has it.
 
 ## Common problems
@@ -1290,7 +1294,7 @@ A **garment style** is the design you sell (for example "LKH-STY-07 Woven shirt"
       tags: ["control tower", "dashboard", "merchandising", "kpi"],
       keywords: ["merch dashboard", "overview", "late orders", "OTD", "on time delivery", "risk", "morning check"],
       estimatedMinutes: 3,
-      lastUpdated: "2026-11-06",
+      lastUpdated: "2026-12-01",
       audience: "manager",
       coverImage: `${S}/merchandising-control-tower.jpg`,
       images: [

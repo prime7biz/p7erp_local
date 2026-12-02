@@ -1,6 +1,7 @@
 /**
  * Shared loading / empty / error UI for inventory list and dashboard pages (Phase 4.2).
  */
+import type { ReactNode } from "react";
 
 type TableSkeletonProps = {
   rows?: number;
@@ -74,9 +75,11 @@ export function InventoryCardListSkeleton({ count = 3 }: CardListProps) {
 type EmptyProps = {
   title?: string;
   description?: string;
+  /** Optional create / help actions under the text. */
+  action?: ReactNode;
 };
 
-export function InventoryEmptyState({ title = "No records found", description }: EmptyProps) {
+export function InventoryEmptyState({ title = "No records found", description, action }: EmptyProps) {
   return (
     <div
       className="rounded-xl border border-dashed border-border bg-surface-subtle/40 px-6 py-12 text-center"
@@ -84,6 +87,7 @@ export function InventoryEmptyState({ title = "No records found", description }:
     >
       <p className="text-sm font-medium text-text-secondary">{title}</p>
       {description ? <p className="mt-1 text-xs text-text-muted">{description}</p> : null}
+      {action ? <div className="mt-3 flex flex-wrap items-center justify-center gap-2">{action}</div> : null}
     </div>
   );
 }

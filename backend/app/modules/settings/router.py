@@ -49,6 +49,7 @@ from app.common.tenant_feature_keys import (
     is_mfg_predictive_ai_text_v1_enabled,
     is_mfg_predictive_intelligence_v1_enabled,
     is_hr_employee_change_approval_enabled,
+    is_hr_month_end_attendance_override_v1_enabled,
     is_payroll_four_eyes_enabled,
     is_single_session_enforced,
     is_user_authority_classes_v1_enabled,
@@ -571,6 +572,17 @@ async def update_settings_config(
                 resource="settings.user_authority_classes_v1",
                 details=f"User authority classes {'enabled' if authority_now else 'disabled'}",
             )
+        override_was = is_hr_month_end_attendance_override_v1_enabled(current)
+        override_now = is_hr_month_end_attendance_override_v1_enabled(new_flags)
+        if override_now != override_was:
+            await log_action(
+                db,
+                tenant_id=tenant.id,
+                user_id=user.id,
+                action="SETTINGS_UPDATE",
+                resource="settings.hr_month_end_attendance_override_v1",
+                details=f"Month-end attendance override {'enabled' if override_now else 'disabled'}",
+            )
     if body.country_code is not None:
         cc = (body.country_code or "").strip().upper() or None
         tenant.country_code = cc
@@ -619,6 +631,36 @@ async def get_permissions_registry(
     _ensure_user_tenant(user, tenant)
     await ensure_user_is_tenant_admin(db, user, tenant.id)
     return _cached_permissions_registry_payload()
+
+
+@router.get("/admin-readiness")
+async def get_admin_readiness(
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Go-live master-data readiness checklist (Wave 1B). Admin only; read-only."""
+    from app.modules.settings.admin_readiness_service import build_admin_readiness
+
+    _ensure_user_tenant(user, tenant)
+    await ensure_user_is_tenant_admin(db, user, tenant.id)
+    return await build_admin_readiness(db, tenant)
+
+
+@router.get("/roles/{role_id}/rbac-explain")
+async def explain_settings_role_rbac(
+    role_id: int,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Plain-language RBAC summary for one role (Wave 1B). Admin only."""
+    from app.modules.settings.admin_readiness_service import explain_rbac_role
+
+    _ensure_user_tenant(user, tenant)
+    await ensure_user_is_tenant_admin(db, user, tenant.id)
+    role = await _get_tenant_role(db, tenant.id, role_id)
+    return explain_rbac_role(role)
 
 
 @router.get("/roles", response_model=list[SettingsRoleResponse])
@@ -1584,4 +1626,242 @@ async def authority_cutover_restore(
     await db.commit()
     return result
 
+
+# --- Permission matrix (current user) + outbound webhooks (admin) -------------------------
+
+
+class OutboundWebhookCreateBody(BaseModel):
+    name: str
+    target_url: str
+    event_allowlist: list[str]
+    secret: str | None = None
+
+
+class OutboundWebhookUpdateBody(BaseModel):
+    name: str | None = None
+    target_url: str | None = None
+    event_allowlist: list[str] | None = None
+    is_active: bool | None = None
+    rotate_secret: bool = False
+
+
+@router.get("/my-permissions")
+async def get_my_permissions_summary(
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Read-only summary of the signed-in user's role permissions + registry keys."""
+    _ensure_user_tenant(user, tenant)
+    role = None
+    if user.role_id:
+        role = await db.get(Role, user.role_id)
+        if role and role.tenant_id != tenant.id:
+            role = None
+    perms = role.permissions if role and isinstance(role.permissions, dict) else {}
+    registry = _cached_permissions_registry_payload()
+    module_rows: list[dict] = []
+    known_keys: list[str] = []
+    for mod in registry.get("modules") or []:
+        if not isinstance(mod, dict):
+            continue
+        access = mod.get("access_key")
+        if isinstance(access, str) and access:
+            known_keys.append(access)
+            module_rows.append(
+                {
+                    "id": mod.get("id"),
+                    "label": mod.get("label"),
+                    "access_key": access,
+                }
+            )
+    for gkey in registry.get("governance_toggle_keys") or []:
+        if isinstance(gkey, str) and gkey:
+            known_keys.append(gkey)
+    # Include explicit keys already stored on the role (e.g. merch.bom.freeze).
+    for rk in perms.keys():
+        if isinstance(rk, str) and rk not in known_keys:
+            known_keys.append(rk)
+    seen: set[str] = set()
+    flat_keys: list[str] = []
+    for k in known_keys:
+        if k not in seen:
+            seen.add(k)
+            flat_keys.append(k)
+    effective: dict[str, str] = {}
+    wildcard = perms.get("*") is True
+    for key in flat_keys:
+        if perms.get(key) is False:
+            effective[key] = "deny"
+        elif wildcard or perms.get(key) is True:
+            effective[key] = "allow"
+        else:
+            effective[key] = "default_allow"
+    return {
+        "user_id": user.id,
+        "tenant_id": tenant.id,
+        "role_id": role.id if role else None,
+        "role_name": role.name if role else None,
+        "role_display_name": role.display_name if role else None,
+        "role_permissions": perms,
+        "modules": module_rows,
+        "effective_keys": effective,
+        "registry_key_count": len(flat_keys),
+        "activity_path": "/app/settings/activity-logs",
+        "roles_path": "/app/settings/roles",
+        "note": "Missing permission keys default to allow; explicit false denies. Hiding a UI control is never the security control.",
+    }
+
+
+@router.get("/outbound-webhooks/catalog")
+async def outbound_webhook_event_catalog(
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Documented event names for outbound webhooks (admin)."""
+    from app.modules.integrations.outbound_webhooks import CATALOG_EVENTS, require_outbound_webhooks_flag
+
+    _ensure_user_tenant(user, tenant)
+    await ensure_user_is_tenant_admin(db, user, tenant.id)
+    require_outbound_webhooks_flag(tenant)
+    return {
+        "events": sorted(CATALOG_EVENTS),
+        "signature_header": "X-Prime7-Signature",
+        "signature_format": "sha256=<hex>",
+    }
+
+
+@router.get("/outbound-webhooks")
+async def list_outbound_webhooks(
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.modules.integrations import outbound_webhooks as wh
+
+    _ensure_user_tenant(user, tenant)
+    await ensure_user_is_tenant_admin(db, user, tenant.id)
+    wh.require_outbound_webhooks_flag(tenant)
+    rows = await wh.list_endpoints(db, tenant.id)
+    return [wh.endpoint_dict(r) for r in rows]
+
+
+@router.post("/outbound-webhooks", status_code=status.HTTP_201_CREATED)
+async def create_outbound_webhook(
+    body: OutboundWebhookCreateBody,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.modules.integrations import outbound_webhooks as wh
+    from app.database import safe_async_session_rollback
+
+    _ensure_user_tenant(user, tenant)
+    await ensure_user_is_tenant_admin(db, user, tenant.id)
+    wh.require_outbound_webhooks_flag(tenant)
+    try:
+        row = await wh.create_endpoint(
+            db,
+            tenant_id=tenant.id,
+            user_id=user.id,
+            name=body.name,
+            target_url=body.target_url,
+            event_allowlist=body.event_allowlist,
+            secret=body.secret,
+        )
+        await log_action(
+            db,
+            tenant_id=tenant.id,
+            user_id=user.id,
+            action="OUTBOUND_WEBHOOK_CREATED",
+            resource=f"outbound_webhook:{row.id}",
+            details=f"name={row.name}",
+        )
+        await db.commit()
+        await db.refresh(row)
+    except HTTPException:
+        await safe_async_session_rollback(db)
+        raise
+    except Exception:
+        await safe_async_session_rollback(db)
+        raise
+    return wh.endpoint_dict(row, include_secret=True)
+
+
+@router.patch("/outbound-webhooks/{endpoint_id}")
+async def update_outbound_webhook(
+    endpoint_id: int,
+    body: OutboundWebhookUpdateBody,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.modules.integrations import outbound_webhooks as wh
+    from app.database import safe_async_session_rollback
+
+    _ensure_user_tenant(user, tenant)
+    await ensure_user_is_tenant_admin(db, user, tenant.id)
+    wh.require_outbound_webhooks_flag(tenant)
+    try:
+        row = await wh.update_endpoint(
+            db,
+            tenant_id=tenant.id,
+            endpoint_id=endpoint_id,
+            name=body.name,
+            target_url=body.target_url,
+            event_allowlist=body.event_allowlist,
+            is_active=body.is_active,
+            rotate_secret=body.rotate_secret,
+        )
+        await log_action(
+            db,
+            tenant_id=tenant.id,
+            user_id=user.id,
+            action="OUTBOUND_WEBHOOK_UPDATED",
+            resource=f"outbound_webhook:{row.id}",
+            details=f"name={row.name} rotate_secret={body.rotate_secret}",
+        )
+        await db.commit()
+        await db.refresh(row)
+    except HTTPException:
+        await safe_async_session_rollback(db)
+        raise
+    except Exception:
+        await safe_async_session_rollback(db)
+        raise
+    return wh.endpoint_dict(row, include_secret=body.rotate_secret)
+
+
+@router.delete("/outbound-webhooks/{endpoint_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_outbound_webhook(
+    endpoint_id: int,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.modules.integrations import outbound_webhooks as wh
+    from app.database import safe_async_session_rollback
+
+    _ensure_user_tenant(user, tenant)
+    await ensure_user_is_tenant_admin(db, user, tenant.id)
+    wh.require_outbound_webhooks_flag(tenant)
+    try:
+        await wh.delete_endpoint(db, tenant_id=tenant.id, endpoint_id=endpoint_id)
+        await log_action(
+            db,
+            tenant_id=tenant.id,
+            user_id=user.id,
+            action="OUTBOUND_WEBHOOK_DELETED",
+            resource=f"outbound_webhook:{endpoint_id}",
+            details="deleted",
+        )
+        await db.commit()
+    except HTTPException:
+        await safe_async_session_rollback(db)
+        raise
+    except Exception:
+        await safe_async_session_rollback(db)
+        raise
+    return None
 

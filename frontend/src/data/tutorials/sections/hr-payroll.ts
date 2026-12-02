@@ -646,7 +646,7 @@ The piece-rate worker's line is finalized, approved and posted like everyone els
       tags: ["HR", "payroll", "overtime", "OT"],
       keywords: ["overtime", "OT", "extra hours", "OT rate", "OT approval", "double rate", "OT hours", "night duty"],
       estimatedMinutes: 6,
-      lastUpdated: "2026-11-10",
+      lastUpdated: "2026-12-02",
       audience: "hr",
       coverImage: `${S}/hr-attendance-overtime.jpg`,
       content: `## Overview
@@ -691,6 +691,7 @@ The OT amount is stored on the run line (overtime amount) and appears in the pay
 ## Tips
 
 - Approve OT **before** month end; pending OT is not paid.
+- When **Month-end attendance override** is on (Settings → Configuration), an active override sheet for the period replaces normal attendance and OT in auto-calculate — review **HR → Attendance → Month-end override** before finalizing the run.
 - Use one OT component per rate if weekday and holiday OT are paid differently, and record those hours separately.
 
 ## Common problems

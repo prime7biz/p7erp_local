@@ -192,6 +192,11 @@ async def build_commentary(
         from app.common.authority.policy import assert_pnl_balance_sheet_allowed
 
         await assert_pnl_balance_sheet_allowed(db, user, feature_flags=tenant.feature_flags)
+    if req.report == "mgmt_performance":
+        # Same company-money gate as GET /finance/mgmt-performance/summary (not cost-centre owner scope).
+        from app.modules.finance.mgmt_performance.access import assert_company_view
+
+        await assert_company_view(db, user, tenant)
     started = time.monotonic()
     tid, uid = tenant.id, user.id
     periods = resolve_periods(

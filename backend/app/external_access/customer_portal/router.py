@@ -92,6 +92,32 @@ async def customer_dashboard(
     )
 
 
+@router.post("/ai-qa")
+async def customer_ai_qa(
+    body: dict,
+    principal: Annotated[ExternalPrincipal, Depends(require_customer_external)],
+    db: AsyncSession = Depends(get_db),
+):
+    """Read-only Q&A over buyer-safe dashboard counts (Wave 1B). Flag ``customer_portal_ai_qa_v1`` strict OFF."""
+    from app.common.tenant_feature_keys import is_customer_portal_ai_qa_v1_enabled
+    from app.external_access.customer_portal.ai_qa_service import answer_customer_qa
+
+    await _roles_ok(db, principal)
+    tr = await db.execute(select(Tenant).where(Tenant.id == principal.tenant_id))
+    tenant = tr.scalar_one_or_none()
+    if tenant is None or not is_customer_portal_ai_qa_v1_enabled(tenant.feature_flags):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    question = str((body or {}).get("question") or "")[:300]
+    m = await sel.dashboard_metrics(db, principal)
+    facts = {
+        "open_orders": m.get("active_orders"),
+        "pending_approvals": m.get("pending_approval_steps"),
+        "shipments_in_transit": m.get("ready_to_ship"),
+        "orders_awaiting_response": m.get("delayed_items"),
+    }
+    return answer_customer_qa(question, facts)
+
+
 @router.get("/approvals", response_model=list[CustomerApprovalWithOrder])
 async def customer_approvals_all(
     principal: Annotated[ExternalPrincipal, Depends(require_customer_external)],

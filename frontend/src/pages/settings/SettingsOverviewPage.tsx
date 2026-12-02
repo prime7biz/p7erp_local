@@ -3,9 +3,18 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, CreditCard, ExternalLink, Loader2 } from "lucide-react";
 
 import { api, ApiError } from "@/api/client";
+import { useAuth } from "@/context/AuthContext";
 import { logApiError } from "@/utils/logApiError";
+import { canSeeBulkTenantOnboarding } from "./SettingsLayout";
 
-const cards = [
+type SettingsOverviewCard = {
+  title: string;
+  description: string;
+  to: string;
+  platformOnly?: boolean;
+};
+
+const cards: SettingsOverviewCard[] = [
   {
     title: "Configuration",
     description: "Company profile, domain, logo, and tenant type.",
@@ -22,9 +31,14 @@ const cards = [
     to: "/app/settings/roles",
   },
   {
-    title: "Activity Logs",
+    title: "System Audit Log",
     description: "Track settings and operational actions with filters.",
     to: "/app/settings/audit",
+  },
+  {
+    title: "User Activity & Sessions",
+    description: "Business actions and login sessions for your company.",
+    to: "/app/settings/activity-logs",
   },
   {
     title: "Currency",
@@ -50,6 +64,7 @@ const cards = [
     title: "Bulk tenant onboarding",
     description: "Create customer factory tenants in batches with generated company codes.",
     to: "/app/settings/bulk-tenant-onboarding",
+    platformOnly: true,
   },
 ];
 
@@ -57,6 +72,9 @@ const defaultVariantId =
   (import.meta.env.VITE_LEMONSQUEEZY_CHECKOUT_VARIANT_ID as string | undefined)?.trim() ?? "";
 
 export function SettingsOverviewPage() {
+  const { me } = useAuth();
+  const showBulk = canSeeBulkTenantOnboarding(me?.role_name);
+  const visibleCards = cards.filter((card) => !card.platformOnly || showBulk);
   const [variantId, setVariantId] = useState(defaultVariantId);
   const [checkoutEmail, setCheckoutEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -197,7 +215,7 @@ export function SettingsOverviewPage() {
       </section>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        {cards.map((card) => (
+        {visibleCards.map((card) => (
           <Link
             key={card.to}
             to={card.to}

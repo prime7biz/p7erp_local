@@ -17,7 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
     text,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 from pgvector.sqlalchemy import Vector
 
@@ -520,6 +520,36 @@ class AiIngestionJob(Base):
     started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class AiPredictionLog(Base):
+    """Cross-capability prediction + optional outcome (P1-1). MFG snapshots stay authoritative for Phase 4."""
+
+    __tablename__ = "ai_prediction_log"
+    __table_args__ = (
+        UniqueConstraint(
+            "tenant_id",
+            "capability",
+            "entity_type",
+            "entity_id",
+            "prediction_date",
+            name="uq_ai_prediction_log_day",
+        ),
+        Index("ix_ai_prediction_log_tenant_capability_predicted", "tenant_id", "capability", "predicted_at"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
+    capability: Mapped[str] = mapped_column(String(64), nullable=False)
+    entity_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    predicted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=datetime.utcnow)
+    prediction_date: Mapped[date] = mapped_column(Date, nullable=False)
+    horizon_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    model_version: Mapped[str] = mapped_column(String(64), nullable=False)
+    prediction_json: Mapped[dict] = mapped_column(JSONB, nullable=False)
+    outcome_json: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    outcome_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class AiFeedback(Base):

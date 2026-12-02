@@ -66,7 +66,7 @@ export function PredictionsTab({ flags, orderOptions, orderId, onOrderChange, in
           <input id="mfg-pred-factory" type="text" className={`${inputCls} sm:w-48`} value={factoryUnit} onChange={(e) => setFactoryUnit(e.target.value)} />
         </div>
       </div>
-      <LineEfficiencyCard factoryUnit={unit} />
+      <LineEfficiencyCard factoryUnit={unit} aiText={flags.aiText} />
       <SupplierLatenessCard />
       <AnomaliesCard factoryUnit={unit} />
       <CalibrationCard />

@@ -88,24 +88,9 @@ def _reencode_image(data: bytes, kind: str) -> bytes:
 
 
 def _clamav_scan(data: bytes) -> None:
-    host = (getattr(get_settings(), "hr_clamav_host", "") or "").strip()
-    if not host:
-        return
-    name, _, port = host.partition(":")
-    try:
-        with socket.create_connection((name, int(port or 3310)), timeout=15) as sock:
-            sock.sendall(b"zINSTREAM\0")
-            for i in range(0, len(data), 65536):
-                chunk = data[i : i + 65536]
-                sock.sendall(struct.pack("!L", len(chunk)) + chunk)
-            sock.sendall(struct.pack("!L", 0))
-            reply = sock.recv(4096).decode(errors="replace")
-    except OSError as exc:
-        logger.warning("hr_secure_files_scan_unavailable: %s", exc)
-        raise HTTPException(status_code=503, detail="File scanner unavailable; try again later") from exc
-    if "FOUND" in reply:
-        logger.warning("hr_secure_files_infected: %s", reply.strip())
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="File rejected by the virus scanner")
+    from app.common.clamav_scan import clamav_scan_bytes
+
+    clamav_scan_bytes(data, log_prefix="hr_secure_files")
 
 
 def _dir(tenant_id: int, kind: str) -> Path:

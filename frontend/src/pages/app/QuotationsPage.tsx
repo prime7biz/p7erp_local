@@ -45,11 +45,16 @@ import {
 import { cn } from "@/lib/utils";
 import { useConfirm } from "@/components/app/useConfirm";
 import { toast } from "sonner";
+import { useMobileUiV2 } from "@/hooks/useMobileUiV2";
+import { useResponsiveListPreference } from "@/hooks/useInventoryListView";
+import { InventoryListViewToggle } from "@/components/inventory/InventoryMobileList";
 
 export function QuotationsPage() {
   const confirm = useConfirm();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const mobileV2 = useMobileUiV2();
+  const phoneList = useResponsiveListPreference("quotations.list", mobileV2);
   const [items, setItems] = useState<QuotationResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -232,13 +237,13 @@ export function QuotationsPage() {
         ) : filteredItems.length === 0 ? (
           <div className={cn(listPageEmptyClass, "space-y-3")}>
             <div>No quotations found for current filters.</div>
-            <div className="flex justify-center gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               <button
                 type="button"
                 onClick={openCreate}
                 className="rounded-lg bg-brand-primary px-3 py-1.5 text-xs font-semibold text-brand-primary-foreground"
               >
-                New quotation
+                Create first quotation
               </button>
               <button
                 type="button"
@@ -251,10 +256,93 @@ export function QuotationsPage() {
               >
                 Clear filters
               </button>
+              <Link
+                to="/app/tutorials/merch-quotation-costing"
+                className="rounded-lg border border-border-strong px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-surface-subtle"
+              >
+                Help: Quotations
+              </Link>
             </div>
           </div>
         ) : (
           <>
+          {phoneList.showToggle ? (
+            <div className="mb-3 px-3 pt-3 md:px-4">
+              <InventoryListViewToggle value={phoneList.view} onChange={phoneList.setView} />
+            </div>
+          ) : null}
+          {phoneList.showCards ? (
+            <div className="space-y-3 p-3 md:p-4">
+              {filteredItems.map((q) => {
+                const isSuperseded = Boolean(q.superseded_at);
+                const workflowAction = isSuperseded ? null : getQuotationWorkflowAction(q.status);
+                return (
+                  <div key={q.id} className="rounded-xl border border-border bg-surface-raised p-3 shadow-sm">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <Link to={`/app/quotations/${q.id}`} className="font-semibold text-brand-primary hover:underline">
+                          {q.quotation_code}
+                        </Link>
+                        <p className="mt-0.5 truncate text-sm text-text-secondary">{displayCustomerName(q)}</p>
+                        <p className="mt-0.5 text-xs text-text-muted">
+                          {q.style_name ?? q.style_ref ?? "No style"} · {new Date(q.created_at).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <QuotationStatusBadge status={q.status} />
+                    </div>
+                    <div className="mt-2 flex items-center justify-between gap-2 text-xs text-text-muted">
+                      <span>
+                        Offer{" "}
+                        {q.total_amount != null
+                          ? `${formatMoney(toSafeNumber(q.total_amount))} ${q.currency ?? ""}`.trim()
+                          : "—"}
+                      </span>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setOpenActionsId((prev) => (prev === q.id ? null : q.id))}
+                          className="rounded-lg border border-border-strong px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-subtle"
+                        >
+                          Actions
+                        </button>
+                        {openActionsId === q.id && (
+                          <div className="absolute right-0 z-10 mt-1 w-36 rounded-lg border border-border bg-surface-raised p-1 shadow-lg">
+                            <Link
+                              to={`/app/quotations/${q.id}`}
+                              onClick={() => setOpenActionsId(null)}
+                              className="block rounded-md px-2 py-1.5 text-left text-xs text-text-secondary hover:bg-surface-subtle"
+                            >
+                              View
+                            </Link>
+                            {workflowAction ? (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  setOpenActionsId(null);
+                                  try {
+                                    setError("");
+                                    if (workflowAction.action === "submit") await api.submitQuotation(q.id);
+                                    else if (workflowAction.action === "approve") await api.approveQuotation(q.id);
+                                    else await api.sendQuotation(q.id);
+                                    await load();
+                                  } catch (e) {
+                                    setError(e instanceof Error ? e.message : "Workflow action failed");
+                                  }
+                                }}
+                                className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-text-secondary hover:bg-surface-subtle"
+                              >
+                                {workflowAction.label}
+                              </button>
+                            ) : null}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
           <ResponsiveTableContainer>
           <table className={cn(listTableBaseClass, "min-w-[1120px]")}>
             <thead className={listTableTheadClass}>
@@ -592,6 +680,7 @@ export function QuotationsPage() {
             </tbody>
           </table>
           </ResponsiveTableContainer>
+          )}
           <DataTablePagination
             page={page}
             pageSize={pageSize}

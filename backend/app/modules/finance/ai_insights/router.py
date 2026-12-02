@@ -3,7 +3,7 @@
   POST /finance/statements/commentary
 
 Tenant flag `finance_ai_insights_v2` must be exactly true (otherwise 404), and so must the source report's own flag
-(`finance_statements_v2`, `finance_budget_analytics_v2` or `finance_control_tower_v2`); soft `finance.mis_report.view`
+(`finance_statements_v2`, `finance_budget_analytics_v2`, `finance_control_tower_v2` or `mgmt_performance_v1`); soft `finance.mis_report.view`
 (explicit false -> 403); fail-closed `ai.tools.finance.read` (missing key -> 403 for non admin / manager roles).
 Rate limit: AI "chat" budget per user + tenant (`AI_RATE_LIMIT_CHAT_PER_WINDOW` per `AI_RATE_LIMIT_WINDOW_SECONDS`,
 default 30 / 60 s, per API process) -> 429.

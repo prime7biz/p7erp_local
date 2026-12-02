@@ -135,6 +135,8 @@ AI_COMPLIANCE_RISK_PREDICTION_ENABLED = "ai_compliance_risk_prediction_enabled"
 AUTO_DOCUMENT_GENERATION_ENABLED = "auto_document_generation_enabled"
 # Unified tabbed employee onboarding workspace (default OFF; never add to DEFAULT_ON_FEATURE_FLAGS).
 HR_ONBOARDING_WORKSPACE_V2 = "hr_onboarding_workspace_v2"
+# Month-end attendance override sheet (disaster recovery). Default OFF, strict true; never add to DEFAULT_ON_FEATURE_FLAGS.
+HR_MONTH_END_ATTENDANCE_OVERRIDE_V1 = "hr_month_end_attendance_override_v1"
 # Simpler phone / tablet menu and card lists (frontend only; default OFF; never add to DEFAULT_ON_FEATURE_FLAGS).
 MOBILE_UI_V2 = "mobile_ui_v2"
 # Finance sidebar shows 10 hub links with tabs (frontend only; default OFF; never add to DEFAULT_ON_FEATURE_FLAGS).
@@ -194,6 +196,53 @@ VOUCHER_ENTRY_ASSIST_ENABLED = "voucher_entry_assist_enabled"
 # AI chat "agent mode": the model picks read-only ERP tools itself (default OFF, strict true;
 # never add it to DEFAULT_ON_FEATURE_FLAGS).
 AI_AGENT_MODE_ENABLED = "ai_agent_mode_enabled"
+# P1-10 structural defences on tool results sent to the agent (mask HR / payroll / bank keys, neutralise
+# chat control tokens). Default OFF, strict true; never add to DEFAULT_ON_FEATURE_FLAGS.
+AI_UNTRUSTED_TOOL_DATA_V1 = "ai_untrusted_tool_data_v1"
+# P0-5 follow-up: charge agent run cost to the tenant's monthly AI budget and refuse new agent runs once the
+# cap is reached (falls back to the legacy answer path). Default OFF, strict true; never add to
+# DEFAULT_ON_FEATURE_FLAGS. Off = agent usage is only recorded (legacy behaviour).
+AI_AGENT_BUDGET_CHARGE_V1 = "ai_agent_budget_charge_v1"
+# P1-4 completion and shipment delay forecast (EWMA of daily good output; read-only GETs, no writes, no money).
+# Default OFF, strict true; never add to DEFAULT_ON_FEATURE_FLAGS.
+COMPLETION_FORECAST_V1 = "completion_forecast_v1"
+# L3 suggestion chips in chat (open screen / draft hint). Default OFF, strict true; never add to
+# DEFAULT_ON_FEATURE_FLAGS. Confirming drafts uses Automation — agent tools stay read-only.
+AI_CHAT_SUGGESTIONS_V1 = "ai_chat_suggestions_v1"
+# P2-11 / I6: Redis (or in-process) cache for identical legacy chat LLM rewrites. Default OFF, strict true;
+# never add to DEFAULT_ON_FEATURE_FLAGS. Does not cache agent multi-tool answers.
+AI_CHAT_RESPONSE_CACHE_V1 = "ai_chat_response_cache_v1"
+# P2-11 / I5: SSE streaming of the finished chat answer (fetch-based). Default OFF, strict true;
+# never add to DEFAULT_ON_FEATURE_FLAGS. Stream route can emit live OpenRouter deltas via on_llm_delta.
+AI_CHAT_STREAMING_V1 = "ai_chat_streaming_v1"
+# P2-13: tenant knowledge document upload + sync keyword ingest. Default OFF, strict true;
+# never add to DEFAULT_ON_FEATURE_FLAGS. File upload + ClamAV + Celery ai.knowledge_embed_document shipped.
+AI_TENANT_KNOWLEDGE_UPLOAD_V1 = "ai_tenant_knowledge_upload_v1"
+# P2-1: MCP COMMIT_REQUIRED tools must match ERP_TOOL_SPECS (unified registry). Default OFF, strict true;
+# never add to DEFAULT_ON_FEATURE_FLAGS. Flag OFF keeps dual TOOL_SAFETY / ErpToolSpec maps.
+AI_UNIFIED_TOOL_REGISTRY_V1 = "ai_unified_tool_registry_v1"
+# P3-1 L4: approved artifact commit may create a real DRAFT sales inquiry. Default OFF, strict true;
+# never add to DEFAULT_ON_FEATURE_FLAGS. Voucher post and goods receipt stay simulation forever here.
+AI_L4_DRAFT_INQUIRY_V1 = "ai_l4_draft_inquiry_v1"
+# Unified AI approvals inbox (artifacts + governance + draft actions list). Default OFF, strict true;
+# never add to DEFAULT_ON_FEATURE_FLAGS. Old Automation tabs stay available either way.
+AI_UNIFIED_APPROVALS_ENABLED = "ai_unified_approvals_enabled"
+# P2-5 buyer AR overdue scorecard (read-only; not classic sales-turnover DSO). Default OFF, strict true;
+# never add to DEFAULT_ON_FEATURE_FLAGS.
+BUYER_AR_SCORECARD_V1 = "buyer_ar_scorecard_v1"
+# P2-3 nightly supplier/buyer scorecard digest (Celery). Default OFF, strict true; never add to
+# DEFAULT_ON_FEATURE_FLAGS. Read-only compute + once-per-day manager notify; no money/stock writes.
+AI_SCORECARD_NIGHTLY_V1 = "ai_scorecard_nightly_v1"
+# P1-1 generic prediction-outcome log. Default OFF, strict true; never add to DEFAULT_ON_FEATURE_FLAGS.
+# Writers mirror from mfg.predictive_daily upsert_snapshots only (Phase 4 GET stays read-only).
+AI_PREDICTION_LOG_V1 = "ai_prediction_log_v1"
+# P1-2 BTB maturity vs cash coverage alert (reuses the MFG cash-requirement forecast; needs
+# manufacturing_intelligence_v1 + mfg_financial_readiness_v1 too). Default OFF, strict true; never add to
+# DEFAULT_ON_FEATURE_FLAGS. Read-only advisory alert; no money/stock/voucher writes.
+BTB_CASH_COVERAGE_V1 = "btb_cash_coverage_v1"
+# P1-3 unified order-risk score + TNA heatmap (read-only heuristic_v2 GETs on the merch control tower).
+# Default OFF, strict true; never add to DEFAULT_ON_FEATURE_FLAGS. No money, no writes.
+ORDER_RISK_SCORE_V1 = "order_risk_score_enabled"
 # Manufacturing Intelligence Phase 1 (read-only). All default OFF, strict true; never add to
 # DEFAULT_ON_FEATURE_FLAGS. See docs/manufacturing-intelligence/09-technical-architecture.md.
 MANUFACTURING_INTELLIGENCE_V1 = "manufacturing_intelligence_v1"
@@ -226,6 +275,9 @@ MGMT_PERFORMANCE_V1 = "mgmt_performance_v1"
 MANPOWER_CONTROL_V1 = "manpower_control_v1"
 MANPOWER_QUOTA_ENFORCEMENT_V1 = "manpower_quota_enforcement_v1"
 MANPOWER_FLOOR_SUGGESTED_V1 = "manpower_floor_suggested_v1"
+# P2-7 read-only crew gap + advisory OT hours (no money). Default OFF, strict true; never add to
+# DEFAULT_ON_FEATURE_FLAGS. Independent of floor suggested, but HR Manpower hub tab is useful with it.
+CREW_GAP_OT_V1 = "crew_gap_ot_v1"
 MANPOWER_SMV_PANEL_V1 = "manpower_smv_panel_v1"
 
 # Fixed-class user authority (Super Admin + Class 1-4). Strict, default OFF;
@@ -293,10 +345,26 @@ FINISHING_STAGE_WIP_V1 = "finishing_stage_wip_v1"
 # Strict (only an explicit true switches it on), default OFF; never add to DEFAULT_ON_FEATURE_FLAGS.
 CUSTOMER_PORTAL_QUOTATIONS_ENABLED = "customer_portal_quotations_enabled"
 
+# Customer portal read-only Q&A over buyer-safe dashboard counts (Wave 1B).
+# Strict (only an explicit true switches it on), default OFF; never add to DEFAULT_ON_FEATURE_FLAGS.
+CUSTOMER_PORTAL_AI_QA_V1 = "customer_portal_ai_qa_v1"
+
+# Trade document upload: optional field suggestions after upload (Wave 2). Never auto-transitions stages.
+# Strict (only an explicit true switches it on), default OFF; never add to DEFAULT_ON_FEATURE_FLAGS.
+TRADE_DOCUMENT_EXTRACT_V1 = "trade_document_extract_v1"
+
 # Dozen-first quotation costing (materials + wastage, 3 CM modes, per-piece quoting, margin-on-FOB; migration 338).
 # Strict (only an explicit true switches it on), default OFF; never add to DEFAULT_ON_FEATURE_FLAGS.
 # Turn it on only after the downstream readers (revenue, invoices, profitability) are deployed and tested.
 QUOTATION_COSTING_ACCURACY_V1 = "quotation_costing_accuracy_v1"
+
+# Structured Tech Pack MVP (POM/measurements, construction notes, attachments, versioned PDF).
+# Strict (only an explicit true switches it on), default OFF; never add to DEFAULT_ON_FEATURE_FLAGS.
+STRUCTURED_TECH_PACK_V1 = "structured_tech_pack_v1"
+
+# Tenant-scoped outbound HTTP webhooks (HMAC-signed event delivery via Celery).
+# Strict (only an explicit true switches it on), default OFF; never add to DEFAULT_ON_FEATURE_FLAGS.
+OUTBOUND_WEBHOOKS_V1 = "outbound_webhooks_v1"
 
 # Flags that are on for every tenant (existing and new) unless explicitly set to False.
 # API payloads read by the frontend (`/auth/me`, `/settings/config`) fill these in as True when missing.
@@ -405,6 +473,97 @@ def is_ai_agent_mode_enabled(feature_flags: Any) -> bool:
     return _flag_true(feature_flags, AI_AGENT_MODE_ENABLED)
 
 
+def is_ai_untrusted_tool_data_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_UNTRUSTED_TOOL_DATA_V1)
+
+
+def is_ai_agent_budget_charge_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_AGENT_BUDGET_CHARGE_V1)
+
+
+def is_completion_forecast_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, COMPLETION_FORECAST_V1)
+
+
+def is_ai_chat_suggestions_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_CHAT_SUGGESTIONS_V1)
+
+
+def is_ai_chat_response_cache_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_CHAT_RESPONSE_CACHE_V1)
+
+
+def is_ai_chat_streaming_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_CHAT_STREAMING_V1)
+
+
+def is_ai_tenant_knowledge_upload_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_TENANT_KNOWLEDGE_UPLOAD_V1)
+
+
+def is_ai_unified_tool_registry_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_UNIFIED_TOOL_REGISTRY_V1)
+
+
+def is_ai_l4_draft_inquiry_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_L4_DRAFT_INQUIRY_V1)
+
+
+def is_ai_unified_approvals_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_UNIFIED_APPROVALS_ENABLED)
+
+
+def is_buyer_ar_scorecard_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, BUYER_AR_SCORECARD_V1)
+
+
+def is_ai_scorecard_nightly_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_SCORECARD_NIGHTLY_V1)
+
+
+def is_ai_prediction_log_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_PREDICTION_LOG_V1)
+
+
+def is_btb_cash_coverage_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, BTB_CASH_COVERAGE_V1)
+
+
+def is_order_risk_score_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, ORDER_RISK_SCORE_V1)
+
+
+# P1-5 start readiness: material short before a line plan starts (read-only GET + alert rule; default OFF).
+START_READINESS_ALERTS_V1 = "start_readiness_alerts_enabled"
+
+
+def is_start_readiness_alerts_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, START_READINESS_ALERTS_V1)
+
+
+# P1-6 daily executive briefing (deterministic facts + template; numeric guard). Default OFF, strict true.
+DAILY_EXECUTIVE_BRIEF_V1 = "daily_executive_brief_v1"
+# Optional LLM rewrite of the template; only used when the brief flag is also on. The rewrite must pass the
+# numeric guard or the template is shown. Default OFF, strict true.
+DAILY_BRIEF_LLM_V1 = "daily_brief_llm_v1"
+
+
+def is_daily_executive_brief_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, DAILY_EXECUTIVE_BRIEF_V1)
+
+
+def is_daily_brief_llm_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, DAILY_BRIEF_LLM_V1)
+
+
+# P1-7 dead-stock action list (read-only rules on the stock aging report; no stock or GL writes). Default OFF, strict.
+DEAD_STOCK_ACTIONS_V1 = "dead_stock_actions_v1"
+
+
+def is_dead_stock_actions_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, DEAD_STOCK_ACTIONS_V1)
+
+
 def is_manufacturing_intelligence_v1_enabled(feature_flags: Any) -> bool:
     return _flag_true(feature_flags, MANUFACTURING_INTELLIGENCE_V1)
 
@@ -464,6 +623,10 @@ def is_manpower_quota_enforcement_v1_enabled(feature_flags: Any) -> bool:
     )
 
 
+def is_crew_gap_ot_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, CREW_GAP_OT_V1)
+
+
 def is_manpower_floor_suggested_v1_enabled(feature_flags: Any) -> bool:
     return is_manpower_control_v1_enabled(feature_flags) and _flag_true(
         feature_flags, MANPOWER_FLOOR_SUGGESTED_V1
@@ -516,6 +679,16 @@ def is_customer_portal_quotations_enabled(feature_flags: Any) -> bool:
     return _flag_true(feature_flags, CUSTOMER_PORTAL_QUOTATIONS_ENABLED)
 
 
+def is_customer_portal_ai_qa_v1_enabled(feature_flags: Any) -> bool:
+    """Strict: buyer portal Q&A over dashboard counts only; default OFF."""
+    return _flag_true(feature_flags, CUSTOMER_PORTAL_AI_QA_V1)
+
+
+def is_trade_document_extract_v1_enabled(feature_flags: Any) -> bool:
+    """Strict: optional post-upload field suggestions on TradeDocument; default OFF."""
+    return _flag_true(feature_flags, TRADE_DOCUMENT_EXTRACT_V1)
+
+
 def is_inbound_job_work_v1_enabled(feature_flags: Any) -> bool:
     """Strict: inbound Job Work (CMT) hub; default OFF."""
     return _flag_true(feature_flags, INBOUND_JOB_WORK_V1)
@@ -524,6 +697,16 @@ def is_inbound_job_work_v1_enabled(feature_flags: Any) -> bool:
 def is_inquiry_workbench_v1_enabled(feature_flags: Any) -> bool:
     """Strict: guided Inquiry workbench UI; default OFF."""
     return _flag_true(feature_flags, INQUIRY_WORKBENCH_V1)
+
+
+def is_structured_tech_pack_v1_enabled(feature_flags: Any) -> bool:
+    """Strict: structured Tech Pack authoring + PDF; default OFF."""
+    return _flag_true(feature_flags, STRUCTURED_TECH_PACK_V1)
+
+
+def is_outbound_webhooks_v1_enabled(feature_flags: Any) -> bool:
+    """Strict: outbound HMAC webhook delivery; default OFF."""
+    return _flag_true(feature_flags, OUTBOUND_WEBHOOKS_V1)
 
 
 def is_material_control_hub_v1_enabled(feature_flags: Any) -> bool:
@@ -944,6 +1127,10 @@ def is_auto_document_generation_enabled(feature_flags: Any) -> bool:
 
 def is_hr_onboarding_workspace_v2_enabled(feature_flags: Any) -> bool:
     return _flag_true(feature_flags, HR_ONBOARDING_WORKSPACE_V2)
+
+
+def is_hr_month_end_attendance_override_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, HR_MONTH_END_ATTENDANCE_OVERRIDE_V1)
 
 
 def is_mobile_ui_v2_enabled(feature_flags: Any) -> bool:

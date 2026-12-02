@@ -137,6 +137,35 @@ class StubExtractionProvider(BaseExtractionProvider):
             "_warnings": ["Confirm ex-factory vs delivery date with buyer."],
         }
 
+    async def extract_pi_fields(self, file_bytes: bytes, content_type: str) -> dict[str, Any]:
+        del file_bytes
+        is_pdf = "pdf" in content_type.lower()
+        return {
+            "reference": "PI-2026-DEMO-001",
+            "invoice_date": "2026-02-01",
+            "amount": "25000.00",
+            "currency": "USD",
+            "buyer_name": "Nordic Apparel AB",
+            "buyer_address": "Stockholm, Sweden",
+            "terms_of_shipping": "FOB Chittagong",
+            "terms_of_payment": "LC",
+            "shipping_country": "Bangladesh",
+            "destination_port_or_airport": "Hamburg",
+            "shipment_port": "Chittagong",
+            "documents_to_provide": "Commercial Invoice, Packing List, Bill of Lading",
+            "incoterms": "FOB",
+            "notes": "Stub PI extract — review all fields before saving.",
+            "_confidences": {
+                "reference": 0.9,
+                "amount": 0.88,
+                "currency": 0.95,
+                "buyer_name": 0.85,
+                "invoice_date": 0.8,
+            },
+            "_unmapped_text": ["Style ratio page" if is_pdf else "Scanned PI footer"],
+            "_warnings": ["Soft stub extraction — review all fields before saving."],
+        }
+
     async def extract_lc_fields(self, file_bytes: bytes, content_type: str) -> dict[str, Any]:
         del file_bytes
         is_pdf = "pdf" in content_type.lower()
@@ -199,6 +228,8 @@ class StubExtractionProvider(BaseExtractionProvider):
             "freight_terms": "PREPAID",
             "notify_party": "Nordic Apparel AB",
             "consignee": "Nordic Apparel AB",
+            "charges": "1250.00",
+            "duty_amount": "320.50",
             "notes": "Stub shipping extract — verify against BL/AWB.",
             "_confidences": {
                 "reference": 0.86,
@@ -210,6 +241,8 @@ class StubExtractionProvider(BaseExtractionProvider):
                 "origin_port": 0.88,
                 "dest_port": 0.87,
                 "container_number": 0.9,
+                "charges": 0.88,
+                "duty_amount": 0.82,
             },
             "_unmapped_text": ["Freight prepaid" if is_pdf else "Stamp unclear"],
             "_warnings": ["Soft stub extraction — review all fields before saving."],

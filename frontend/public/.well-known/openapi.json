@@ -1,52 +1,387 @@
 {
-    "servers":  [
-                    {
-                        "url":  "https://prime7erp.com",
-                        "description":  "Production"
-                    }
-                ],
-    "paths":  {
-                  "/health":  {
-                                  "get":  {
-                                              "summary":  "Platform health",
-                                              "tags":  [
-                                                           "status"
-                                                       ],
-                                              "responses":  {
-                                                                "200":  {
-                                                                            "description":  "Current platform health and component status"
-                                                                        }
-                                                            },
-                                              "operationId":  "getHealth"
-                                          }
-                              },
-                  "/api/v1/auth/login":  {
-                                             "post":  {
-                                                          "summary":  "Staff login",
-                                                          "tags":  [
-                                                                       "auth"
-                                                                   ],
-                                                          "description":  "Exchange company code + username/email + password for a staff JWT.",
-                                                          "responses":  {
-                                                                            "200":  {
-                                                                                        "description":  "Access token issued"
-                                                                                    },
-                                                                            "401":  {
-                                                                                        "description":  "Invalid credentials"
-                                                                                    }
-                                                                        },
-                                                          "operationId":  "staffLogin"
-                                                      }
-                                         }
-              },
-    "openapi":  "3.1.0",
-    "info":  {
-                 "title":  "Prime7 ERP API",
-                 "description":  "Public discovery document for the Prime7 ERP HTTP API. Staff routes under /api/v1 require a JWT from company-code login. Full interactive OpenAPI is available in local/dev environments only.",
-                 "version":  "1.0.0",
-                 "contact":  {
-                                 "name":  "Prime7 Support",
-                                 "url":  "https://prime7erp.com/support"
-                             }
-             }
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Prime7 ERP API (public discovery)",
+    "description": "Curated OpenAPI discovery document for Prime7 ERP. Staff routes under /api/v1 require a JWT from company-code login. Portal routes use /api/external. Interactive Swagger UI is available in local/dev environments only. This file lists representative, verified paths — not every internal admin endpoint.",
+    "version": "1.1.0",
+    "contact": {
+      "name": "Prime7 Support",
+      "url": "https://prime7erp.com/support",
+      "email": "support@prime7erp.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://prime7erp.com",
+      "description": "Production"
+    }
+  ],
+  "tags": [
+    { "name": "status" },
+    { "name": "auth" },
+    { "name": "merch" },
+    { "name": "inquiries" },
+    { "name": "quotations" },
+    { "name": "orders" },
+    { "name": "commercial" },
+    { "name": "inventory" },
+    { "name": "production" },
+    { "name": "finance" },
+    { "name": "hr" },
+    { "name": "public" },
+    { "name": "external" }
+  ],
+  "components": {
+    "securitySchemes": {
+      "staffBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Staff access token from POST /api/v1/auth/login (company code + username/email + password)."
+      }
+    }
+  },
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "getHealth",
+        "tags": ["status"],
+        "summary": "Platform health",
+        "responses": {
+          "200": { "description": "Current platform health and component status" }
+        }
+      }
+    },
+    "/api/v1/auth/resolve-tenant": {
+      "post": {
+        "operationId": "resolveTenant",
+        "tags": ["auth"],
+        "summary": "Resolve company code to tenant",
+        "description": "Look up a tenant by company_code before login.",
+        "responses": {
+          "200": { "description": "Tenant resolved" },
+          "404": { "description": "Unknown company code" }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "staffLogin",
+        "tags": ["auth"],
+        "summary": "Staff login",
+        "description": "Exchange company code + username/email + password for a staff JWT.",
+        "responses": {
+          "200": { "description": "Access token issued" },
+          "401": { "description": "Invalid credentials" }
+        }
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "operationId": "staffMe",
+        "tags": ["auth"],
+        "summary": "Current staff user",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Authenticated user profile" },
+          "401": { "description": "Missing or invalid token" }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "operationId": "staffLogout",
+        "tags": ["auth"],
+        "summary": "Staff logout",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "204": { "description": "Logged out" }
+        }
+      }
+    },
+    "/api/v1/merch/styles": {
+      "get": {
+        "operationId": "listStyles",
+        "tags": ["merch"],
+        "summary": "List garment styles",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped style list" }
+        }
+      }
+    },
+    "/api/v1/merch/order-boms/from-order": {
+      "post": {
+        "operationId": "createOrderBom",
+        "tags": ["merch"],
+        "summary": "Create order BOM from an order",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "201": { "description": "Order BOM created" }
+        }
+      }
+    },
+    "/api/v1/merch/order-boms/{bom_id}/freeze": {
+      "post": {
+        "operationId": "freezeOrderBom",
+        "tags": ["merch"],
+        "summary": "Freeze an approved order BOM",
+        "security": [{ "staffBearer": [] }],
+        "parameters": [
+          {
+            "name": "bom_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "BOM frozen" }
+        }
+      }
+    },
+    "/api/v1/inquiries": {
+      "get": {
+        "operationId": "listInquiries",
+        "tags": ["inquiries"],
+        "summary": "List inquiries",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped inquiry list" }
+        }
+      }
+    },
+    "/api/v1/quotations": {
+      "get": {
+        "operationId": "listQuotations",
+        "tags": ["quotations"],
+        "summary": "List quotations",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped quotation list" }
+        }
+      }
+    },
+    "/api/v1/orders": {
+      "get": {
+        "operationId": "listOrders",
+        "tags": ["orders"],
+        "summary": "List orders",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped order list" }
+        }
+      }
+    },
+    "/api/v1/commercial/master-contracts": {
+      "get": {
+        "operationId": "listMasterContracts",
+        "tags": ["commercial"],
+        "summary": "List master contracts / export LCs",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped master contract list" }
+        }
+      }
+    },
+    "/api/v1/commercial/proforma-invoices": {
+      "get": {
+        "operationId": "listProformaInvoices",
+        "tags": ["commercial"],
+        "summary": "List proforma invoices",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped PI list" }
+        }
+      }
+    },
+    "/api/v1/commercial/btb-lcs": {
+      "get": {
+        "operationId": "listBtbLcs",
+        "tags": ["commercial"],
+        "summary": "List back-to-back LCs",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped BTB LC list" }
+        }
+      }
+    },
+    "/api/v1/inventory/items": {
+      "get": {
+        "operationId": "listInventoryItems",
+        "tags": ["inventory"],
+        "summary": "List inventory items",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Paged item list" }
+        }
+      }
+    },
+    "/api/v1/inventory/purchase-orders": {
+      "get": {
+        "operationId": "listPurchaseOrders",
+        "tags": ["inventory"],
+        "summary": "List purchase orders",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped PO list" }
+        }
+      }
+    },
+    "/api/v1/inventory/goods-receiving": {
+      "get": {
+        "operationId": "listGoodsReceiving",
+        "tags": ["inventory"],
+        "summary": "List goods receiving notes (GRN)",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped GRN list" }
+        }
+      }
+    },
+    "/api/v1/production/cutting/marker-plans": {
+      "get": {
+        "operationId": "listMarkerPlans",
+        "tags": ["production"],
+        "summary": "List marker plans",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped marker plans" }
+        }
+      }
+    },
+    "/api/v1/production/cutting/bundles/lookup/{barcode}": {
+      "get": {
+        "operationId": "lookupBundleBarcode",
+        "tags": ["production"],
+        "summary": "Look up a cutting bundle by barcode",
+        "security": [{ "staffBearer": [] }],
+        "parameters": [
+          {
+            "name": "barcode",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Bundle found" },
+          "404": { "description": "Unknown barcode" }
+        }
+      }
+    },
+    "/api/v1/production/scan/setup": {
+      "get": {
+        "operationId": "scanStationSetup",
+        "tags": ["production"],
+        "summary": "Shop-floor scan station setup",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Scan station configuration" }
+        }
+      }
+    },
+    "/api/v1/finance/vouchers": {
+      "get": {
+        "operationId": "listVouchers",
+        "tags": ["finance"],
+        "summary": "List finance vouchers",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped voucher list" }
+        }
+      },
+      "post": {
+        "operationId": "createVoucher",
+        "tags": ["finance"],
+        "summary": "Create a draft voucher",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Voucher created" }
+        }
+      }
+    },
+    "/api/v1/hr/employees": {
+      "get": {
+        "operationId": "listEmployees",
+        "tags": ["hr"],
+        "summary": "List employees",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Tenant-scoped employee list" }
+        }
+      }
+    },
+    "/api/v1/hr/attendance/devices": {
+      "get": {
+        "operationId": "listAttendanceDevices",
+        "tags": ["hr"],
+        "summary": "List attendance devices",
+        "security": [{ "staffBearer": [] }],
+        "responses": {
+          "200": { "description": "Devices (API key prefix only)" }
+        }
+      }
+    },
+    "/api/v1/hr/attendance/device-push": {
+      "post": {
+        "operationId": "attendanceDevicePush",
+        "tags": ["hr"],
+        "summary": "Push attendance punches (device key)",
+        "description": "Authenticated with X-Device-Key header. Accepts JSON punches or ZKTeco ATTLOG text.",
+        "responses": {
+          "200": { "description": "Punches accepted" },
+          "401": { "description": "Invalid device key" }
+        }
+      }
+    },
+    "/api/v1/public/verify/document/{verification_id}": {
+      "get": {
+        "operationId": "publicVerifyDocument",
+        "tags": ["public"],
+        "summary": "Public document QR verification",
+        "parameters": [
+          {
+            "name": "verification_id",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Buyer-safe verification payload" },
+          "404": { "description": "Unknown verification id" }
+        }
+      }
+    },
+    "/iclock/cdata": {
+      "get": {
+        "operationId": "iclockHandshake",
+        "tags": ["hr"],
+        "summary": "ZKTeco ADMS handshake",
+        "responses": {
+          "200": { "description": "Push options text" }
+        }
+      },
+      "post": {
+        "operationId": "iclockAttlog",
+        "tags": ["hr"],
+        "summary": "ZKTeco ADMS attendance push",
+        "responses": {
+          "200": { "description": "OK" }
+        }
+      }
+    },
+    "/api/external/auth/login": {
+      "post": {
+        "operationId": "externalLogin",
+        "tags": ["external"],
+        "summary": "Customer / financier / supplier portal login",
+        "responses": {
+          "200": { "description": "External access token issued" },
+          "401": { "description": "Invalid credentials" }
+        }
+      }
+    }
+  }
 }

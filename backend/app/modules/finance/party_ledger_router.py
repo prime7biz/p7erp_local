@@ -35,6 +35,7 @@ from app.modules.finance.party_ledger_bill_service import (
     allocate_to_bill,
     allocation_out,
     auto_allocate_payment,
+    propose_auto_allocate,
     bill_out,
     calculate_bill_interest,
     mark_overdue_bills,
@@ -213,6 +214,64 @@ async def party_aging_report(
     )
 
 
+async def _payment_amount_for_party(
+    db: AsyncSession, *, voucher: Voucher, party_ledger: PartyLedger
+) -> Decimal:
+    from app.models.finance import VoucherLine
+
+    lines = (
+        await db.execute(
+            select(VoucherLine).where(
+                VoucherLine.voucher_id == voucher.id,
+                VoucherLine.account_id == party_ledger.ledger_account_id,
+            )
+        )
+    ).scalars().all()
+    amount = sum((_d(ln.amount) for ln in lines), Decimal("0"))
+    if amount <= 0:
+        amount = sum(
+            (
+                _d(ln.amount)
+                for ln in (
+                    await db.execute(select(VoucherLine).where(VoucherLine.voucher_id == voucher.id))
+                ).scalars().all()
+            ),
+            Decimal("0"),
+        ) / 2  # fallback: half of balanced voucher
+    return _money(amount)
+
+
+@router.post("/auto-allocate/propose")
+async def party_auto_allocate_propose(
+    body: AutoAllocateBody,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Preview bill splits only — does not write allocations. Confirm via /auto-allocate."""
+    _ensure_tenant(user, tenant)
+    _require_party_ledger_flag(tenant)
+    await assert_soft_permission_allowed(
+        db, user, tenant.id, permission_key=PERMISSION_PARTY_LEDGER_ALLOCATE
+    )
+    pl = await db.get(PartyLedger, body.party_ledger_id)
+    if not pl or pl.tenant_id != tenant.id:
+        raise HTTPException(status_code=404, detail="Party ledger not found")
+    voucher = await db.get(Voucher, body.voucher_id)
+    if not voucher or voucher.tenant_id != tenant.id:
+        raise HTTPException(status_code=404, detail="Voucher not found")
+    amount = await _payment_amount_for_party(db, voucher=voucher, party_ledger=pl)
+    return await propose_auto_allocate(
+        db,
+        tenant.id,
+        pl.id,
+        voucher,
+        amount,
+        allocation_method=body.method,
+        manual_bill_ids=body.bill_ids or None,
+    )
+
+
 @router.post("/auto-allocate")
 async def party_auto_allocate(
     body: AutoAllocateBody,
@@ -232,32 +291,14 @@ async def party_auto_allocate(
     if not voucher or voucher.tenant_id != tenant.id:
         raise HTTPException(status_code=404, detail="Voucher not found")
 
-    # Infer amount from voucher lines on this party account
-    from app.models.finance import VoucherLine
-
-    lines = (
-        await db.execute(
-            select(VoucherLine).where(
-                VoucherLine.voucher_id == voucher.id,
-                VoucherLine.account_id == pl.ledger_account_id,
-            )
-        )
-    ).scalars().all()
-    amount = sum((_d(ln.amount) for ln in lines), Decimal("0"))
-    if amount <= 0:
-        amount = sum(
-            (_d(ln.amount) for ln in (
-                await db.execute(select(VoucherLine).where(VoucherLine.voucher_id == voucher.id))
-            ).scalars().all()),
-            Decimal("0"),
-        ) / 2  # fallback: half of balanced voucher
+    amount = await _payment_amount_for_party(db, voucher=voucher, party_ledger=pl)
 
     allocs = await auto_allocate_payment(
         db,
         tenant.id,
         pl.id,
         voucher,
-        _money(amount),
+        amount,
         allocation_method=body.method,
         manual_bill_ids=body.bill_ids or None,
         created_by=user.id,

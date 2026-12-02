@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import {
   fetchThreeWayMatchDetail,
   fetchThreeWayMatchExceptions,
+  fetchThreeWayMatchNarration,
   type ThreeWayExceptionRow,
   type ThreeWayMatchDetail,
+  type ThreeWayNarrationResponse,
 } from "@/api/materialControl";
 import { useEmbeddedPage } from "@/components/app/embeddedPage";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
@@ -13,6 +15,7 @@ import { logApiError } from "@/utils/logApiError";
 export function ThreeWayMatchPage() {
   const embedded = useEmbeddedPage();
   const [rows, setRows] = useState<ThreeWayExceptionRow[]>([]);
+  const [narration, setNarration] = useState<ThreeWayNarrationResponse | null>(null);
   const [detail, setDetail] = useState<ThreeWayMatchDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [grnLookup, setGrnLookup] = useState("");
@@ -29,6 +32,13 @@ export function ThreeWayMatchPage() {
       .catch((e) => {
         logApiError("ThreeWayMatchPage.load", e);
         if (!cancelled) setError("Could not load 3-way match (hub or inbound flag needed).");
+      });
+    fetchThreeWayMatchNarration()
+      .then((narr) => {
+        if (!cancelled) setNarration(narr);
+      })
+      .catch((e) => {
+        logApiError("ThreeWayMatchPage.narration", e);
       });
     return () => {
       cancelled = true;
@@ -54,6 +64,21 @@ export function ThreeWayMatchPage() {
         />
       ) : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      {narration ? (
+        <div className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm">
+          <p className="text-text-primary">{narration.summary}</p>
+          {narration.findings.length > 0 ? (
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-text-secondary">
+              {narration.findings.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          ) : null}
+          {narration.warn_only ? (
+            <p className="mt-1 text-xs text-text-muted">Warn only — never blocks posting.</p>
+          ) : null}
+        </div>
+      ) : null}
 
       <form
         className="flex flex-wrap items-end gap-2"

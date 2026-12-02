@@ -17,7 +17,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 AGENTS: dict[str, str] = {
@@ -26,6 +26,10 @@ AGENTS: dict[str, str] = {
     "bom_shortfall": "BOM shortfall",
     "finance_exceptions": "Finance exceptions",
     "mfg_bottleneck": "Production bottlenecks",
+    # Wave 2 detectors (confirm-first; never auto-notify)
+    "material_watchlist": "Material watchlist",
+    "qc_reject_unclaimed": "QC reject unclaimed",
+    "commercial_drift": "Commercial drift",
 }
 # Manufacturing Intelligence Phase 4 agent: shows stored predictive findings (flag mfg_predictive_intelligence_v1).
 MFG_AGENTS = frozenset({"mfg_bottleneck"})
@@ -349,12 +353,127 @@ async def detect_mfg_bottleneck(db: AsyncSession, tenant_id: int) -> list[dict[s
     return out
 
 
+async def detect_material_watchlist(db: AsyncSession, tenant_id: int) -> list[dict[str, Any]]:
+    """Material Control leak buckets (Wave 2). Needs ``material_budget_plan_v1``; confirm-first only."""
+    from app.common.business_date import today_local
+    from app.common.tenant_feature_keys import is_material_budget_plan_v1_enabled
+    from app.models import Tenant
+    from app.modules.material_control.budget_watchlist_service import build_leak_watchlist
+
+    tenant = await db.get(Tenant, tenant_id)
+    if tenant is None or not is_material_budget_plan_v1_enabled(tenant.feature_flags):
+        return []
+    data = await build_leak_watchlist(db, tenant_id=tenant_id, as_of=today_local(tenant))
+    buckets = (
+        ("aging_remnants", "high", "Aging remnant stock", "Open Material Control → Overview and clear aged FIFO remnants."),
+        ("unbilled_grni", "medium", "Unbilled GRNs", "Match vendor bills to received GRNs or raise a debit note."),
+        ("overbuy_vs_bom", "medium", "Overbuy vs BOM", "Review open POs against approved BOM need before more buying."),
+        ("process_loss_over_std", "medium", "Process loss over standard", "Review IDT loss exceptions on the Material Control hub."),
+    )
+    out: list[dict[str, Any]] = []
+    for key, severity, title, action in buckets:
+        bucket = data.get(key) or {}
+        count = int(bucket.get("count") or 0)
+        if count <= 0:
+            continue
+        detail_bits = [f"{count} item(s)"]
+        if key == "aging_remnants" and bucket.get("fifo_value"):
+            detail_bits.append(f"FIFO value {bucket['fifo_value']}")
+        out.append(
+            _finding(
+                agent="material_watchlist",
+                key=f"material_watchlist:{key}",
+                severity=severity,
+                title=title,
+                detail="; ".join(detail_bits) + ".",
+                recommended_action=action,
+                href="/app/inventory/material-control",
+            )
+        )
+    return out[:MAX_PER_AGENT]
+
+
+async def detect_qc_reject_unclaimed(db: AsyncSession, tenant_id: int) -> list[dict[str, Any]]:
+    """QC rejects / holds without cleared debit-note claim (Wave 2)."""
+    from app.models.inventory import GrnQualityInspection
+
+    rows = list(
+        (
+            await db.execute(
+                select(GrnQualityInspection)
+                .where(
+                    GrnQualityInspection.tenant_id == tenant_id,
+                    or_(
+                        GrnQualityInspection.rejected_qty > 0,
+                        GrnQualityInspection.hold_qty > 0,
+                    ),
+                )
+                .order_by(GrnQualityInspection.id.desc())
+                .limit(MAX_PER_AGENT)
+            )
+        ).scalars().all()
+    )
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        status_u = str(r.status or "").upper()
+        result_u = str(r.result or "").upper()
+        suggested = bool(getattr(r, "debit_note_suggested", False))
+        completed_claim = status_u in ("COMPLETED", "DONE", "CLOSED") and (
+            suggested or result_u in ("FAIL", "PARTIAL", "REJECT")
+        )
+        pending_risk = status_u == "PENDING"
+        if not (completed_claim or pending_risk):
+            continue
+        grn_id = getattr(r, "goods_receiving_id", None)
+        out.append(
+            _finding(
+                agent="qc_reject_unclaimed",
+                key=f"qc_reject_unclaimed:qi:{r.id}",
+                severity="high" if completed_claim else "medium",
+                title=f"QC reject/hold on GRN inspection #{r.id}",
+                detail=(
+                    f"Status {r.status}; rejected {r.rejected_qty or 0}, hold {r.hold_qty or 0}"
+                    f"{'; debit note suggested' if suggested else ''}."
+                ),
+                recommended_action="Open the GRN, clear QC disposition, and raise a debit note if the reject stays.",
+                href=f"/app/inventory/goods-receiving/{grn_id}" if grn_id else "/app/inventory/goods-receiving",
+            )
+        )
+    return out[:MAX_PER_AGENT]
+
+
+async def detect_commercial_drift(db: AsyncSession, tenant_id: int) -> list[dict[str, Any]]:
+    """Order vs quotation commercial drift (Wave 2). Reuses Control Tower drift scan."""
+    from app.modules.merch.commercial_drift_explain_service import scan_commercial_drift_orders
+
+    items = await scan_commercial_drift_orders(db, tenant_id=tenant_id, item_limit=MAX_PER_AGENT)
+    out: list[dict[str, Any]] = []
+    for it in items:
+        codes = ", ".join(it.get("codes") or []) or "drift"
+        out.append(
+            _finding(
+                agent="commercial_drift",
+                key=f"commercial_drift:order:{it['order_id']}",
+                severity="medium",
+                title=f"{it.get('order_code') or 'Order'} vs quotation drift",
+                detail=f"Codes: {codes}. Quotation {it.get('quotation_code') or it.get('quotation_id')}.",
+                recommended_action="Open Merch Control Tower → commercial drift and align price, qty, or delivery before changing the order.",
+                href="/app/merch/control-tower",
+                order_id=int(it["order_id"]),
+            )
+        )
+    return out
+
+
 DETECTORS = {
     "tna_delay": detect_tna_delay,
     "lc_expiry": detect_lc_expiry,
     "bom_shortfall": detect_bom_shortfall,
     "finance_exceptions": detect_finance_exceptions,
     "mfg_bottleneck": detect_mfg_bottleneck,
+    "material_watchlist": detect_material_watchlist,
+    "qc_reject_unclaimed": detect_qc_reject_unclaimed,
+    "commercial_drift": detect_commercial_drift,
 }
 
 

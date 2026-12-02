@@ -18,6 +18,12 @@ const rows: { topic: string; sheets: string; generic: string; garment: string }[
     garment: "Quotation costing with consumption and wastage, order BOM, and purchase orders generated from the BOM.",
   },
   {
+    topic: "PLM / tech packs",
+    sheets: "Word/PDF tech packs emailed; no link to order BOM.",
+    generic: "Often needs a separate PLM product or heavy customisation.",
+    garment: "Styles, colorways, size scales, dual BOM, samples, inquiry tech files and TNA are native. Structured buyer tech-pack authoring and CAD nesting are roadmap — see Features → PLM scope.",
+  },
+  {
     topic: "Time and action (TNA)",
     sheets: "Calendar in a spreadsheet; delays are found late.",
     generic: "Project or task tools can be adapted.",

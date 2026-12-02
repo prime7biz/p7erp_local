@@ -29,10 +29,12 @@ import type {
   GlobalSearchResponse,
   LemonSqueezyCheckoutResponse,
   LinkableEmployeeRow,
+  MyPermissionsSummary,
   MySignature,
   NotificationList,
   OnboardingChecklist,
   OrderStatusSummary,
+  OutboundWebhookEndpoint,
   PermissionsRegistryResponse,
   PlatformAdminTenantBulkCreateBody,
   PlatformAdminTenantBulkCreateResponse,
@@ -210,6 +212,26 @@ export const platformApi = {
   },
   async settingsGetPermissionsRegistry(): Promise<PermissionsRegistryResponse> {
     return request<PermissionsRegistryResponse>("/api/v1/settings/permissions-registry");
+  },
+  async getMyPermissionsSummary(): Promise<MyPermissionsSummary> {
+    return request<MyPermissionsSummary>("/api/v1/settings/my-permissions");
+  },
+  async listOutboundWebhooks(): Promise<OutboundWebhookEndpoint[]> {
+    return request<OutboundWebhookEndpoint[]>("/api/v1/settings/outbound-webhooks");
+  },
+  async createOutboundWebhook(body: {
+    name: string;
+    target_url: string;
+    event_allowlist: string[];
+    secret?: string;
+  }): Promise<OutboundWebhookEndpoint> {
+    return request<OutboundWebhookEndpoint>("/api/v1/settings/outbound-webhooks", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  },
+  async getOutboundWebhookCatalog(): Promise<{ events: string[]; signature_header: string; signature_format: string }> {
+    return request("/api/v1/settings/outbound-webhooks/catalog");
   },
   async listRoles(): Promise<RoleResponse[]> {
     return request<RoleResponse[]>("/api/v1/roles");
@@ -575,6 +597,22 @@ export const platformApi = {
   },
   async getDashboardAiBrief(): Promise<AiDashboardBriefResponse> {
     return request<AiDashboardBriefResponse>("/api/v1/dashboard/ai-brief");
+  },
+  /** P1-6 daily executive brief (flag off → `{ enabled: false }`). Optional guarded LLM rewrite. */
+  async getDailyExecutiveBrief(rewrite = false): Promise<{
+    enabled: boolean;
+    as_of?: string;
+    generated_at?: string;
+    facts?: Record<string, unknown>;
+    bullets?: { text: string; link: string }[];
+    narrative?: string;
+    narrative_source?: string;
+    llm_rejected?: boolean;
+    llm_error?: boolean;
+    disclaimer?: string;
+  }> {
+    const q = rewrite ? "?rewrite=true" : "";
+    return request(`/api/v1/dashboard/ai/daily-brief${q}`);
   },
   async getDashboardAiProfitability(): Promise<AiProfitabilityResponse> {
     return request<AiProfitabilityResponse>("/api/v1/dashboard/ai-profitability");

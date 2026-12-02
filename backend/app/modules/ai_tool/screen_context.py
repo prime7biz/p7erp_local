@@ -26,8 +26,36 @@ from app.common.tenant_feature_keys import (
 )
 from app.models import Tenant, User
 
-RecordType = Literal["order", "customer", "style", "voucher", "employee", "inquiry", "quotation"]
-RECORD_TYPES: tuple[str, ...] = ("order", "customer", "style", "voucher", "employee", "inquiry", "quotation")
+RecordType = Literal[
+    "order",
+    "customer",
+    "style",
+    "voucher",
+    "employee",
+    "inquiry",
+    "quotation",
+    "proforma_invoice",
+    "master_contract",
+    "goods_receiving",
+    "delivery_challan",
+    "purchase_order",
+    "btb_lc",
+]
+RECORD_TYPES: tuple[str, ...] = (
+    "order",
+    "customer",
+    "style",
+    "voucher",
+    "employee",
+    "inquiry",
+    "quotation",
+    "proforma_invoice",
+    "master_contract",
+    "goods_receiving",
+    "delivery_challan",
+    "purchase_order",
+    "btb_lc",
+)
 
 PERMISSION_FOR: dict[str, str] = {
     "order": "merch.access",
@@ -37,6 +65,12 @@ PERMISSION_FOR: dict[str, str] = {
     "employee": "hr.access",
     "inquiry": "merch.access",
     "quotation": "merch.access",
+    "proforma_invoice": "merch.access",
+    "master_contract": "merch.access",
+    "goods_receiving": "inventory.access",
+    "delivery_challan": "inventory.access",
+    "purchase_order": "inventory.access",
+    "btb_lc": "merch.access",
 }
 
 _CLOSED_ORDER_STATUSES = ("COMPLETED", "CANCELLED", "CLOSED", "SHIPPED")
@@ -198,7 +232,151 @@ async def _load_record(
         return await _inquiry(db, tenant.id, record_id)
     if record_type == "quotation":
         return await _quotation(db, tenant.id, record_id)
+    if record_type == "proforma_invoice":
+        return await _proforma_invoice(db, tenant.id, record_id)
+    if record_type == "master_contract":
+        return await _master_contract(db, tenant.id, record_id)
+    if record_type == "goods_receiving":
+        return await _goods_receiving(db, tenant.id, record_id)
+    if record_type == "delivery_challan":
+        return await _delivery_challan(db, tenant.id, record_id)
+    if record_type == "purchase_order":
+        return await _purchase_order(db, tenant.id, record_id)
+    if record_type == "btb_lc":
+        return await _btb_lc(db, tenant.id, record_id)
     return None
+
+
+async def _purchase_order(db: AsyncSession, tenant_id: int, rid: int) -> ScreenContext | None:
+    from app.models.inventory import PurchaseOrder
+
+    row = (
+        await db.execute(
+            select(PurchaseOrder).where(PurchaseOrder.id == rid, PurchaseOrder.tenant_id == tenant_id)
+        )
+    ).scalar_one_or_none()
+    if not row:
+        return None
+    return ScreenContext(
+        record_type="purchase_order",
+        record_id=row.id,
+        label=f"PO {row.po_code}",
+        href=f"/app/inventory/purchase-orders/{row.id}/print",
+        facts={
+            "code": row.po_code,
+            "status": row.status,
+            "supplier": row.supplier_name,
+            "order_date": _iso(row.order_date),
+            "expected_date": _iso(row.expected_date),
+            "currency": row.currency,
+        },
+    )
+
+
+async def _btb_lc(db: AsyncSession, tenant_id: int, rid: int) -> ScreenContext | None:
+    from app.models.commercial import BtbLc
+
+    row = (
+        await db.execute(select(BtbLc).where(BtbLc.id == rid, BtbLc.tenant_id == tenant_id))
+    ).scalar_one_or_none()
+    if not row:
+        return None
+    return ScreenContext(
+        record_type="btb_lc",
+        record_id=row.id,
+        label=f"BTB LC {row.reference}",
+        href=f"/app/commercial/btb-lcs?highlight={row.id}",
+        facts={
+            "reference": row.reference,
+            "status": row.status,
+            "currency": row.currency,
+            "expiry_date": _iso(row.expiry_date),
+            "amount": str(row.amount) if row.amount is not None else None,
+        },
+    )
+
+
+async def _proforma_invoice(db: AsyncSession, tenant_id: int, rid: int) -> ScreenContext | None:
+    from app.models.commercial import ProformaInvoice
+
+    row = (
+        await db.execute(
+            select(ProformaInvoice).where(ProformaInvoice.id == rid, ProformaInvoice.tenant_id == tenant_id)
+        )
+    ).scalar_one_or_none()
+    if not row:
+        return None
+    return ScreenContext(
+        record_type="proforma_invoice",
+        record_id=row.id,
+        label=f"PI {row.reference}",
+        href=f"/app/commercial/proforma-invoices/{row.id}/edit",
+        facts={"reference": row.reference, "status": row.status, "direction": getattr(row, "direction", None)},
+    )
+
+
+async def _master_contract(db: AsyncSession, tenant_id: int, rid: int) -> ScreenContext | None:
+    from app.models.commercial import MasterContract
+
+    row = (
+        await db.execute(
+            select(MasterContract).where(MasterContract.id == rid, MasterContract.tenant_id == tenant_id)
+        )
+    ).scalar_one_or_none()
+    if not row:
+        return None
+    ref = row.reference or row.lc_number or str(row.id)
+    return ScreenContext(
+        record_type="master_contract",
+        record_id=row.id,
+        label=f"MSC/LC {ref}",
+        href=f"/app/commercial/master-contracts?highlight={row.id}",
+        facts={
+            "reference": row.reference,
+            "lc_number": row.lc_number,
+            "status": row.status,
+            "contract_type": row.contract_type,
+            "buyer_name": row.buyer_name,
+        },
+    )
+
+
+async def _goods_receiving(db: AsyncSession, tenant_id: int, rid: int) -> ScreenContext | None:
+    from app.models.inventory import GoodsReceiving
+
+    row = (
+        await db.execute(
+            select(GoodsReceiving).where(GoodsReceiving.id == rid, GoodsReceiving.tenant_id == tenant_id)
+        )
+    ).scalar_one_or_none()
+    if not row:
+        return None
+    return ScreenContext(
+        record_type="goods_receiving",
+        record_id=row.id,
+        label=f"GRN {row.grn_code}",
+        href=f"/app/inventory/goods-receiving/{row.id}/print",
+        facts={"code": row.grn_code, "status": row.status},
+    )
+
+
+async def _delivery_challan(db: AsyncSession, tenant_id: int, rid: int) -> ScreenContext | None:
+    from app.models.inventory import DeliveryChallan
+
+    row = (
+        await db.execute(
+            select(DeliveryChallan).where(DeliveryChallan.id == rid, DeliveryChallan.tenant_id == tenant_id)
+        )
+    ).scalar_one_or_none()
+    if not row:
+        return None
+    return ScreenContext(
+        record_type="delivery_challan",
+        record_id=row.id,
+        label=f"Challan {row.challan_code}",
+        href=f"/app/inventory/delivery-challans/{row.id}",
+        facts={"code": row.challan_code, "status": row.status},
+    )
 
 
 async def _order(db: AsyncSession, tenant_id: int, rid: int) -> ScreenContext | None:

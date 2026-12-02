@@ -26,6 +26,8 @@ import { NeedsAttentionStrip } from "@/components/dashboard/NeedsAttentionStrip"
 import { OwnerCostAlertStrip } from "@/components/dashboard/OwnerCostAlertStrip";
 import { MerchHealthBlock } from "@/components/dashboard/MerchHealthBlock";
 import { AiBriefRenderer } from "@/components/dashboard/AiBriefRenderer";
+import { DailyExecutiveBriefCard } from "@/components/dashboard/DailyExecutiveBriefCard";
+import { isDailyExecutiveBriefEnabled } from "@/components/dashboard/dailyBriefLogic";
 import { ControlTowerLinkCard } from "@/components/dashboard/ControlTowerLinkCard";
 import {
   PromiseRisksPanel,
@@ -450,7 +452,11 @@ export function Dashboard() {
             <h2 className={SECTION_H2}>Pipeline &amp; brief</h2>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               {vis.showOrderPipeline && orderPipelineCard}
-              {aiBriefCard}
+              {isDailyExecutiveBriefEnabled(me?.feature_flags as Record<string, unknown> | undefined) ? (
+                <DailyExecutiveBriefCard />
+              ) : (
+                aiBriefCard
+              )}
               {cashFlowBriefCard}
               {(vis.showRevenueTrend || vis.showEmployeeSummary) && <FinancialHealthCard />}
             </div>

@@ -69,9 +69,19 @@ def test_every_module_route_has_a_permission_dependency():
     assert not missing, "Routes without a module permission dependency:\n" + "\n".join(sorted(missing)[:80])
 
 
+def test_start_readiness_route_requires_both_keys():
+    keys: set[str] = set()
+    for route in app.routes:
+        if isinstance(route, APIRoute) and route.path.startswith(f"{API}/inventory/start-readiness"):
+            keys.update(_permission_keys(route))
+    assert {"inventory.access", "production.planning.read"} <= keys
+
+
 def test_newly_gated_routers_use_expected_keys():
     expected = {
         f"{API}/inventory/stock-groups": "inventory.access",
+        f"{API}/inventory/start-readiness": "production.planning.read",
+        f"{API}/inventory/reports/dead-stock-actions": "inventory.access",
         f"{API}/finance/party-ledgers": "finance.access",
         f"{API}/finance/statements": "finance.access",
         f"{API}/finance/statements/commentary": "finance.access",
@@ -81,6 +91,7 @@ def test_newly_gated_routers_use_expected_keys():
         f"{API}/finance/expense-analysis": "finance.access",
         f"{API}/finance/expense-controls": "finance.access",
         f"{API}/finance/mgmt-performance": "finance.access",
+        f"{API}/finance/buyer-ar-scorecard": "finance.access",
         f"{API}/finance/stock-groups": "inventory.access",
         f"{API}/control-tower": "merch.access",
         f"{API}/data-migration": "settings.access",
@@ -92,6 +103,7 @@ def test_newly_gated_routers_use_expected_keys():
         f"{API}/hr/class-requests": "hr.access",
         f"{API}/hr/ess": "hr.access",
         f"{API}/hr/manpower": "hr.access",
+        f"{API}/hr/attendance/overrides": "hr.access",
         f"{API}/mfg-intelligence": "production.planning.read",
         f"{API}/mfg-intelligence/predictive": "production.planning.read",
         f"{API}/mfg-intelligence/recommendations": "production.planning.read",

@@ -440,3 +440,39 @@ async def dashboard_executive_ai_brief(
     await db.commit()
     return payload
 
+
+@router.get("/ai/daily-brief")
+async def dashboard_daily_brief(
+    rewrite: bool = Query(False, description="Ask the small model to rewrite the template (numeric guard applies)."),
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """P1-6: daily executive briefing from non-financial counts. Tenant flag `daily_executive_brief_v1` (strict OFF)."""
+    _ensure_tenant_match(user, tenant)
+    from app.common.tenant_feature_keys import is_daily_brief_llm_enabled, is_daily_executive_brief_enabled
+    from app.modules.ai_tool.audit import log_ai_event
+    from app.modules.dashboard.daily_brief_service import build_daily_brief
+
+    if not is_daily_executive_brief_enabled(tenant.feature_flags):
+        return {"enabled": False}
+    allow_llm = bool(rewrite) and is_daily_brief_llm_enabled(tenant.feature_flags)
+    payload = await build_daily_brief(db, tenant_id=tenant.id, user_id=user.id, allow_llm=allow_llm)
+    await log_ai_event(
+        db,
+        tenant_id=tenant.id,
+        user_id=user.id,
+        action="DAILY_EXECUTIVE_BRIEF",
+        resource="dashboard",
+        details_json={
+            "narrative_source": payload["narrative_source"],
+            "llm_rejected": payload["llm_rejected"],
+            "llm_error": payload["llm_error"],
+            "rewrite_requested": bool(rewrite),
+        },
+        reason_code="P1_6_DAILY_BRIEF",
+    )
+    await db.commit()
+    payload["enabled"] = True
+    return payload
+

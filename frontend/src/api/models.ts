@@ -1213,6 +1213,7 @@ export interface HrSalaryCostData {
   by_department?: HrSalaryCostBucket[];
   by_grade?: HrSalaryCostBucket[];
   basis?: string;
+  narration?: { summary: string; findings: string[]; source?: string } | null;
 }
 
 export interface HrSectionResponse {
@@ -1557,6 +1558,9 @@ export interface HrPayrollPeriodResponse {
   finalized_at: string | null;
   created_at: string;
   updated_at: string;
+  attendance_override_active?: boolean;
+  attendance_override_sheet_id?: number | null;
+  attendance_override_class1_status?: string | null;
 }
 
 export interface HrPayrollPeriodCreate {
@@ -1607,6 +1611,9 @@ export interface HrPayrollRunResponse {
   created_by: number | null;
   created_at: string;
   updated_at: string;
+  attendance_override_active?: boolean;
+  attendance_override_sheet_id?: number | null;
+  attendance_override_class1_status?: string | null;
 }
 
 export interface HrPayrollRunCreate {
@@ -2704,6 +2711,54 @@ export interface AiApprovalArtifactCommitResult {
   error?: string | null;
 }
 
+export type AiUnifiedApprovalSource = "artifact" | "governance" | "action_run" | "governed_ai";
+
+export interface AiUnifiedApprovalItem {
+  source: AiUnifiedApprovalSource;
+  id: number;
+  title: string;
+  status: string;
+  summary?: string | null;
+  created_at?: string | null;
+  href: string;
+  can_approve: boolean;
+  can_reject: boolean;
+  risk_level?: string | null;
+  /** Governed-AI finding key; required when deciding a governed_ai row. */
+  exception_key?: string | null;
+  /** Hint only (****xxxx) for draft-action confirm; plain token is never listed. */
+  confirmation_token_hint?: string | null;
+}
+
+export interface AiUnifiedApprovalListResponse {
+  enabled: boolean;
+  items: AiUnifiedApprovalItem[];
+  counts: Record<string, number>;
+}
+
+/** GET /ai-tool/approvals-briefing — Wave 1A ranked counts (rules only). */
+export interface ApprovalsBriefingQueue {
+  key: string;
+  label: string;
+  count: number;
+  href?: string | null;
+}
+
+export interface ApprovalsBriefingResponse {
+  summary: string;
+  total_pending: number;
+  ranked: ApprovalsBriefingQueue[];
+  counts: Record<string, number>;
+  source: "rules" | string;
+}
+
+export interface AiUnifiedApprovalDecisionResponse {
+  source: AiUnifiedApprovalSource;
+  id: number;
+  status: string;
+  detail?: string | null;
+}
+
 export interface AiQuickAction {
   key: string;
   label: string;
@@ -2842,6 +2897,13 @@ export interface AiKnowledgeDocumentResponse {
   metadata_json: Record<string, unknown>;
   created_at: string;
   updated_at: string;
+}
+
+export interface AiKnowledgeUploadResponse {
+  document: AiKnowledgeDocumentResponse;
+  chunk_count: number;
+  ingestion_job_id: number | null;
+  note: string;
 }
 
 export interface AiActionRunResponse {
@@ -3446,6 +3508,8 @@ export interface CustomerAiSummaryResponse {
   risk_indicators: string[];
   profile_grade: string;
   suggestion_batch_id?: number | null;
+  /** Which Customer 360 sections fed the buyer-risk narrative (permission-gated). */
+  context_gates?: Record<string, boolean>;
 }
 
 export interface CustomerAiNextActionItem {
@@ -5122,6 +5186,14 @@ export interface VendorScorecardRow {
   accepted_qty: string;
   rejection_rate_pct: number;
   alert: boolean;
+  /** P2-4 OTD: POs with expected_date in window that were scored. */
+  otd_po_count?: number;
+  otd_on_time_count?: number;
+  otd_late_count?: number;
+  /** On-time delivery % (null when no scored POs). */
+  otd_rate_pct?: number | null;
+  /** STRONG | OK | AT_RISK | QC_RISK | QC_ONLY */
+  score_band?: string | null;
 }
 
 export interface InventoryQualityDashboardResponse {
@@ -5205,6 +5277,78 @@ export interface StockAgingReport {
     value: string;
     bucket: string;
   }[];
+}
+
+export type DeadStockActionCode = "REVIEW_WRITE_DOWN_OR_RETURN" | "PLAN_USE_OR_TRANSFER";
+
+export interface DeadStockActionRow {
+  batch_id: number;
+  item_id: number;
+  item_code?: string | null;
+  item_name?: string | null;
+  warehouse_id?: number | null;
+  warehouse_name?: string | null;
+  batch_number: string;
+  receipt_date: string;
+  days_in_stock: number;
+  qty: string;
+  value: string;
+  last_outflow_date?: string | null;
+  days_since_outflow?: number | null;
+  never_issued: boolean;
+  open_hard_demand_qty: string;
+  action_code: DeadStockActionCode;
+  action_label: string;
+  severity: "high" | "medium";
+  link: string;
+}
+
+export interface DeadStockActionsReport {
+  enabled: boolean;
+  as_of?: string;
+  aging_days?: number;
+  idle_days?: number;
+  row_count: number;
+  truncated?: boolean;
+  total_value?: string;
+  items_covered_by_demand?: number;
+  by_action: { action_code: DeadStockActionCode; label: string; severity: string; row_count: number; value: string }[];
+  rows: DeadStockActionRow[];
+}
+
+/** P1-5 GET /inventory/start-readiness (flag `start_readiness_alerts_enabled`). */
+export interface StartReadinessShortItem {
+  item_id: number;
+  item_code: string;
+  item_name: string;
+  required: string;
+  available: string;
+  shortfall: string;
+  po_before_start: boolean;
+  po_refs_before_start?: string[];
+  earliest_po_after_start?: string | null;
+}
+
+export interface StartReadinessLinePlan {
+  config_id: number;
+  line_code: string;
+  line_name: string;
+  order_id: number;
+  order_code: string;
+  start_date: string;
+  days_to_start: number;
+  status: string;
+  reason?: string | null;
+  short_items?: StartReadinessShortItem[];
+}
+
+export interface StartReadinessReport {
+  enabled: boolean;
+  model_version?: string;
+  generated_at?: string | null;
+  today?: string | null;
+  window_days?: number;
+  line_plans: StartReadinessLinePlan[];
 }
 
 export interface CycleCountTask {
@@ -8296,6 +8440,102 @@ export interface OrderDrivenBomDetailResponse {
   summary: OrderDrivenBomSummary;
 }
 
+/** Structured Tech Pack MVP (flag structured_tech_pack_v1). */
+export interface TechPackListItem {
+  id: number;
+  style_id: number;
+  order_id: number | null;
+  version_no: number;
+  status: string;
+  title: string;
+  revision_of_id?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface TechPackMeasurementRow {
+  id?: number;
+  pom_code: string;
+  pom_name: string;
+  size_label?: string;
+  value_cm?: string | null;
+  tolerance_cm?: string | null;
+  sort_order?: number;
+  notes?: string | null;
+}
+
+export interface TechPackConstructionNoteRow {
+  id?: number;
+  section?: string;
+  body: string;
+  sort_order?: number;
+}
+
+export interface TechPackAttachmentRow {
+  id?: number;
+  file_name: string;
+  content_type?: string | null;
+  storage_key?: string | null;
+  kind?: string;
+  notes?: string | null;
+  sort_order?: number;
+  created_at?: string | null;
+}
+
+export interface TechPackDetail extends TechPackListItem {
+  notes?: string | null;
+  measurements: TechPackMeasurementRow[];
+  construction_notes: TechPackConstructionNoteRow[];
+  attachments: TechPackAttachmentRow[];
+}
+
+export interface TechPackCreateBody {
+  style_id: number;
+  order_id?: number | null;
+  title: string;
+  notes?: string | null;
+  measurements?: TechPackMeasurementRow[];
+  construction_notes?: TechPackConstructionNoteRow[];
+  attachments?: TechPackAttachmentRow[];
+}
+
+export interface TechPackUpdateBody {
+  title?: string | null;
+  notes?: string | null;
+  status?: string | null;
+  measurements?: TechPackMeasurementRow[];
+  construction_notes?: TechPackConstructionNoteRow[];
+  attachments?: TechPackAttachmentRow[];
+}
+
+export interface MyPermissionsSummary {
+  user_id: number;
+  tenant_id: number;
+  role_id: number | null;
+  role_name: string | null;
+  role_display_name: string | null;
+  role_permissions: Record<string, unknown>;
+  modules: Array<{ id?: string; label?: string; access_key: string }>;
+  effective_keys: Record<string, string>;
+  registry_key_count: number;
+  activity_path: string;
+  roles_path: string;
+  note: string;
+}
+
+export interface OutboundWebhookEndpoint {
+  id: number;
+  name: string;
+  target_url: string;
+  event_allowlist: string[];
+  is_active: boolean;
+  secret?: string;
+  secret_hint?: string;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+
 export interface OrderDrivenBomLinePatch {
   bom_net_consumption_per_unit?: number | null;
   wastage_pct?: number | null;
@@ -9108,6 +9348,71 @@ export interface MerchSampleCommentCreate {
   attachment_url?: string | null;
 }
 
+/** P1-3 order-risk score (heuristic_v2). Read-only; `enabled=false` when the tenant flag is off. */
+export type OrderRiskBand = "HIGH" | "MEDIUM" | "LOW";
+
+export interface OrderRiskSignal {
+  code: string;
+  label: string;
+  score: number;
+  weight: number;
+  assessed: boolean;
+  detail: string;
+}
+
+export interface OrderRiskItem {
+  order_id: number;
+  order_code: string;
+  style_ref: string | null;
+  buyer_name: string | null;
+  delivery_date: string | null;
+  days_to_delivery: number | null;
+  score: number;
+  band: OrderRiskBand;
+  reasons: string[];
+  signals: OrderRiskSignal[];
+}
+
+export interface OrderRiskListResponse {
+  enabled: boolean;
+  model_version: string;
+  generated_at: string | null;
+  today: string | null;
+  signals_not_assessed: string[];
+  items: OrderRiskItem[];
+}
+
+export interface OrderRiskDetailResponse {
+  enabled: boolean;
+  model_version: string;
+  generated_at: string | null;
+  item: OrderRiskItem | null;
+  reason: string | null;
+}
+
+export interface TnaHeatmapColumn {
+  key: string;
+  label: string;
+  start: string | null;
+  end: string | null;
+}
+
+export interface TnaHeatmapRow {
+  phase: string;
+  counts: number[];
+  total: number;
+}
+
+export interface TnaHeatmapResponse {
+  enabled: boolean;
+  model_version: string;
+  generated_at: string | null;
+  today: string | null;
+  columns: TnaHeatmapColumn[];
+  rows: TnaHeatmapRow[];
+  truncated: boolean;
+}
+
 export interface MerchControlTowerSummaryResponse {
   generated_at: string;
   inquiries_needing_action: MerchControlTowerCountAndDate;
@@ -9121,6 +9426,31 @@ export interface MerchControlTowerSummaryResponse {
   sample_overdue_target: number;
   otd_at_risk?: number;
   otd_overdue?: number;
+}
+
+/** GET /merch/control-tower/commercial-drift — Wave 1A read-only explain. */
+export interface CommercialDriftDiscrepancy {
+  code: string;
+  message: string;
+}
+
+export interface CommercialDriftItem {
+  order_id: number;
+  order_code: string;
+  quotation_id?: number | null;
+  quotation_code?: string | null;
+  codes: string[];
+  discrepancies: CommercialDriftDiscrepancy[];
+}
+
+export interface CommercialDriftExplainResponse {
+  generated_at: string;
+  scan_cap: number;
+  order_count: number;
+  discrepancy_count: number;
+  items: CommercialDriftItem[];
+  explain: string;
+  source: "rules" | "ai";
 }
 
 /** Stable index of merchandising KPI/report surfaces (GET /merch/reports/catalog). */
@@ -10291,6 +10621,33 @@ export interface BillsAgingResponse {
   }>;
 }
 
+/** P2-5 buyer AR overdue scorecard (flag buyer_ar_scorecard_v1). Not classic DSO. */
+export interface BuyerArScorecardRow {
+  customer_id: number;
+  customer_name?: string | null;
+  payment_terms?: string | null;
+  open_ar: string;
+  overdue_ar: string;
+  open_bill_count: number;
+  overdue_bill_count: number;
+  overdue_pct: number;
+  avg_days_outstanding: number;
+  credit_limit?: string | null;
+  credit_utilisation_pct?: number | null;
+  score_band: string;
+}
+
+export interface BuyerArScorecardResponse {
+  as_of_date: string;
+  base_currency: string;
+  source: string;
+  note: string;
+  metric_kind: string;
+  classic_dso: boolean;
+  truncated: boolean;
+  rows: BuyerArScorecardRow[];
+}
+
 export interface PartyLedgerResponse {
   id: number;
   party_type: "CUSTOMER" | "VENDOR" | string;
@@ -11202,6 +11559,28 @@ export interface AccountingPeriodResponse {
   is_closed: boolean;
   closed_at: string | null;
   closed_by: number | null;
+}
+
+/** GET /finance/accounting-periods/{id}/close-readiness — Wave 1A. */
+export interface PeriodCloseReadinessItem {
+  code: string;
+  label: string;
+  status: "ok" | "warn" | "block" | string;
+  count: number;
+  detail: string;
+  blocks_close: boolean;
+}
+
+export interface PeriodCloseReadinessResponse {
+  generated_at: string;
+  period_id: number;
+  period_name: string;
+  start_date: string;
+  end_date: string;
+  is_closed: boolean;
+  ready_to_close: boolean;
+  summary: string;
+  items: PeriodCloseReadinessItem[];
 }
 
 // Commercial module (export cases, proforma invoices, BTB LCs)

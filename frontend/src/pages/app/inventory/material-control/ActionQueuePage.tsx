@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { fetchMaterialActions, type ActionQueueItem } from "@/api/materialControl";
+import { fetchMaterialActions, type ActionQueueItem, type ActionQueueNarration } from "@/api/materialControl";
 import { useEmbeddedPage } from "@/components/app/embeddedPage";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
 import { logApiError } from "@/utils/logApiError";
@@ -14,6 +14,7 @@ const severityClass: Record<ActionQueueItem["severity"], string> = {
 export function ActionQueuePage() {
   const embedded = useEmbeddedPage();
   const [items, setItems] = useState<ActionQueueItem[]>([]);
+  const [narration, setNarration] = useState<ActionQueueNarration | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,6 +26,7 @@ export function ActionQueuePage() {
       .then((res) => {
         if (cancelled) return;
         setItems(res.items ?? []);
+        setNarration(res.narration ?? null);
         setTruncated(Boolean(res.truncated));
         setError(null);
       })
@@ -43,6 +45,18 @@ export function ActionQueuePage() {
   return (
     <div className="space-y-4">
       {!embedded ? <AppPageHeader title="Today's actions" description="Open drafts and unbilled receipts" /> : null}
+      {narration ? (
+        <div className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-sm">
+          <p className="text-text-primary">{narration.summary}</p>
+          {narration.findings.length > 0 ? (
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs text-text-secondary">
+              {narration.findings.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
       {loading ? <p className="text-sm text-text-muted">Loading…</p> : null}
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
       {!loading && !error && items.length === 0 ? (

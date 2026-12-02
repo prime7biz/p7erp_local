@@ -141,6 +141,135 @@ def finding_subject(finding: Any, order_code: str | None, line_code: str | None)
     return ExplainSubject(facts, dates, placeholders, rules, list(payload.get("reason_codes") or []))
 
 
+def scheduler_job_subject(job: dict[str, Any]) -> ExplainSubject:
+    """Facts / dates of one Phase 5 scheduler job dict (server-built preview row). Pure."""
+    placeholders = {ORDER_PLACEHOLDER: job.get("order_code") or "the order"}
+    placement = job.get("placement") if isinstance(job.get("placement"), dict) else None
+    if placement and placement.get("line_code"):
+        placeholders[_line_placeholder(0)] = str(placement["line_code"])
+    facts: list[FactRow] = []
+    if placement:
+        _add(facts, "working_days", "working days on the proposed line", placement.get("working_days"), "days")
+        _add(facts, "lateness_days", "days late after the ex-factory date", placement.get("lateness_days"), "days")
+        score = placement.get("score") if isinstance(placement.get("score"), dict) else {}
+        _add(facts, "idle_gap_days", "idle days on the line before the job starts", score.get("idle_gap_days"), "days")
+        _add(facts, "changeover_rank", "style-change rank of the chosen line", placement.get("changeover_rank"), "count")
+    _add(facts, "priority_rank", "scheduler priority rank of this job", job.get("priority_rank"), "count")
+    _add(
+        facts,
+        "overtime_minutes",
+        "minutes of overtime that would recover the delay",
+        job.get("overtime_would_recover_minutes"),
+        "count",
+    )
+    _add(facts, "alternative_lines", "other lines considered", len(job.get("alternatives") or []), "count")
+    dates: dict[str, str] = {}
+    for key, label in (
+        ("need_by", "ex-factory date"),
+        ("earliest_start", "earliest start date"),
+    ):
+        iso = _iso(job.get(key))
+        if iso:
+            dates[label] = iso
+    if placement:
+        for key, label in (("start_date", "planned start date"), ("end_date", "likely finish date")):
+            iso = _iso(placement.get(key))
+            if iso:
+                dates[label] = iso
+    status = str(job.get("status") or "UNKNOWN")
+    code = placeholders[ORDER_PLACEHOLDER]
+    line = placeholders.get(_line_placeholder(0))
+    parts = [f"Scheduler job for {code}: {status}"]
+    if line and placement:
+        parts.append(f"proposed on {line}")
+        if dates.get("planned start date") and dates.get("likely finish date"):
+            parts.append(f"{dates['planned start date']} to {dates['likely finish date']}")
+    elif status == "UNSCHEDULED":
+        parts.append("no free capacity in the horizon")
+    elif status == "PINNED":
+        parts.append("kept where it is (excluded by user)")
+    else:
+        parts.append("keeps current line and dates")
+    reasons = [str(r) for r in (job.get("reason_codes") or job.get("reasons") or []) if r]
+    rules = "; ".join(parts) + "."
+    if reasons:
+        rules += f" Reason codes: {', '.join(reasons[:6])}."
+    return ExplainSubject(facts, dates, placeholders, rules, reasons)
+
+
+def tna_slip_subject(order_code: str, slips: list[dict[str, Any]]) -> ExplainSubject:
+    """Facts for overdue TNA / follow-up actions on one order (pure)."""
+    placeholders = {ORDER_PLACEHOLDER: order_code or "the order"}
+    facts: list[FactRow] = []
+    _add(facts, "slip_count", "overdue TNA actions", len(slips), "count")
+    mandatory = sum(1 for s in slips if s.get("is_mandatory"))
+    _add(facts, "mandatory_slips", "mandatory overdue TNA actions", mandatory, "count")
+    delays = [int(s["days_late"]) for s in slips if s.get("days_late") is not None]
+    if delays:
+        _add(facts, "max_days_late", "most days late among overdue TNA actions", max(delays), "days")
+        _add(facts, "total_days_late", "sum of days late across overdue TNA actions", sum(delays), "days")
+    dates: dict[str, str] = {}
+    for i, s in enumerate(slips[:3]):
+        iso = _iso(s.get("planned_date"))
+        if iso:
+            dates[f"planned date for step {i + 1}"] = iso
+    code = placeholders[ORDER_PLACEHOLDER]
+    if not slips:
+        rules = f"Order {code}: no overdue TNA actions."
+    else:
+        top = slips[0]
+        title = str(top.get("title") or top.get("action_type") or "TNA step")
+        late = top.get("days_late")
+        rules = (
+            f"Order {code}: {len(slips)} overdue TNA action(s)"
+            f"{f', worst {late} day(s) late' if late is not None else ''}. "
+            f"Example: {title}."
+        )
+    return ExplainSubject(facts, dates, placeholders, rules, ["TNA_OVERDUE"] if slips else [])
+
+
+def floor_bottleneck_subject(line_code: str, findings: list[dict[str, Any]]) -> ExplainSubject:
+    """Facts for open floor / line bottleneck findings (pure)."""
+    placeholders: dict[str, str] = {}
+    if line_code:
+        placeholders[_line_placeholder(0)] = line_code
+    facts: list[FactRow] = []
+    _add(facts, "open_findings", "open bottleneck findings on this line", len(findings), "count")
+    by_kind: dict[str, int] = {}
+    days_total = 0
+    for f in findings:
+        kind = str(f.get("kind") or "UNKNOWN")
+        by_kind[kind] = by_kind.get(kind, 0) + 1
+        days_total += int(f.get("days_affected") or 0)
+        payload = f.get("payload") if isinstance(f.get("payload"), dict) else {}
+        for fact in payload.get("facts") or []:
+            if isinstance(fact, dict):
+                _add(facts, str(fact.get("id")), str(fact.get("label")), fact.get("value"), str(fact.get("unit")))
+    for kind, n in sorted(by_kind.items()):
+        safe = "".join(c for c in kind.lower() if c.isalpha() or c == "_")
+        _add(facts, f"kind_{safe}", f"findings of type {kind.replace('_', ' ').lower()}", n, "count")
+    _add(facts, "days_affected_total", "total days affected across findings", days_total, "days")
+    line = placeholders.get(_line_placeholder(0), "the line")
+    if not findings:
+        rules = f"Line {line}: no open floor bottleneck findings."
+        return ExplainSubject(facts, {}, placeholders, rules, [])
+    top = findings[0]
+    label = (top.get("payload") or {}).get("kind_label") if isinstance(top.get("payload"), dict) else None
+    label = label or top.get("kind") or "Bottleneck"
+    rules = (
+        f"Line {line}: {len(findings)} open finding(s). "
+        f"Top: {label} ({top.get('severity') or 'unknown'}), "
+        f"{top.get('days_affected') or 0} day(s) affected."
+    )
+    return ExplainSubject(
+        facts,
+        {},
+        placeholders,
+        rules,
+        [str(f.get("kind")) for f in findings if f.get("kind")][:6],
+    )
+
+
 def build_prompt(subject: ExplainSubject) -> str:
     from app.modules.ai_tool.llm_provider.prompt_sanitizer import clamp_text_for_llm, redact_pii_for_external_provider
 

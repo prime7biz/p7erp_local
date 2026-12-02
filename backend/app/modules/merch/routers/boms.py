@@ -385,6 +385,26 @@ async def get_bom_by_order(
     return await _load_bom_detail(db, tenant, bom)
 
 
+@router.get("/{bom_id}/similar-style-suggestions")
+async def similar_style_bom_suggestions(
+    bom_id: int,
+    limit: int = Query(5, ge=1, le=10),
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Read-only: BOMs from the same style department with line previews for user apply."""
+    from app.modules.merch.bom_similar_suggest_service import list_similar_style_bom_suggestions
+
+    _ensure_tenant(user, tenant)
+    payload = await list_similar_style_bom_suggestions(
+        db, tenant_id=tenant.id, bom_id=bom_id, limit=limit
+    )
+    if not payload.get("found"):
+        raise HTTPException(status_code=404, detail="BOM not found")
+    return payload
+
+
 @router.get("/{bom_id}/detail")
 async def get_order_bom_detail(
     bom_id: int,
@@ -419,9 +439,12 @@ async def patch_bom_line(
         raise HTTPException(status_code=404, detail="BOM line not found")
     oq = bom.order_qty_snapshot or 0
     st_bom = (bom.status or "").upper()
+    # FROZEN is terminal — block all line/price edits (use POST .../revise-from-frozen).
+    if st_bom == "FROZEN":
+        wf_svc.assert_bom_editable_for_lines(bom)
     if st_bom == "DRAFT":
         pass
-    elif st_bom in GOVERNED_SET:
+    elif st_bom == "APPROVED":
         patch_in = body.model_dump(exclude_unset=True)
         if not patch_in:
             raise HTTPException(status_code=400, detail="No fields to update")
@@ -429,12 +452,12 @@ async def patch_bom_line(
         if non_price:
             raise HTTPException(
                 status_code=400,
-                detail="Approved/frozen BOM: only bom_expected_unit_price can be changed (requires override permission).",
+                detail="Approved BOM: only bom_expected_unit_price can be changed (requires override permission).",
             )
         if "bom_expected_unit_price" not in patch_in:
             raise HTTPException(
                 status_code=400,
-                detail="Approved/frozen BOM: send bom_expected_unit_price only for a governed price update.",
+                detail="Approved BOM: send bom_expected_unit_price only for a governed price update.",
             )
         from app.common.authority.policy import is_manager_equivalent_for_module
 
@@ -661,6 +684,49 @@ async def freeze_order_bom(
     return await _load_bom_detail(db, tenant, bom)
 
 
+@router.post("/{bom_id}/revise-from-frozen", status_code=201)
+async def revise_order_bom_from_frozen(
+    bom_id: int,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = Depends(require_merch_permission(MERCH_PERMISSION_BOM_APPROVE)),
+):
+    """Create a new DRAFT BOM revision from a FROZEN active BOM (MER-05)."""
+    _ensure_tenant(user, tenant)
+    bom = (
+        await db.execute(
+            select(Bom).where(Bom.id == bom_id, Bom.tenant_id == tenant.id).with_for_update()
+        )
+    ).scalar_one_or_none()
+    if not bom or not bom.order_id:
+        raise HTTPException(status_code=404, detail="BOM not found")
+    try:
+        new_bom = await wf_svc.revise_from_frozen(db, frozen=bom, user_id=user.id)
+        await log_action_best_effort(
+            db,
+            tenant_id=tenant.id,
+            action="BOM_REVISED_FROM_FROZEN",
+            user_id=user.id,
+            resource=f"bom:{new_bom.id}",
+            details=f"Revised frozen BOM #{bom.id} -> new DRAFT #{new_bom.id} v{new_bom.version_no}",
+        )
+        await db.commit()
+        await db.refresh(new_bom)
+    except HTTPException:
+        await safe_async_session_rollback(db)
+        raise
+    except IntegrityError as e:
+        await safe_async_session_rollback(db)
+        if is_duplicate_document_code_violation(e):
+            raise HTTPException(status_code=409, detail="An active BOM already exists for this order") from e
+        raise
+    except Exception:
+        await safe_async_session_rollback(db)
+        raise
+    return await _load_bom_detail(db, tenant, new_bom)
+
+
 @router.post("/lines/{line_id}/purchase-order")
 async def create_po_from_line(
     line_id: int,
@@ -826,6 +892,9 @@ async def refresh_vendor_suggested_price(
     line = await db.get(BomItem, line_id)
     if not line or line.tenant_id != tenant.id or not line.item_id:
         raise HTTPException(status_code=404, detail="BOM line not found")
+    bom_row = await db.get(Bom, line.bom_id)
+    if bom_row and bom_row.tenant_id == tenant.id and (bom_row.status or "").upper() == "FROZEN":
+        wf_svc.assert_bom_editable_for_lines(bom_row)
     await ensure_owned(db, Vendor, vendor_id, tenant.id, "Vendor", status_code=404)
     r = await db.execute(
         select(PurchaseOrderItem.unit_price)

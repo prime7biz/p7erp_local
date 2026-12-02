@@ -648,7 +648,26 @@ export function OrdersPage() {
               setPage(1);
             },
           }}
-          emptyState={<div className={listPageEmptyClass}>No orders yet.</div>}
+          emptyState={
+            <div className={`${listPageEmptyClass} space-y-3`}>
+              <div>No orders yet.</div>
+              <div className="flex flex-wrap justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={openCreate}
+                  className="rounded-lg bg-brand-primary px-3 py-1.5 text-xs font-semibold text-brand-primary-foreground"
+                >
+                  Create first order
+                </button>
+                <Link
+                  to="/app/tutorials/merch-order-detail"
+                  className="rounded-lg border border-border-strong px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-surface-subtle"
+                >
+                  Help: Orders
+                </Link>
+              </div>
+            </div>
+          }
           footer={
             filteredItems.length > 0 ? (
               <DataTablePagination

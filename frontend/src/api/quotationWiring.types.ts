@@ -79,6 +79,20 @@ export interface WiringItemPriceHint {
     currency: string | null;
     order_date: string | null;
   } | null;
+  /** Latest RECEIVED GRN receipt unit price (Wave 1A). */
+  last_grn?: {
+    grn_id: number;
+    grn_code: string | null;
+    unit_price: string | null;
+    currency: string | null;
+    received_date: string | null;
+  } | null;
+  /** Newest FIFO inventory cost layer (landed / book cost). */
+  last_landed?: {
+    layer_id: number;
+    unit_cost: string | null;
+    layer_date: string | null;
+  } | null;
   comparable: boolean;
   comparable_reason: string | null;
   default_cost: string | null;

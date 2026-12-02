@@ -117,7 +117,11 @@ export function AuthorityInboxPanel({ variant = "dashboard" }: Props) {
   const waiting = inbox?.waiting_for_me ?? [];
 
   async function runDecision(row: AuthorityInboxItem | AuthorityChangeRequestRow, decision: string) {
-    const needsReason = decision === "REJECT" || decision === "RETURN" || decision === "class1_reject";
+    const needsReason =
+      decision === "REJECT" ||
+      decision === "RETURN" ||
+      decision === "return" ||
+      decision === "class1_reject";
     if (needsReason && note.trim().length < 3) {
       setError("A reason (at least 3 characters) is required for reject / return.");
       return;
@@ -149,6 +153,19 @@ export function AuthorityInboxPanel({ variant = "dashboard" }: Props) {
         if (decision === "class1_approve") await api.class1ApprovePurchaseOrder(row.id);
         else if (decision === "class1_reject") await api.class1RejectPurchaseOrder(row.id);
         else throw new Error(`Unsupported purchase order action: ${decision}`);
+      } else if ("kind" in row && row.kind === "attendance_override_verify") {
+        if (decision === "check") await api.checkHrAttendanceOverride(row.id);
+        else if (decision === "return") await api.returnHrAttendanceOverride(row.id, { reason: note.trim() });
+        else throw new Error(`Unsupported attendance override action: ${decision}`);
+      } else if ("kind" in row && row.kind === "attendance_override_recommend") {
+        if (decision === "recommend") await api.recommendHrAttendanceOverride(row.id);
+        else if (decision === "return") await api.returnHrAttendanceOverride(row.id, { reason: note.trim() });
+        else throw new Error(`Unsupported attendance override action: ${decision}`);
+      } else if ("kind" in row && row.kind === "attendance_override_class1") {
+        if (decision === "class1_approve") await api.class1ApproveHrAttendanceOverride(row.id);
+        else if (decision === "class1_reject")
+          await api.class1RejectHrAttendanceOverride(row.id, { reason: note.trim() });
+        else throw new Error(`Unsupported attendance override action: ${decision}`);
       } else if (!("kind" in row)) {
         await api.decideAuthorityChangeRequest(row.id, {
           decision,
@@ -397,7 +414,13 @@ export function AuthorityInboxPanel({ variant = "dashboard" }: Props) {
                             danger: action === "REJECT" || action === "reject" || action === "class1_reject",
                             onClick: () => {
                               setSelected(row);
-                              if (action === "REJECT" || action === "RETURN" || action === "reject" || action === "class1_reject") {
+                              if (
+                                action === "REJECT" ||
+                                action === "RETURN" ||
+                                action === "return" ||
+                                action === "reject" ||
+                                action === "class1_reject"
+                              ) {
                                 return;
                               }
                               void runDecision(row, action);

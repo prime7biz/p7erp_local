@@ -171,6 +171,7 @@ PERMISSION_HR_MANPOWER_EXCEPTION_REQUEST = "hr.manpower.exception.request"
 PERMISSION_HR_MANPOWER_EXCEPTION_APPROVE = "hr.manpower.exception.approve"
 PERMISSION_AI_HR_EXTRACT = "ai.hr_extract"
 PERMISSION_AI_LC_EXTRACT = "ai.lc_extract"
+PERMISSION_AI_PI_EXTRACT = "ai.pi_extract"
 PERMISSION_AI_SHIPPING_EXTRACT = "ai.shipping_extract"
 PERMISSION_AI_FINANCE_FORECAST = "ai.finance_forecast"
 PERMISSION_AI_DEFECT_PREDICT = "ai.defect_predict"
@@ -787,6 +788,11 @@ MATERIAL_CONTROL_GOVERNANCE_KEYS: list[dict[str, str]] = [
     {
         "key": PERMISSION_AI_LC_EXTRACT,
         "label": "Extract Letter of Credit fields from uploaded documents",
+        "group": "AI",
+    },
+    {
+        "key": PERMISSION_AI_PI_EXTRACT,
+        "label": "Extract Proforma Invoice fields from uploaded documents",
         "group": "AI",
     },
     {

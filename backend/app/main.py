@@ -41,6 +41,7 @@ from app.modules.finance.gst_tax_router import router as gst_tax_router
 from app.modules.finance.advanced_voucher_router import router as advanced_voucher_router
 from app.modules.finance.tds_router import router as tds_router
 from app.modules.finance.mis_reports_router import router as mis_reports_router
+from app.modules.finance.buyer_ar_scorecard_router import router as buyer_ar_scorecard_router
 from app.modules.finance.exception_reports_router import router as exception_reports_router
 from app.modules.finance.voucher_entry_assist_router import router as voucher_entry_assist_router
 from app.modules.procurement.router import router as procurement_router
@@ -70,6 +71,7 @@ from app.modules.hr_attendance.device_router import push_router as hr_attendance
 from app.modules.hr_attendance.device_router import router as hr_attendance_device_router
 from app.modules.hr_attendance.iclock_router import router as hr_attendance_iclock_router
 from app.modules.hr_attendance.hr_settings_router import router as hr_settings_router
+from app.modules.hr_attendance.override_router import router as hr_attendance_override_router
 from app.modules.hr_leave.router import router as hr_leave_router
 from app.modules.hr_payroll.router import router as hr_payroll_router
 from app.modules.hr_performance.router import router as hr_performance_router
@@ -94,6 +96,7 @@ from app.modules.kpi_engine.router import router as kpi_engine_router
 from app.modules.mfg_intelligence.router import router as mfg_intelligence_router
 from app.modules.mfg_intelligence.finance_router import router as mfg_intelligence_finance_router
 from app.modules.mfg_intelligence.predictive_router import router as mfg_intelligence_predictive_router
+from app.modules.production.completion_forecast_router import router as production_completion_forecast_router
 from app.modules.mfg_intelligence.advanced_planning_router import router as mfg_advanced_planning_router
 from app.modules.mfg_planning.scheduler_router import router as mfg_scheduler_write_router
 from app.modules.mfg_planning.predictive_router import router as mfg_predictive_write_router
@@ -116,6 +119,7 @@ from app.external_access.financier_portal.router import router as external_finan
 from app.external_access.supplier_portal.router import router as external_supplier_router
 from app.external_access.supplier_portal.internal_router import router as supplier_updates_internal_router
 from app.modules.inventory.po_color_size_router import router as po_color_size_router
+from app.modules.inventory.start_readiness_router import router as start_readiness_router
 from app.modules.governed_ai.router import router as governed_ai_router
 from app.modules.mcp_server import mount_mcp
 from app.common.external_audit_middleware import ExternalAuditMiddleware
@@ -385,6 +389,7 @@ app.include_router(gst_tax_router, prefix=settings.api_v1_prefix, dependencies=_
 app.include_router(advanced_voucher_router, prefix=settings.api_v1_prefix, dependencies=_finance_access)
 app.include_router(tds_router, prefix=settings.api_v1_prefix, dependencies=_finance_access)
 app.include_router(mis_reports_router, prefix=settings.api_v1_prefix, dependencies=_finance_access)
+app.include_router(buyer_ar_scorecard_router, prefix=settings.api_v1_prefix, dependencies=_finance_access)
 app.include_router(exception_reports_router, prefix=settings.api_v1_prefix, dependencies=_finance_access)
 app.include_router(voucher_entry_assist_router, prefix=settings.api_v1_prefix)
 app.include_router(
@@ -442,6 +447,11 @@ app.include_router(
 )
 app.include_router(
     hr_attendance_router,
+    prefix=settings.api_v1_prefix,
+    dependencies=[Depends(require_internal_permission("hr.access"))],
+)
+app.include_router(
+    hr_attendance_override_router,
     prefix=settings.api_v1_prefix,
     dependencies=[Depends(require_internal_permission("hr.access"))],
 )
@@ -561,6 +571,15 @@ app.include_router(
     prefix=settings.api_v1_prefix,
     dependencies=[Depends(require_internal_permission("inventory.access"))],
 )
+# P1-5 start readiness: shows quantities, so it needs inventory AND production planning read.
+app.include_router(
+    start_readiness_router,
+    prefix=settings.api_v1_prefix,
+    dependencies=[
+        Depends(require_internal_permission("inventory.access")),
+        Depends(require_internal_permission("production.planning.read")),
+    ],
+)
 app.include_router(
     packing_carton_router,
     prefix=settings.api_v1_prefix,
@@ -581,6 +600,10 @@ app.include_router(
 )
 app.include_router(
     mfg_intelligence_predictive_router,
+    prefix=settings.api_v1_prefix,
+)
+app.include_router(
+    production_completion_forecast_router,
     prefix=settings.api_v1_prefix,
 )
 app.include_router(

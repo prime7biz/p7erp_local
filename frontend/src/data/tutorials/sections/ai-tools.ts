@@ -20,20 +20,20 @@ Who uses it: owners and managers (briefs, exception agents), merchandisers (orde
 ## Before you start
 
 - Your role needs **AI tools** access (permission key \`ai.access\`) to open the **AI Tools** menu screens. The ✦ drawer and the dashboard cards follow your normal module permissions.
-- Some features are company switches in **Settings → Configuration** (choose **More features** at the top): **AI exception agents** and **Ask-a-metric dashboard cards** are on by default; an admin can switch them off. **AI assistant agent mode** (smarter chat that looks things up across modules) is off until an admin ticks it.
+- Most AI switches live in **Settings → Configuration → More features → AI & Intelligence** (not under Order execution spine). **AI assistant agent mode**, chat streaming/cache, exception agents, daily brief, and related flags are listed there. Pilot one company first — see \`docs/ai-strategy/PILOT_ROLLOUT_CHECKLIST.md\`.
 - AI text (briefs, weekly reports, chat answers) needs an AI service set up on the server. When it is not set up, rule-based parts still work and AI parts show a clear notice.
 
 ## Steps: where each AI feature lives
 
-1. **Ask a question about any screen** — click the **✦ (Prime7 AI)** button in the top bar. See *Ask the AI assistant*.
+1. **Ask a question about any screen** — click the **✦ (Prime7 AI)** button in the top bar, or press **Ctrl+K** and choose **Ask AI**. See *Ask the AI assistant*.
 2. **Full assistant workspace** — **AI Tools → AI Assistant** (\`/app/ai/assistant\`): sessions, **Quick Actions**, forecasts, knowledge questions.
-3. **Find problems automatically** — **AI Tools → Exception agents** (\`/app/ai/agents\`): late TNA, expiring LCs, BOM gaps. A manager confirms who to tell.
+3. **Find problems automatically** — **AI Tools → Exception agents** (\`/app/ai/agents\`): late TNA, expiring LCs, BOM gaps. A manager confirms who to tell. Merch / Finance / Ops Control Towers also link **Open AI Agents**.
 4. **Quick figures on the dashboard** — **Ask a figure** and **AI daily brief** on the **Dashboard** (\`/app\`).
-5. **Read a document into a form** — **Import Customer Info** on **New customer** and **Import Inquiry Info** on **New inquiry**.
-6. **Draft actions with a safety token** — **AI Tools → AI Automation** (\`/app/ai/automation\`).
+5. **Read a document into a form** — Customer/Inquiry import; commercial **PI**, **Master LC**, and **BTB LC** import; **Goods receiving** shipping-doc import (review each field, then Apply — never auto-save or auto-post).
+6. **Draft actions with a safety token** — **AI Tools → AI Automation** (\`/app/ai/automation\`), including the unified **Approvals** tab when that flag is on.
 7. **Forecasts** — **AI Tools → AI Predictions** (\`/app/ai/predictions\`).
 8. **Weekly management summary** — **AI Tools → Weekly AI reports** (\`/app/ai/weekly-reports\`).
-9. **AI inside other modules** — production planning insights on **Manufacturing → Planning** (\`/app/production/planning\`), HR **AI Insights** and **AI employee onboarding**, the voucher entry assistant in Finance.
+9. **AI inside other modules** — **Ask AI about this PO** / **Ask AI about this BTB LC** action chips, Ctrl+K Ask AI, PO buy-preview when material inbound v2 is on, production planning insights, HR AI Insights, voucher entry assistant, and the **ERP amount check** on Master Contracts (Decimal rules, not AI guesses).
 
 ## What happens next
 
@@ -64,7 +64,7 @@ Every AI question, suggestion, confirmation and dismissal is written to the **AI
         "AI safe",
       ],
       estimatedMinutes: 4,
-      lastUpdated: "2026-11-12",
+      lastUpdated: "2026-12-02",
       featured: true,
       coverImage: "/tutorials/screens/ai-assistant.jpg",
       infographics: [
@@ -210,14 +210,16 @@ The **Prime7 AI Assistant** answers questions about your ERP data in plain langu
 
 ## Agent mode (smarter answers)
 
-When an admin switches on **AI assistant agent mode** in **Settings → Configuration** (\`/app/settings/config\`, *More* features), the assistant works out for itself what to look up. It can check several places for one question, for example find a buyer, then list that buyer's late orders, then check material shortages.
+When an admin switches on **AI assistant agent mode** in **Settings → Configuration** (\`/app/settings/config\`, *More* features), the assistant works out for itself what to look up. It can check several places for one question, for example find a buyer, then list that buyer's late orders, then check material shortages. It can also search commercial documents (PI / LC / BTB), inventory documents (GRN / challan), stock aging, and Help & Tutorials for *"how do I …"* questions.
 
 - It **remembers the conversation**, so a follow-up like *"and last month?"* keeps the earlier subject.
 - Under the answer you see **Checked:** with the areas it looked at (for example *Orders, Stock shortages*), plus **Source** links to the records.
+- If the smarter look-up could not finish in time, you see a short note that a **simpler answer** was used instead.
+- Optional **Suggest:** chips (company switch **AI chat suggestion chips**) link to a record, Tutorials, or AI Automation — they never post or approve by themselves.
 - It only sees what **your role** may open. If a lookup was not allowed you see *"lookups were skipped because your role cannot see that data"*.
 - It still only **reads**. It never creates, approves, posts or deletes anything.
 
-Example questions: *"Which orders for H&M are late, and is any material short for them?"*, *"How many vouchers are waiting for approval?"*, *"Which vendors deliver late most often?"*
+Example questions: *"Which orders for H&M are late, and is any material short for them?"*, *"Find PI for buyer X"*, *"How do I create a GRN?"*, *"Stock aging over 180 days"*, *"How many vouchers are waiting for approval?"*
 
 ## What happens next
 
@@ -237,7 +239,7 @@ The assistant only **reads**. If you want something changed (a reminder, a messa
       tags: ["AI", "assistant", "chat", "drawer", "screen context", "quick actions", "sessions"],
       keywords: ["ask AI", "sparkle button", "Prime7 AI", "chatbot", "question", "context", "Approve Paid Processing", "AI Tool", "agent mode", "Checked"],
       estimatedMinutes: 6,
-      lastUpdated: "2026-11-12",
+      lastUpdated: "2026-11-30",
       coverImage: "/tutorials/screens/ai-drawer-order-context.jpg",
       videos: [
         {
@@ -328,6 +330,7 @@ Who uses it: owners, merchandising managers and commercial managers, usually fir
 
 ## What happens next
 
+- Once a day (morning), when **AI exception agents** is on, the system can send admins and managers a short **inbox digest** that open exceptions need review. That digest is only a reminder — each finding still needs **Confirm & send** or **Dismiss** before anyone else is told about that specific problem.
 - Notified findings hide for **3 days**, dismissed ones for **7 days**. If the problem is still open after that, they come back.
 - Every confirm and dismiss is stored and written to the AI audit log.
 - The brief says *Written by AI from the figures above* or *Built from rules (AI not available)* so you know where the words came from.
@@ -354,9 +357,10 @@ Who uses it: owners, merchandising managers and commercial managers, usually fir
         "notify",
         "dismiss",
         "ai.agents.confirm",
+        "daily digest",
       ],
       estimatedMinutes: 5,
-      lastUpdated: "2026-11-12",
+      lastUpdated: "2026-12-01",
       featured: true,
       coverImage: "/tutorials/screens/ai-agents.jpg",
       infographics: [
@@ -470,9 +474,9 @@ The **Dashboard** section **Pipeline & brief** has two AI cards:
 ## Steps
 
 1. Open the **Dashboard** (\`/app\`) and scroll to **Pipeline & brief**.
-2. On **AI daily brief**, click **Generate Brief**. Wait a few seconds.
-3. Read the summary. The line **Generated:** shows when it was written.
-4. Click **Refresh** later in the day for an updated brief.
+2. When Settings → Configuration has **Daily executive brief** on, the **Daily executive brief** card loads count-based bullets automatically (orders, overdue, approvals, downtime, trade). Each row has **Open** to the related screen.
+3. Click **Refresh** later in the day. If **Daily brief AI wording** is also on, use **Rewrite with AI** — the server only keeps the rewrite when every number matches the counts.
+4. If the executive brief flag is off, the older **AI daily brief** card still offers **Generate Brief** (legacy).
 5. On **Cash Flow AI Brief**, click **Generate** for the cash-flow view, and use the link on the card to open the full forecast.
 
 ## What happens next
@@ -491,13 +495,13 @@ Nothing is saved or sent. To send a morning summary to all managers, use **Owner
       tags: ["AI", "dashboard", "brief", "summary", "cash flow", "executive"],
       keywords: ["daily summary", "Generate Brief", "owner summary", "morning report", "cash forecast"],
       estimatedMinutes: 2,
-      lastUpdated: "2026-11-06",
+      lastUpdated: "2026-12-02",
       coverImage: "/tutorials/screens/ai-dashboard-daily-brief.jpg",
       images: [
         {
           src: "/tutorials/screens/ai-dashboard-daily-brief.jpg",
-          alt: "Pipeline and brief section on the dashboard with the AI daily brief and Cash Flow AI Brief cards",
-          caption: "Click Generate Brief on the AI daily brief card.",
+          alt: "Pipeline and brief section on the dashboard with the daily executive brief and Cash Flow AI Brief cards",
+          caption: "Daily executive brief shows count-based bullets when the flag is on.",
         },
       ],
       relatedAppRoutes: ["/app", "/app/ai/weekly-reports", "/app/ai/agents"],
@@ -606,6 +610,7 @@ The record is created exactly as if you had typed it. Applied fields have a colo
 
 Tabs:
 
+- **Approvals** — one pending list for draft artifacts, governance proposals, and draft actions (only when **Unified AI approvals inbox** is switched on in Settings → Configuration → More features). Draft actions still need Confirm on **Drafts**.
 - **Draft Actions** — propose an action in words, then confirm with a token.
 - **Data Quality** — scan for missing or inconsistent master data.
 - **Rules** — the catalog of actions the system knows how to draft.
@@ -615,6 +620,7 @@ Tabs:
 
 - You need AI tools access.
 - The **Governance** tab and its **Approve / Reject / Rollback** buttons are for admins only.
+- **Approvals** is off until an admin enables **Unified AI approvals inbox**.
 
 ## Steps: propose and confirm a draft action
 
@@ -644,11 +650,20 @@ Executed actions are drafts or reminders — they do not post vouchers or approv
 
 - **"Rate limit exceeded for AI read operations"** → wait a minute and click **Refresh**.
 - **Wrong token** → propose again to get a fresh token.
-- **No Governance tab** → controlled automation is not switched on for your company.`,
-      tags: ["AI", "automation", "draft", "token", "data quality", "rules", "governance"],
-      keywords: ["Propose action", "Confirm and execute", "confirmation token", "reminder", "draft message", "AI Automation"],
+- **No Governance tab** → controlled automation is not switched on for your company.
+- **No Approvals tab** → an admin must enable **Unified AI approvals inbox** in Settings → Configuration → More features.`,
+      tags: ["AI", "automation", "draft", "token", "data quality", "rules", "governance", "approvals"],
+      keywords: [
+        "Propose action",
+        "Confirm and execute",
+        "confirmation token",
+        "reminder",
+        "draft message",
+        "AI Automation",
+        "unified approvals",
+      ],
       estimatedMinutes: 4,
-      lastUpdated: "2026-11-06",
+      lastUpdated: "2026-12-01",
       coverImage: "/tutorials/screens/ai-automation-draft-actions.jpg",
       images: [
         {

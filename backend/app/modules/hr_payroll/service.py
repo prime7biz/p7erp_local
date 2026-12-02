@@ -378,6 +378,21 @@ async def preview_auto_calculate(
             "the old calculation without TDS"
         )
 
+    from app.modules.hr_attendance.override_service import (
+        get_sheet_by_period,
+        is_effective_override_for_payroll,
+        load_override_lines_map,
+    )
+
+    override_sheet = await get_sheet_by_period(db, tenant.id, period.id)
+    override_effective = is_effective_override_for_payroll(tenant.feature_flags, override_sheet)
+    override_lines: dict[int, Any] = {}
+    if override_effective and override_sheet is not None:
+        override_lines = await load_override_lines_map(db, tenant_id=tenant.id, sheet_id=override_sheet.id)
+        global_warnings.append(
+            "Month-end attendance override is ACTIVE for this period: daily attendance and leave are ignored"
+        )
+
     for emp in employees:
         existing_line = existing_by_emp.get(emp.id)
         has_manual = existing_line is not None and _line_is_manual(existing_line)
@@ -392,6 +407,9 @@ async def preview_auto_calculate(
             ot_from_salary=apply_ot_from_salary,
             apply_bd_tds=apply_bd_tds,
             run_line_id=existing_line.id if existing_line is not None else None,
+            override_sheet=override_sheet if override_effective else None,
+            override_line=override_lines.get(emp.id) if override_effective else None,
+            override_effective=override_effective,
         )
         previews.append(row)
         if row.skipped and row.skip_reason == "missing_assignment":

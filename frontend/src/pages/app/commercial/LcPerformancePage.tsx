@@ -149,7 +149,17 @@ export function LcPerformancePage() {
     <div className={listPageRootClass}>
       <AppPageHeader
         title="LC performance"
-        description="For every export LC / sales contract: how much is shipped, how much money has come in, what is still outstanding, and BTB opened against it."
+        description="Flagship export LC dashboard: shipped vs realised vs left to ship, BTB opened, and expiry / over-ship / BTB-limit warnings on every open master contract."
+        actions={
+          <div className="flex flex-wrap gap-2 text-sm">
+            <Link to="/app/commercial/master-contracts" className="rounded-lg border border-border px-3 py-1.5 text-text-secondary hover:border-brand-primary/40 hover:text-brand-primary">
+              Master contracts
+            </Link>
+            <Link to="/app/tutorials/commercial-lc-performance" className="rounded-lg border border-border px-3 py-1.5 text-text-secondary hover:border-brand-primary/40 hover:text-brand-primary">
+              How this works
+            </Link>
+          </div>
+        }
       />
       {error ? <div className="rounded-lg border border-status-danger/20 bg-status-danger-subtle px-3 py-2 text-sm text-status-danger-foreground">{error}</div> : null}
 

@@ -71,7 +71,24 @@ class AiScreenContextIn(BaseModel):
     """What the user is looking at when they ask (sent by the chat drawer; optional)."""
 
     route: str | None = Field(default=None, max_length=300)
-    record_type: Literal["order", "customer", "style", "voucher", "employee", "inquiry", "quotation"] | None = None
+    record_type: (
+        Literal[
+            "order",
+            "customer",
+            "style",
+            "voucher",
+            "employee",
+            "inquiry",
+            "quotation",
+            "proforma_invoice",
+            "master_contract",
+            "goods_receiving",
+            "delivery_challan",
+            "purchase_order",
+            "btb_lc",
+        ]
+        | None
+    ) = None
     record_id: int | None = Field(default=None, ge=1)
 
 
@@ -258,6 +275,24 @@ class AiKnowledgeDocumentResponse(BaseModel):
     metadata_json: dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime
+
+
+class AiKnowledgeUploadRequest(BaseModel):
+    """P2-13: paste plain text / markdown as a tenant-scoped knowledge document."""
+
+    title: str = Field(min_length=3, max_length=255)
+    body: str = Field(min_length=20, max_length=80000)
+    document_code: str | None = Field(default=None, max_length=64)
+    doc_type: str = Field(default="sop", max_length=64)
+    source_area: str = Field(default="knowledge", max_length=64)
+    version_tag: str | None = Field(default=None, max_length=64)
+
+
+class AiKnowledgeUploadResponse(BaseModel):
+    document: AiKnowledgeDocumentResponse
+    chunk_count: int
+    ingestion_job_id: int | None = None
+    note: str = "Document indexed for keyword search. Vector embedding reindex is separate."
 
 
 class AiActionRunResponse(BaseModel):

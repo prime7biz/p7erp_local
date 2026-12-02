@@ -12,6 +12,7 @@ const navLinks = [
   { label: "Buying House", to: "/buying-house-erp" },
   { label: "Pricing", to: "/pricing" },
   { label: "Security", to: "/security" },
+  { label: "Integrations", to: "/integrations" },
   { label: "Resources", to: "/resources" },
   { label: "Contact", to: "/contact" },
 ];
@@ -373,6 +374,8 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
                   { label: "ERP Comparison", to: "/erp-comparison" },
                   { label: "Pricing", to: "/pricing" },
                   { label: "How It Works", to: "/how-it-works" },
+                  { label: "Integrations & API", to: "/integrations" },
+                  { label: "Changelog", to: "/changelog" },
                 ].map((l) => (
                   <li key={l.to}>
                     <Link to={l.to} className="text-sm text-white hover:text-brand-primary transition-colors">
@@ -408,11 +411,13 @@ export function PublicLayout({ children }: { children: React.ReactNode }) {
               <h3 className="text-sm font-semibold text-brand-primary-foreground uppercase tracking-wider mb-4">Resources</h3>
               <ul className="space-y-2.5">
                 <li><Link to="/resources" className="text-sm text-white hover:text-brand-primary transition-colors">Guides & Articles</Link></li>
+                <li><Link to="/getting-started" className="text-sm text-white hover:text-brand-primary transition-colors">Getting Started</Link></li>
                 <li><Link to="/about" className="text-sm text-white hover:text-brand-primary transition-colors">About Us</Link></li>
                 <li><Link to="/contact" className="text-sm text-white hover:text-brand-primary transition-colors">Contact Us</Link></li>
                 <li><Link to="/book-demo" className="text-sm text-white hover:text-brand-primary transition-colors">Book a Demo</Link></li>
                 <li><Link to="/roi-calculator" className="text-sm text-white hover:text-brand-primary transition-colors">ROI Calculator</Link></li>
                 <li><Link to="/security" className="text-sm text-white hover:text-brand-primary transition-colors">Security</Link></li>
+                <li><Link to="/trust-center" className="text-sm text-white hover:text-brand-primary transition-colors">Trust Center</Link></li>
                 <li><Link to="/support" className="text-sm text-white hover:text-brand-primary transition-colors">Support</Link></li>
               </ul>
             </div>

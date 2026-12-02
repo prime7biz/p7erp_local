@@ -81,11 +81,43 @@ export function copyLines<T extends { id?: number | null; serial_no: number }>(r
 
 /** Compact price-hint text, or null when the hint must not be shown. */
 export function comparableHintText(
-  hint: { comparable: boolean; uom: string | null; last_po: { unit_price: string | null; currency: string | null; po_code: string | null } | null } | undefined,
+  hint:
+    | {
+        comparable: boolean;
+        uom: string | null;
+        last_po: { unit_price: string | null; currency: string | null; po_code: string | null } | null;
+        last_grn?: {
+          unit_price: string | null;
+          currency: string | null;
+          grn_code: string | null;
+        } | null;
+        last_landed?: { unit_cost: string | null } | null;
+      }
+    | undefined,
   rowCurrency: string | null | undefined,
 ): string | null {
-  if (!hint || !hint.comparable || !hint.last_po || !hint.last_po.unit_price) return null;
-  if ((hint.last_po.currency ?? "").toUpperCase() !== (rowCurrency ?? "").toUpperCase()) return null;
+  if (!hint || !hint.comparable) return null;
+  const ccy = (rowCurrency ?? "").toUpperCase();
   const per = hint.uom ? `/${hint.uom}` : "";
-  return `Last PO ${hint.last_po.unit_price} ${hint.last_po.currency}${per}${hint.last_po.po_code ? ` (${hint.last_po.po_code})` : ""}`;
+  const parts: string[] = [];
+  if (
+    hint.last_po?.unit_price &&
+    (hint.last_po.currency ?? "").toUpperCase() === ccy
+  ) {
+    parts.push(
+      `Last PO ${hint.last_po.unit_price} ${hint.last_po.currency}${per}${hint.last_po.po_code ? ` (${hint.last_po.po_code})` : ""}`,
+    );
+  }
+  if (
+    hint.last_grn?.unit_price &&
+    (hint.last_grn.currency ?? "").toUpperCase() === ccy
+  ) {
+    parts.push(
+      `Last GRN ${hint.last_grn.unit_price} ${hint.last_grn.currency}${per}${hint.last_grn.grn_code ? ` (${hint.last_grn.grn_code})` : ""}`,
+    );
+  }
+  if (hint.last_landed?.unit_cost) {
+    parts.push(`Landed ${hint.last_landed.unit_cost}${per}`);
+  }
+  return parts.length ? parts.join(" · ") : null;
 }

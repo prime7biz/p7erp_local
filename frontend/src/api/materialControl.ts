@@ -19,9 +19,25 @@ export interface ActionQueueItem {
   as_of_date?: string | null;
 }
 
+export interface ActionQueueNarration {
+  summary: string;
+  findings: string[];
+  source: "rules" | string;
+}
+
 export interface ActionQueueResponse {
   items: ActionQueueItem[];
   truncated: boolean;
+  narration?: ActionQueueNarration | null;
+}
+
+export interface ThreeWayNarrationResponse {
+  summary: string;
+  findings: string[];
+  exception_count: number;
+  source: "rules" | string;
+  warn_only: boolean;
+  truncated?: boolean;
 }
 
 export interface StyleListRow {
@@ -289,6 +305,13 @@ export function fetchThreeWayMatchExceptions(limit?: number) {
   );
 }
 
+export function fetchThreeWayMatchNarration(limit?: number) {
+  const q = new URLSearchParams();
+  if (limit != null) q.set("limit", String(limit));
+  const qs = q.toString();
+  return request<ThreeWayNarrationResponse>(`${BASE}/three-way-match/narration${qs ? `?${qs}` : ""}`);
+}
+
 export interface ThreeWayMatchDetail {
   grn_id: number;
   grn_code: string;
@@ -310,4 +333,29 @@ export interface ThreeWayMatchDetail {
 
 export function fetchThreeWayMatchDetail(grnId: number) {
   return request<ThreeWayMatchDetail>(`${BASE}/three-way-match/${grnId}`);
+}
+
+export interface BuyPreviewReuseMatch {
+  item_id: number;
+  available_qty?: string | number | null;
+  warehouse_id?: number | null;
+  layer_id?: number | null;
+  note?: string | null;
+}
+
+export interface BuyPreviewResponse {
+  reuse_before_buy: BuyPreviewReuseMatch[] | Record<string, unknown>;
+  warnings: Array<{ code?: string; message?: string; severity?: string } | string>;
+}
+
+/** Requires tenant flag `material_inbound_v2` (404 when off). */
+export function fetchBuyPreview(body: {
+  item_ids: number[];
+  btb_lc_id?: number | null;
+  source_order_id?: number | null;
+}) {
+  return request<BuyPreviewResponse>(`${BASE}/buy-preview`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 }

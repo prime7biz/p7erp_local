@@ -164,6 +164,7 @@ async def detect_payroll_anomalies(
                 )
 
     payload = {"run_id": payroll_run_id, "anomalies": anomalies, "count": len(anomalies)}
+    payload["narration"] = narrate_payroll_anomalies(payload)
     db.add(
         HrAiAnalysisResult(
             tenant_id=tenant_id,
@@ -178,3 +179,34 @@ async def detect_payroll_anomalies(
     except Exception:
         await db.rollback()
     return payload
+
+
+def narrate_payroll_anomalies(payload: dict[str, Any]) -> dict[str, Any]:
+    """Rules-only plain-language brief over anomaly codes (Wave 1B). No invented money."""
+    anomalies = list(payload.get("anomalies") or [])
+    if not anomalies:
+        return {
+            "summary": "No payroll anomalies detected for this run.",
+            "findings": [],
+            "source": "rules",
+        }
+    from collections import Counter
+
+    by_sev = Counter(str(a.get("severity") or "medium") for a in anomalies)
+    by_code = Counter(str(a.get("code") or "OTHER") for a in anomalies)
+    findings: list[str] = []
+    for sev in ("critical", "high", "medium"):
+        n = by_sev.get(sev, 0)
+        if n:
+            findings.append(f"{n} {sev} issue(s).")
+    for code, n in by_code.most_common(5):
+        label = code.replace("_", " ").lower()
+        findings.append(f"{n} × {label}.")
+    top = anomalies[0]
+    tip = top.get("suggested_fix") or ""
+    summary = (
+        f"{len(anomalies)} payroll anomal{'y' if len(anomalies) == 1 else 'ies'} found. "
+        f"Top: {top.get('code') or 'issue'}"
+        f"{(' — ' + tip) if tip else ''}."
+    )
+    return {"summary": summary, "findings": findings[:8], "source": "rules"}

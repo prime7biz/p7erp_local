@@ -1,5 +1,6 @@
 /** Overview: official posted profit beside the estimates (never added together), budget status counts, targets, cash gap. */
 import { mgmtPerformanceApi, type CashResponse, type SummaryResponse } from "@/api/mgmtPerformance";
+import { FinanceAiCommentaryPanel } from "@/components/finance/ai/FinanceAiCommentaryPanel";
 import { LoadingBlock, NotesList, ReportError } from "@/components/finance/budget/BudgetPageParts";
 import { useStatementResource } from "@/hooks/useFinanceStatements";
 import { ClassChip, KpiCard, ReasonList } from "./MpParts";
@@ -15,10 +16,16 @@ export function OverviewView({ period }: { period: string }) {
       {summary.loading && !s ? <LoadingBlock label="Loading management performance" /> : null}
       {s ? (
         <>
-          <p className="text-xs text-text-muted">
-            {s.period.label} ({s.period.start} to {s.period.end}) · amounts in {s.base_currency}
-            {summary.loading ? " · refreshing…" : ""}
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="text-xs text-text-muted">
+              {s.period.label} ({s.period.start} to {s.period.end}) · amounts in {s.base_currency}
+              {summary.loading ? " · refreshing…" : ""}
+            </p>
+            <FinanceAiCommentaryPanel
+              report="mgmt_performance"
+              period={{ from_date: s.period.start, to_date: s.period.end }}
+            />
+          </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <KpiCard
               title="Accounting profit"

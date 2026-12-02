@@ -33,11 +33,11 @@ You reach it two ways: the **Settings** group in the left sidebar, or the tab ba
 7. **Load customers, vendors, items or accounts from Excel** → **Data import** (\`/app/settings/data-import\`).
 8. **Check that the server backup ran** → **Backup & Restore** (\`/app/settings/backup\`).
 9. **Buyer, bank or supplier portal logins** → **External access** (\`/app/settings/external-access\`).
-10. **Who changed what** → **Activity Logs** (\`/app/settings/activity-logs\`; the **Audit** tab shows the same list).
+10. **Who changed what / who is signed in** → **User Activity & Sessions** (\`/app/settings/activity-logs\`). The older **System Audit Log** link (\`/app/settings/audit\`) is the technical audit trail.
 11. **Your own signature for printed documents** → **My Signature** (\`/app/my-signature\`).
 12. **Plan and licence** → **Pricing** (\`/app/settings/pricing\`) and the **Subscription and licensing** box on **Overview**.
 13. **Cheque print templates** → **Cheque Templates** (\`/app/settings/cheque-templates\`) — shows *"This feature will be available in a future release."* for now.
-14. **Bulk tenant onboarding** (\`/app/settings/bulk-tenant-onboarding\`) — for the **platform operator** only; it needs a separate platform-admin login. Normal company admins do not use it.
+14. **Bulk tenant onboarding** (\`/app/settings/bulk-tenant-onboarding\`) — for the **platform operator** only; it needs a separate platform-admin login. The Settings nav hides it from regular company admins.
 
 ## What happens next
 
@@ -46,7 +46,7 @@ Most changes take effect immediately. After changing **Configuration** or a **Ro
 ## Tips
 
 - Recommended first-day order for a new company: **Tenant** → **Configuration** → **Currency** → **Roles** → **User Mgmt** → **Data import**.
-- Use **Activity Logs** after any big change to confirm it was recorded.
+- Use **User Activity & Sessions** after any big change to confirm it was recorded.
 
 ## Common problems
 
@@ -65,7 +65,7 @@ Most changes take effect immediately. After changing **Configuration** or a **Ro
         "portal",
       ],
       estimatedMinutes: 4,
-      lastUpdated: "2026-11-10",
+      lastUpdated: "2026-12-02",
       featured: true,
       coverImage: "/tutorials/screens/settings.jpg",
       infographics: [
@@ -151,7 +151,7 @@ Who uses it: the company admin, usually during setup and at the start of a finan
 ## The switches, by view
 
 - **Essential (always shown):** **Enable Trade module**; **Finance & costing** — **Financial year starts in** (choose **July (Bangladesh July–June)** for most BD companies), **VAT BIN**, **Budget enforcement mode** (Off / Warn / Block), **Auto-post WIP journals**, **Enable MIS reports**, **Enable party ledger**, **Enable stock hierarchy**, **Enable batch tracking**, **Enable GST / tax ledger system**, **Auto-calculate tax on vouchers**.
-- **More features adds:** **Require master contract for RM procurement**, **Enable Knitting module**, **Enable Operations Control Tower**, **Auto-propose line bookings**, **Advanced vouchers** (credit/debit notes, stock transfer, memorandum, optional, post-dated, recurring, voucher classes, **Direct posting (save = post)**), **Order execution spine** (TNA event sync, require order on shop floor, line allocation → TNA sync, sample approvals gate BOM→PO, open CAPA blocks challan, colour / size breakdowns, shop-floor scan station, carton detail on packing lists, traceability & certificates, commission engine, Bangladesh bond & VAT registers, **AI exception agents**, **Ask-a-metric dashboard cards**, **AI assistant agent mode**), **Requisitions & comparative statement (CS)**, **User authority classes** (Super Admin + Class 1–4; see *Authority cutover*), **Simpler mobile layout** (phones and tablets only: shorter bottom bar and More menu without Reports / AI Tools / Settings, card lists, one-column forms; see *Using P7 ERP on a phone*), **Payroll auto-calculate**, **Payroll four-eyes approval** (the person who finalized a payroll run cannot approve it; needs at least 2 active admin or manager users).
+- **More features adds:** **Require master contract for RM procurement**, **Enable Knitting module**, **Enable Operations Control Tower**, **Auto-propose line bookings**, **Advanced vouchers** (credit/debit notes, stock transfer, memorandum, optional, post-dated, recurring, voucher classes, **Direct posting (save = post)**), **Order execution spine** (TNA event sync, require order on shop floor, line allocation → TNA sync, sample approvals gate BOM→PO, open CAPA blocks challan, colour / size breakdowns, shop-floor scan station, carton detail on packing lists, traceability & certificates, commission engine, Bangladesh bond & VAT registers, **AI exception agents**, **Ask-a-metric dashboard cards**, **AI assistant agent mode**, **AI chat suggestion chips**), **Requisitions & comparative statement (CS)**, **User authority classes** (Super Admin + Class 1–4; see *Authority cutover*), **Simpler mobile layout** (phones and tablets only: shorter bottom bar and More menu without Reports / AI Tools / Settings, card lists, one-column forms; see *Using P7 ERP on a phone*), **Payroll auto-calculate**, **Payroll four-eyes approval** (the person who finalized a payroll run cannot approve it; needs at least 2 active admin or manager users).
 - **All features adds:** **TDS system**, **Statutory payroll**, and **HR compliance / OCR / AI** (compliance tracking, age verification, medical certificates, OCR for CV / ID / medical, auto document generation, AI attendance / turnover / payroll anomaly / compliance risk).
 
 ## What happens next
@@ -906,7 +906,7 @@ The status shows **Completed** only after the server backup really finishes and 
       summary: "Review business actions, sessions, and sign-ins by user and IP. Export CSV; sign out other devices.",
       content: `## Overview
 
-**Settings → User Activity** (\`/app/settings/activity-logs\`; **User Activity** under Audit is the same page) has two tabs:
+**Settings → User Activity & Sessions** (\`/app/settings/activity-logs\`) has two tabs:
 
 - **Activity** — **Time**, **User**, **Action**, **Resource**, **Details**, **IP**, and **Location** (when available). Technical API request rows are hidden. A **via Support** badge means a platform admin was signed in as that user.
 - **Sessions** — who is signed in, device, IP, location, and how long. Use **Sign out other devices** to keep only this browser signed in.
@@ -920,7 +920,7 @@ Admins see **All users**; everyone can open **My activity** / **My sessions** fo
 
 ## Steps
 
-1. Open **Settings → User Activity**.
+1. Open **Settings → User Activity & Sessions**.
 2. Choose **All users** (admins) or **My activity**.
 3. On **Activity**, optional filters: category (Sign-in & security / Data / Approvals / Reports), user, action code, details search, IP, date range — then **Apply filters**.
 4. Open the **Sessions** tab to review devices; click **Sign out other devices** if you see a session that is not yours.
@@ -956,7 +956,7 @@ Activity is read-only. Signing out other devices ends those sessions immediately
         "location",
       ],
       estimatedMinutes: 4,
-      lastUpdated: "2026-11-22",
+      lastUpdated: "2026-12-02",
       coverImage: "/tutorials/screens/settings-activity-logs.jpg",
       images: [
         {

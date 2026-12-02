@@ -51,6 +51,12 @@ from app.workers import coa_interest_worker as _coa_interest_worker  # noqa: E40
 from app.workers import kpi_daily_worker as _kpi_daily_worker  # noqa: E402, F401
 from app.workers import user_activity_worker as _user_activity_worker  # noqa: E402, F401
 from app.workers import hr_class_worker as _hr_class_worker  # noqa: E402, F401
+from app.workers import governed_ai_worker as _governed_ai_worker  # noqa: E402, F401
+from app.workers import ai_embedding_worker as _ai_embedding_worker  # noqa: E402, F401
+from app.workers import ai_scorecard_worker as _ai_scorecard_worker  # noqa: E402, F401
+from app.workers import prediction_outcome_worker as _prediction_outcome_worker  # noqa: E402, F401
+from app.workers import completion_forecast_mirror_worker as _completion_forecast_mirror_worker  # noqa: E402, F401
+from app.workers import outbound_webhook_worker as _outbound_webhook_worker  # noqa: E402, F401
 from celery.schedules import crontab as _crontab  # noqa: E402
 
 # Optional beat schedule (enabled when a beat worker is running).
@@ -135,6 +141,40 @@ celery_app.conf.beat_schedule = {
     "user-activity-purge-api-audit": {
         "task": "user_activity.purge_api_audit_logs",
         "schedule": _crontab(minute=20, hour=3),
+    },
+    # Wave 2: governed exception scan → inbox digest only (confirm still required per finding).
+    # 01:00 UTC ≈ 07:00 Asia/Dhaka morning brief window.
+    "governed-ai-exception-scan-daily": {
+        "task": "governed_ai.exception_scan_daily",
+        "schedule": _crontab(minute=0, hour=1),
+    },
+    # Wave 2: rules-only owner-brief cache (send still needs human confirm on POST /owner-brief/send).
+    # 01:20 UTC ≈ 07:20 Asia/Dhaka — after exception scan.
+    "governed-ai-owner-brief-precompute-daily": {
+        "task": "governed_ai.owner_brief_precompute_daily",
+        "schedule": _crontab(minute=20, hour=1),
+    },
+    # Wave 2: re-embed stale AI retrieval chunks (no ERP writes).
+    "ai-embedding-reindex-stale": {
+        "task": "ai.embedding_reindex_stale",
+        "schedule": _crontab(minute=40, hour=3),
+    },
+    # P2-3: nightly supplier/buyer scorecard digest (flag ai_scorecard_nightly_v1, strict OFF).
+    # 02:15 UTC ≈ 08:15 Asia/Dhaka — after governed exception scan.
+    "ai-scorecard-roll-daily": {
+        "task": "ai.scorecard_roll_daily",
+        "schedule": _crontab(minute=15, hour=2),
+    },
+    # Wave 2: attach actual ship/completion dates to open MFG delivery predictions (flag ai_prediction_log_v1).
+    "ai-prediction-outcome-backfill-daily": {
+        "task": "ai.prediction_outcome_backfill_daily",
+        "schedule": _crontab(minute=45, hour=20),
+    },
+    # P1-4: mirror EWMA completion forecasts into ai_prediction_log (needs prediction log + completion_forecast_v1).
+    # 21:00 UTC — after MFG predictive daily (19:30) and outcome backfill (20:45).
+    "ai-completion-forecast-mirror-daily": {
+        "task": "ai.completion_forecast_mirror_daily",
+        "schedule": _crontab(minute=0, hour=21),
     },
 }
 

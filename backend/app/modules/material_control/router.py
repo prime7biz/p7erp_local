@@ -10,9 +10,12 @@ from app.common.permissions import require_internal_permission
 from app.common.tenant import require_tenant
 from app.database import get_db
 from app.models import Tenant, User
-from app.modules.material_control.action_queue_service import build_action_queue
 from app.modules.material_control.flags import require_material_control_hub
 from app.modules.material_control.genealogy_service import build_genealogy
+from app.modules.material_control.narration_service import (
+    build_action_queue_with_narration,
+    build_three_way_narration,
+)
 from app.modules.material_control import schemas
 from app.modules.material_control.style_control_service import (
     build_style_control_sheet,
@@ -39,7 +42,31 @@ async def get_action_queue(
 ):
     _ensure_tenant_user(user, tenant)
     require_material_control_hub(tenant)
-    return await build_action_queue(db, tenant_id=tenant.id, as_of=today_local(tenant))
+    return await build_action_queue_with_narration(
+        db, tenant_id=tenant.id, as_of=today_local(tenant)
+    )
+
+
+@router.get("/three-way-match/narration")
+async def get_three_way_match_narration(
+    limit: int = Query(50, ge=1, le=100),
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Rules-only brief over soft 3-way exceptions (Wave 1B). Warn-only; never posts."""
+    from app.common.tenant_feature_keys import (
+        is_material_control_hub_v1_enabled,
+        is_material_inbound_v2_enabled,
+    )
+
+    _ensure_tenant_user(user, tenant)
+    if not (
+        is_material_control_hub_v1_enabled(tenant.feature_flags)
+        or is_material_inbound_v2_enabled(tenant.feature_flags)
+    ):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    return await build_three_way_narration(db, tenant_id=tenant.id, limit=limit)
 
 
 @router.get("/styles", response_model=schemas.StyleListResponse)

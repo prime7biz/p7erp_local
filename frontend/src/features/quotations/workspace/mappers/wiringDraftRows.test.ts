@@ -60,4 +60,17 @@ describe("helpers", () => {
     expect(comparableHintText({ ...hint, comparable: false }, "USD")).toBeNull();
     expect(comparableHintText(undefined, "USD")).toBeNull();
   });
+  it("includes GRN and landed hints when currency matches", () => {
+    const hint = {
+      comparable: true,
+      uom: "KG",
+      last_po: { unit_price: "4.5000", currency: "USD", po_code: "PO-1" },
+      last_grn: { unit_price: "4.7500", currency: "USD", grn_code: "GRN-9" },
+      last_landed: { unit_cost: "5.1000" },
+    };
+    const text = comparableHintText(hint, "USD");
+    expect(text).toContain("Last PO");
+    expect(text).toContain("Last GRN 4.7500");
+    expect(text).toContain("Landed 5.1000");
+  });
 });

@@ -1,5 +1,10 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { api, type AccountingPeriodCreate, type AccountingPeriodResponse } from "@/api/client";
+import {
+  api,
+  type AccountingPeriodCreate,
+  type AccountingPeriodResponse,
+  type PeriodCloseReadinessResponse,
+} from "@/api/client";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
 import {
   listPageEmptyClass,
@@ -46,6 +51,8 @@ export function AccountingPeriodsPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<AccountingPeriodCreate>(defaultForm);
+  const [readiness, setReadiness] = useState<PeriodCloseReadinessResponse | null>(null);
+  const [readinessLoading, setReadinessLoading] = useState(false);
 
   const sorted = useMemo(() => {
     return [...rows].sort((a, b) => a.start_date.localeCompare(b.start_date));
@@ -94,10 +101,32 @@ export function AccountingPeriodsPage() {
     }
   }
 
+  async function checkCloseReadiness(id: number) {
+    setReadinessLoading(true);
+    setError("");
+    try {
+      setReadiness(await api.getAccountingPeriodCloseReadiness(id));
+    } catch (e) {
+      logApiError("AccountingPeriodsPage.getAccountingPeriodCloseReadiness", e);
+      setError((e as Error).message);
+      setReadiness(null);
+    } finally {
+      setReadinessLoading(false);
+    }
+  }
+
   async function closePeriod(id: number) {
     try {
+      setError("");
+      const check = await api.getAccountingPeriodCloseReadiness(id);
+      setReadiness(check);
+      if (!check.ready_to_close) {
+        setError(check.summary || "Period is not ready to close.");
+        return;
+      }
       await api.closeAccountingPeriod(id);
       await load();
+      setReadiness(null);
     } catch (e) {
       logApiError("AccountingPeriodsPage.closeAccountingPeriod", e);
       setError((e as Error).message);
@@ -144,6 +173,49 @@ export function AccountingPeriodsPage() {
       />
 
       {error ? <div className={listPageErrorClass}>{error}</div> : null}
+
+      {readiness ? (
+        <section
+          className="rounded-xl border border-border bg-surface-raised p-4 space-y-2"
+          aria-label="Period close readiness"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-text-primary">
+                Close readiness — {readiness.period_name}
+              </h2>
+              <p className="mt-1 text-xs text-text-secondary">{readiness.summary}</p>
+            </div>
+            <button
+              type="button"
+              className="rounded border border-border-strong px-2 py-1 text-xs"
+              onClick={() => setReadiness(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+          <ul className="space-y-1.5 text-sm">
+            {readiness.items.map((item) => (
+              <li
+                key={item.code}
+                className={`rounded-lg border px-3 py-2 ${
+                  item.status === "block"
+                    ? "border-status-danger/30 bg-status-danger-subtle/30"
+                    : item.status === "warn"
+                      ? "border-status-warning/30 bg-status-warning-subtle/25"
+                      : "border-border bg-surface-subtle/40"
+                }`}
+              >
+                <div className="font-medium text-text-primary">
+                  {item.label}
+                  <span className="ml-2 text-xs tabular-nums text-text-muted">({item.count})</span>
+                </div>
+                <p className="text-xs text-text-secondary">{item.detail}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {sorted.length > 0 ? (
         <div className="rounded-xl border border-border bg-surface-raised p-4">
@@ -235,9 +307,16 @@ export function AccountingPeriodsPage() {
                         onOpenChange={setOpenActionsId}
                         menuPortal
                         items={[
-                          r.is_closed
-                            ? { key: "reopen", label: "Reopen", onClick: () => void reopenPeriod(r.id) }
-                            : { key: "close", label: "Close", onClick: () => void closePeriod(r.id) },
+                          ...(r.is_closed
+                            ? [{ key: "reopen", label: "Reopen", onClick: () => void reopenPeriod(r.id) }]
+                            : [
+                                {
+                                  key: "readiness",
+                                  label: readinessLoading ? "Checking…" : "Check close readiness",
+                                  onClick: () => void checkCloseReadiness(r.id),
+                                },
+                                { key: "close", label: "Close", onClick: () => void closePeriod(r.id) },
+                              ]),
                           { key: "delete", label: "Delete", danger: true, onClick: () => void deletePeriod(r.id) },
                         ]}
                       />

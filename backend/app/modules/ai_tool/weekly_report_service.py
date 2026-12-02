@@ -75,9 +75,43 @@ def build_weekly_prompt(snapshot: dict[str, Any]) -> str:
     return (
         "Write a weekly executive report for a garment factory owner using P7 ERP. "
         "Cover operations, approvals backlog, delivery risk, and one strategic recommendation. "
-        "Use markdown-lite bullet sections. Max 400 words.\n\n"
+        "Use markdown-lite bullet sections. Max 400 words. "
+        "Use ONLY numbers that appear in the JSON snapshot — never invent counts.\n\n"
         f"{json.dumps(snapshot, default=str)[:10000]}"
     )
+
+
+def rules_weekly_narrative(snapshot: dict[str, Any]) -> str:
+    """Deterministic fallback when the LLM is empty or fails the numeric guard (Wave 1B)."""
+    week = snapshot.get("week_label") or "this week"
+    orders = snapshot.get("active_orders")
+    approvals = snapshot.get("pending_approvals_total")
+    late = snapshot.get("orders_past_delivery_open")
+    lines = [
+        f"## Weekly summary ({week})",
+        f"- Active orders on record: {orders if orders is not None else 'n/a'}.",
+        f"- Pending approvals: {approvals if approvals is not None else 'n/a'}.",
+        f"- Open orders past delivery date: {late if late is not None else 'n/a'}.",
+        "- Review delivery risk and clear the oldest approvals first.",
+    ]
+    return "\n".join(lines)
+
+
+def guard_weekly_narrative(narrative: str | None, snapshot: dict[str, Any]) -> tuple[str, str]:
+    """Return (text, source) where source is ``ai`` or ``rules`` after ``check_numbers``."""
+    from app.modules.ai_tool.narrative_guard import check_numbers
+
+    rules = rules_weekly_narrative(snapshot)
+    if not narrative or not str(narrative).strip():
+        return rules, "rules"
+    guard = check_numbers(str(narrative), snapshot)
+    if not guard.passed:
+        logger.info(
+            "weekly_report_numeric_guard_failed unmatched=%s",
+            ",".join(guard.unmatched[:8]),
+        )
+        return rules, "rules"
+    return str(narrative).strip(), "ai"
 
 
 async def build_weekly_kpi_snapshot(
@@ -210,12 +244,13 @@ async def upsert_weekly_report(
 
     snapshot = await build_weekly_kpi_snapshot(db, tenant_id, week_start, week_end)
     prompt = build_weekly_prompt(snapshot)
-    narrative = await generate_text_for_tenant(db, tenant_id, None, "weekly_report", prompt)
-    if not narrative:
-        logger.warning("Weekly AI report skipped: Gemini returned empty for tenant %s", tenant_id)
-        if existing and force:
-            return existing, "skipped_empty"
-        return None, "skipped_empty"
+    raw = await generate_text_for_tenant(db, tenant_id, None, "weekly_report", prompt)
+    narrative, _source = guard_weekly_narrative(raw, snapshot)
+    if not raw:
+        logger.warning(
+            "Weekly AI report used rules fallback (empty provider) for tenant %s",
+            tenant_id,
+        )
 
     if existing and force:
         existing.narrative = narrative

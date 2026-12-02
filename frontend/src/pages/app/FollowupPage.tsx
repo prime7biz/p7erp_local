@@ -18,8 +18,11 @@ import {
 } from "@/api/client";
 import { LocalSearchSelect } from "@/components/app/LocalSearchSelect";
 import { RemoteSearchSelect } from "@/components/app/RemoteSearchSelect";
+import { ExplainButton } from "@/components/control-tower/intelligence/phase4/ExplainButton";
+import { readPhase4Flags } from "@/components/control-tower/intelligence/phase4/phase4Logic";
 import { logApiError } from "@/utils/logApiError";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useAuth } from "@/context/AuthContext";
 import { addDaysLocalISO, toLocalISODate, todayLocalISO } from "@/lib/dates";
 import { useLatestRequest } from "@/hooks/useLatestRequest";
 import { fetchCustomerPage, fetchOrderPage, hydrateCustomer, hydrateOrder } from "@/lib/remoteSelectFetchers";
@@ -228,6 +231,8 @@ function CalendarGrid({
 
 export function FollowupPage() {
   const [searchParams] = useSearchParams();
+  const { me } = useAuth();
+  const aiText = readPhase4Flags(me?.feature_flags as Record<string, unknown> | undefined).aiText;
   const [summary, setSummary] = useState<FollowupSummaryResponse | null>(null);
   const [unifiedSummary, setUnifiedSummary] = useState<UnifiedTnaSummaryResponse | null>(null);
   const [unifiedActions, setUnifiedActions] = useState<UnifiedTnaActionResponse[]>([]);
@@ -823,7 +828,7 @@ export function FollowupPage() {
           <CardHeader className="pb-2">
             <CardTitle className="text-base">Overdue actions</CardTitle>
           </CardHeader>
-          <CardContent className="pt-0">
+          <CardContent className="pt-0 space-y-2">
             <p className="text-sm text-text-secondary">
               {overdue.length} action{overdue.length !== 1 ? "s" : ""} past planned date.{" "}
               <button
@@ -834,6 +839,9 @@ export function FollowupPage() {
                 Show only overdue
               </button>
             </p>
+            {aiText && filterOrderId ? (
+              <ExplainButton subject="tna" recordId={filterOrderId} />
+            ) : null}
           </CardContent>
         </Card>
       )}

@@ -6,15 +6,14 @@ import logging
 from datetime import datetime
 from decimal import Decimal
 
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.common.ai_pricing import clamp_tokens, estimate_cost_usd, parse_price_table
 from app.config import get_settings
 from app.models import AiUsageLog, PlatformSettings, TenantAiBudget
 
 logger = logging.getLogger(__name__)
-
-# Rough USD per 1M tokens (Flash-lite scale; override via admin later)
-_DEFAULT_COST_PER_1M = Decimal("0.075")
 
 
 async def is_platform_ai_kill_switch_on(db: AsyncSession) -> bool:
@@ -89,6 +88,86 @@ async def allow_openrouter_tenant_text(db: AsyncSession, tenant_id: int) -> bool
     return await _tenant_token_and_cost_budget_allows(db, tenant_id)
 
 
+def agent_run_cost_usd(model: str | None, prompt_tokens: int | None, completion_tokens: int | None):
+    """P0-5: estimated USD for one agent run (None when no tokens were reported). Pure; no DB."""
+    if not prompt_tokens and not completion_tokens:
+        return None, None
+    cost, source = estimate_cost_usd(
+        model,
+        prompt_tokens,
+        completion_tokens,
+        None,
+        price_table=parse_price_table(get_settings().ai_model_prices_json),
+    )
+    return cost, source
+
+
+async def allow_agent_run_for_tenant(db: AsyncSession, tenant_id: int) -> bool:
+    """Budget gate for one agent run when ai_agent_budget_charge_v1 is ON. Fails closed.
+
+    Checks the platform AI kill switch and the tenant's monthly token / cost cap (same counters the other
+    AI paths use). The check runs once at the start of a run; a run that is already going is not cut off.
+    """
+    if await is_platform_ai_kill_switch_on(db):
+        return False
+    return await _tenant_token_and_cost_budget_allows(db, tenant_id)
+
+
+async def record_agent_usage_log(
+    db: AsyncSession,
+    *,
+    tenant_id: int,
+    user_id: int | None,
+    model: str | None,
+    prompt_tokens: int | None,
+    completion_tokens: int | None,
+    charge_budget: bool = False,
+) -> None:
+    """P0-5: write one usage-log row for an agent run so the per-tenant usage report includes it.
+
+    ``charge_budget=False`` (default, flag ai_agent_budget_charge_v1 OFF): the monthly token / cost
+    counters are NOT changed. ``charge_budget=True``: the same tokens and cost are added to the tenant's
+    monthly counters, like the other AI paths.
+    """
+    cost, _source = agent_run_cost_usd(model, prompt_tokens, completion_tokens)
+    if cost is None:
+        return
+    pt = clamp_tokens(prompt_tokens)
+    ct = clamp_tokens(completion_tokens)
+    # Savepoint only: a failed usage write must never abort the agent answer that was just saved.
+    try:
+        async with db.begin_nested():
+            db.add(
+                AiUsageLog(
+                    tenant_id=tenant_id,
+                    user_id=user_id,
+                    provider="openrouter",
+                    model=model[:64] if model else None,
+                    feature="ai_agent",
+                    prompt_tokens=pt,
+                    completion_tokens=ct,
+                    total_tokens=pt + ct,
+                    estimated_cost_usd=cost,
+                )
+            )
+            if charge_budget:
+                await get_or_create_tenant_budget(db, tenant_id)
+                # Atomic SQL increment (not a Python read-modify-write), so concurrent runs cannot lose updates.
+                await db.execute(
+                    update(TenantAiBudget)
+                    .where(TenantAiBudget.tenant_id == tenant_id)
+                    .values(
+                        current_month_tokens=TenantAiBudget.current_month_tokens + (pt + ct),
+                        current_month_cost_usd=TenantAiBudget.current_month_cost_usd + cost,
+                        updated_at=datetime.utcnow(),
+                    )
+                    .execution_options(synchronize_session=False)
+                )
+            await db.flush()
+    except Exception:  # noqa: BLE001 - telemetry must never break the answer
+        logger.warning("ai_agent_usage_log_failed tenant_id=%s", tenant_id, exc_info=False)
+
+
 async def record_gemini_usage(
     db: AsyncSession,
     *,
@@ -106,13 +185,20 @@ async def record_gemini_usage(
         tt = prompt_tokens + completion_tokens
     est = None
     if tt is not None:
-        est = (Decimal(tt) / Decimal(1_000_000)) * _DEFAULT_COST_PER_1M
+        # P0-5: per-model input/output prices when configured; otherwise the legacy flat estimate.
+        est, _source = estimate_cost_usd(
+            model,
+            prompt_tokens,
+            completion_tokens,
+            tt,
+            price_table=parse_price_table(get_settings().ai_model_prices_json),
+        )
     db.add(
         AiUsageLog(
             tenant_id=tenant_id,
             user_id=user_id,
             provider=(provider or "gemini")[:32],
-            model=model,
+            model=model[:64] if model else None,
             feature=feature,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,

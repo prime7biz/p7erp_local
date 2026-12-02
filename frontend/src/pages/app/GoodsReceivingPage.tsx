@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   api,
@@ -13,6 +13,9 @@ import {
   InventoryErrorPanel,
   InventoryTableSkeleton,
 } from "@/components/inventory/InventoryListStates";
+import { AutofillReviewPanel } from "@/components/ai-extract/AutofillReviewPanel";
+import { ExtractionAlertsBanner } from "@/components/ai-extract/ExtractionAlertsBanner";
+import { FileImportCard } from "@/components/ai-extract/FileImportCard";
 import { escapeHtml } from "@/utils/escapeHtml";
 import { logApiError } from "@/utils/logApiError";
 import { RemoteSearchSelect } from "@/components/app/RemoteSearchSelect";
@@ -32,12 +35,15 @@ import {
   listTableTrClass,
 } from "@/components/app/listPageLayout";
 import { ResponsiveTableContainer } from "@/components/app/ResponsiveTableContainer";
+import { useCommercialDocExtraction } from "@/hooks/useCommercialDocExtraction";
 import { useLatestRequest } from "@/hooks/useLatestRequest";
 import { useFormDirty } from "@/hooks/useFormDirty";
 import { useListPagination } from "@/hooks/useListPagination";
 import { useSubmitGuard } from "@/hooks/useSubmitGuard";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { cn } from "@/lib/utils";
+import type { ConflictResolutionChoice, FieldApplyState } from "@/types/extraction";
+import { buildShippingFieldApplyStates } from "@/utils/extractionHelpers";
 
 /** Phase 3.4: ~44px min touch targets for warehouse floor / mobile use */
 const touchField = "min-h-[44px] w-full rounded border border-border px-3 py-3 text-base sm:text-sm touch-manipulation";
@@ -88,6 +94,9 @@ export function GoodsReceivingPage() {
   const [grnPostingsFor, setGrnPostingsFor] = useState<number | null>(null);
   const [grnPostings, setGrnPostings] = useState<InventoryGlPostingDetail[]>([]);
   const [grnPostingsLoading, setGrnPostingsLoading] = useState(false);
+  const shippingExtract = useCommercialDocExtraction("shipping");
+  const [shippingReviewRows, setShippingReviewRows] = useState<FieldApplyState[]>([]);
+  const formRef = useRef(form);
   const latest = useLatestRequest();
 
   useEffect(() => {
@@ -102,6 +111,43 @@ export function GoodsReceivingPage() {
       setFormBaseline((n) => n + 1);
     }
   }, [poFilterFromUrl]);
+
+  useEffect(() => {
+    formRef.current = form;
+  }, [form]);
+
+  useEffect(() => {
+    if (!shippingExtract.response) {
+      setShippingReviewRows([]);
+      return;
+    }
+    const formNow = formRef.current;
+    // Map shipping extract keys onto the closest GRN header fields for review.
+    const current: Record<string, string> = {
+      notes: formNow.notes ?? "",
+      bl_awb: formNow.supplier_delivery_challan_no ?? "",
+      reference: formNow.supplier_invoice_no ?? "",
+      eta: formNow.received_date ?? "",
+      container_number: formNow.vehicle_info ?? "",
+    };
+    setShippingReviewRows(buildShippingFieldApplyStates(shippingExtract.response, current));
+  }, [shippingExtract.response]);
+
+  const applyShippingField = (fieldKey: string) => {
+    const row = shippingReviewRows.find((r) => r.fieldKey === fieldKey);
+    if (!row || row.skipped) return;
+    if (row.hasConflict && row.conflictResolution !== "use_extracted" && row.conflictResolution !== "merge") return;
+    setForm((prev) => {
+      const next = { ...prev };
+      if (fieldKey === "notes") next.notes = row.extractedValue;
+      else if (fieldKey === "bl_awb") next.supplier_delivery_challan_no = row.extractedValue;
+      else if (fieldKey === "reference") next.supplier_invoice_no = row.extractedValue;
+      else if (fieldKey === "eta") next.received_date = row.extractedValue;
+      else if (fieldKey === "container_number") next.vehicle_info = row.extractedValue;
+      return next;
+    });
+    setShippingReviewRows((prev) => prev.map((r) => (r.fieldKey === fieldKey ? { ...r, applied: true } : r)));
+  };
 
   const load = useCallback(async () => {
     const token = latest.begin();
@@ -301,6 +347,43 @@ export function GoodsReceivingPage() {
           onChange={(e) => setStatusFilter(e.target.value.toUpperCase())}
           aria-label="Filter by status"
         />
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-border bg-surface-raised p-4 shadow-sm">
+        <FileImportCard
+          title="Extract from shipping document"
+          subtitle="Upload a BL / AWB / packing list. Review fields, then apply into the GRN header — nothing is auto-saved or posted."
+          status={shippingExtract.status}
+          error={shippingExtract.error}
+          onExtract={shippingExtract.extract}
+          onClear={() => {
+            shippingExtract.clear();
+            setShippingReviewRows([]);
+          }}
+        />
+        {shippingExtract.response ? (
+          <ExtractionAlertsBanner alerts={shippingExtract.response.alerts} />
+        ) : null}
+        {shippingReviewRows.length > 0 ? (
+          <AutofillReviewPanel
+            title="Review shipping fields for this GRN"
+            fields={shippingReviewRows}
+            onApply={applyShippingField}
+            onApplyAllHigh={() => {
+              shippingReviewRows
+                .filter((r) => r.confidenceLevel === "high" && !r.applied && !r.skipped && !r.hasConflict)
+                .forEach((r) => applyShippingField(r.fieldKey));
+            }}
+            onSkip={(k) =>
+              setShippingReviewRows((prev) => prev.map((r) => (r.fieldKey === k ? { ...r, skipped: true } : r)))
+            }
+            onResolveConflict={(k, choice: ConflictResolutionChoice) =>
+              setShippingReviewRows((prev) =>
+                prev.map((r) => (r.fieldKey === k ? { ...r, conflictResolution: choice } : r)),
+              )
+            }
+          />
+        ) : null}
       </div>
 
       <form

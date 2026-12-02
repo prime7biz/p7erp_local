@@ -18,28 +18,51 @@ function formatPrice(value: number, currency: string): string {
   return `${value}`;
 }
 
-const comparisonCategories = [
+type PlanCell = boolean | "switch";
+
+const comparisonCategories: {
+  name: string;
+  features: { name: string; starter: PlanCell; growth: PlanCell; enterprise: PlanCell }[];
+}[] = [
   {
-    name: "Core",
+    name: "Always-on core",
     features: [
       { name: "Accounting & Finance", starter: true, growth: true, enterprise: true },
-      { name: "Inventory", starter: true, growth: true, enterprise: true },
+      { name: "Inventory (PO → GRN → stock)", starter: true, growth: true, enterprise: true },
+      { name: "Orders", starter: true, growth: true, enterprise: true },
       { name: "Production & WIP", starter: false, growth: true, enterprise: true },
-      { name: "Merchandising", starter: false, growth: true, enterprise: true },
-      { name: "AI Analytics", starter: false, growth: true, enterprise: true },
+      { name: "Merchandising (styles, BOM, TNA)", starter: false, growth: true, enterprise: true },
+      { name: "Commercial / LC & BTB", starter: false, growth: true, enterprise: true },
+      { name: "HR & Payroll basics", starter: false, growth: true, enterprise: true },
+      { name: "Governed AI assistant", starter: false, growth: true, enterprise: true },
     ],
   },
   {
-    name: "Support",
+    name: "Enabled per company after review",
+    features: [
+      { name: "Material Control hub (rolls/shade)", starter: false, growth: "switch", enterprise: "switch" },
+      { name: "Manufacturing Intelligence", starter: false, growth: "switch", enterprise: "switch" },
+      { name: "Customer / financier portals", starter: false, growth: "switch", enterprise: "switch" },
+      { name: "Inquiry Workbench / dozen costing", starter: false, growth: "switch", enterprise: "switch" },
+      { name: "BD HR enforcement packs", starter: false, growth: "switch", enterprise: "switch" },
+    ],
+  },
+  {
+    name: "Support & access",
     features: [
       { name: "Email Support", starter: true, growth: true, enterprise: true },
-      { name: "Priority Support (24/7)", starter: false, growth: true, enterprise: true },
+      { name: "Priority Support (SLA)", starter: false, growth: true, enterprise: true },
       { name: "Dedicated Account Manager", starter: false, growth: false, enterprise: true },
+      { name: "REST API access", starter: false, growth: true, enterprise: true },
+      { name: "Custom integrations", starter: false, growth: false, enterprise: true },
     ],
   },
 ];
 
-function CellValue({ value }: { value: boolean }) {
+function CellValue({ value }: { value: PlanCell }) {
+  if (value === "switch") {
+    return <span className="text-[11px] font-medium text-status-warning-foreground bg-status-warning-subtle px-1.5 py-0.5 rounded">Switch</span>;
+  }
   return value ? <Check className="w-5 h-5 text-primary mx-auto" /> : <X className="w-4 h-4 text-text-muted mx-auto" />;
 }
 
@@ -144,7 +167,19 @@ export function PricingPage() {
             ))}
           </div>
           <p className="text-center text-sm text-text-secondary mt-8">
-            All plans include HTTPS encryption, role-based access and our published 99.5% monthly uptime target.
+            All plans include HTTPS encryption, role-based access and our published 99.5% monthly uptime target. See{" "}
+            <Link to="/legal/sla" className="text-primary hover:underline">
+              SLA
+            </Link>
+            ,{" "}
+            <Link to="/security" className="text-primary hover:underline">
+              Security
+            </Link>
+            , and{" "}
+            <Link to="/integrations" className="text-primary hover:underline">
+              Integrations &amp; API
+            </Link>
+            .
           </p>
         </div>
       </section>
@@ -154,7 +189,10 @@ export function PricingPage() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
             <h2 className="text-3xl md:text-4xl font-semibold text-text-primary mb-4">Compare Plans in Detail</h2>
-            <p className="text-lg text-text-secondary">See exactly what&apos;s included in each plan.</p>
+            <p className="text-lg text-text-secondary">
+              Always-on modules vs packs enabled per company after go-live review. &quot;Switch&quot; means available, not
+              automatic.
+            </p>
           </div>
           <div className="bg-white rounded-xl border border-border overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
@@ -185,6 +223,30 @@ export function PricingPage() {
               </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Go-live methodology */}
+      <section className="py-16 lg:py-20 bg-white">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <h2 className="text-3xl font-semibold text-text-primary mb-4">2–4 week go-live methodology</h2>
+          <p className="text-text-secondary leading-relaxed mb-6">
+            Typical cutover for a single factory or buying house: week 1 masters and opening balances, week 2 parallel
+            run on orders/stock/vouchers, week 3 training and UAT sign-off, week 4 go-live with hypercare. Timelines
+            depend on data quality and which advanced packs you enable. Read{" "}
+            <Link to="/getting-started" className="text-primary hover:underline">
+              Getting started
+            </Link>
+            ,{" "}
+            <Link to="/how-it-works" className="text-primary hover:underline">
+              How it works
+            </Link>
+            , and{" "}
+            <Link to="/trust-center" className="text-primary hover:underline">
+              Trust Center
+            </Link>
+            .
+          </p>
         </div>
       </section>
 

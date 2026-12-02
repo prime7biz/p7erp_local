@@ -37,4 +37,14 @@ export interface AiAssistantMessageMeta {
   /** "agent" when the AI picked its own read-only tools (tenant flag ai_agent_mode_enabled). */
   mode?: string;
   agent?: { model?: string; steps?: number; tool_calls?: number };
+  /** Set when agent mode could not answer and the standard assistant path was used. */
+  fallback_reason?: string;
+  /** L3 suggestion chips (flag ai_chat_suggestions_v1); confirm runs outside the agent tool loop. */
+  suggestions?: Array<{
+    kind: string;
+    label: string;
+    href?: string;
+    draft_action?: string;
+    note?: string;
+  }>;
 }

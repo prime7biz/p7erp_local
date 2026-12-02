@@ -10,6 +10,8 @@ import {
   tierVisible,
   type FeatureTier,
 } from "./featureTiers";
+import { FEATURE_PRESETS, applyFeaturePreset, type FeaturePreset } from "./featurePresets";
+import { TechnicalKeyDisclosure } from "./TechnicalKeyDisclosure";
 import { FinanceArApDueSourceField } from "../../components/finance/settings/FinanceArApDueSourceField";
 import { AuthorityCutoverPanel } from "@/components/authority/AuthorityCutoverPanel";
 
@@ -61,6 +63,19 @@ export function ConfigurationPage() {
       .catch((e) => setError(e instanceof Error ? e.message : "Failed to load settings"))
       .finally(() => setLoading(false));
   }, []);
+
+  function applyPreset(preset: FeaturePreset) {
+    setFeatureFlags((prev) => applyFeaturePreset(prev, preset));
+    setSuccess(
+      `Applied “${preset.title}” in this form (${preset.enableFlags.length} switches on). Click Save configuration to keep the change.`,
+    );
+    setError("");
+    // Reveal More so the newly enabled advanced switches are visible.
+    if (featureTier === "essential") {
+      setFeatureTier("more");
+      storeTier("more");
+    }
+  }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -225,6 +240,32 @@ export function ConfigurationPage() {
           </p>
         </div>
 
+        <div className="rounded-lg border border-border bg-surface-subtle p-3 space-y-3">
+          <div>
+            <p className="text-sm font-medium text-text-primary">Recommended setup</p>
+            <p className="mt-0.5 text-xs text-text-muted">
+              One click turns on a curated set of existing switches. Other switches stay as they are. Review the list,
+              then click Save configuration below.
+            </p>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {FEATURE_PRESETS.map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                className="rounded-lg border border-border-strong bg-surface-raised px-3 py-2 text-left hover:border-brand-primary/40 hover:bg-brand-primary/5"
+                onClick={() => applyPreset(preset)}
+              >
+                <span className="block text-sm font-medium text-text-primary">{preset.title}</span>
+                <span className="mt-0.5 block text-[11px] text-text-muted">{preset.description}</span>
+                <span className="mt-1 block text-[10px] text-text-muted">
+                  Turns on {preset.enableFlags.length} switch{preset.enableFlags.length === 1 ? "" : "es"}
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="rounded-lg border border-border bg-surface-subtle p-3" hidden={!showTier("more")}>
           <label className="flex items-start gap-3 text-sm text-text-secondary">
             <input
@@ -239,12 +280,13 @@ export function ConfigurationPage() {
               }
             />
             <span>
-              <span className="font-medium text-text-primary">Require master contract for RM procurement</span>
+              <span className="font-medium text-text-primary">Require master sales contract before buying fabric / trims</span>
               <span className="mt-0.5 block text-xs text-text-muted">
-                When enabled, purchase orders and GRNs linked to an order (or BTB LC without a master contract) are
-                blocked until <code className="rounded bg-surface-raised px-1">Order.master_contract_id</code> or BTB →
-                master contract is set. Recommended for bank-financed workflows.
+                When on, purchase orders and goods receipts tied to an order (or a BTB LC without a master contract) are
+                blocked until the order is linked to a master sales contract, or the BTB LC is linked to one. Recommended
+                for bank-financed jobs.
               </span>
+              <TechnicalKeyDisclosure flagKey="require_master_contract_for_rm" />
             </span>
           </label>
         </div>
@@ -327,44 +369,54 @@ export function ConfigurationPage() {
           <p className="text-xs font-medium text-text-primary">Production Control Center (advanced)</p>
           {(
             [
-              [
-                "prod_control_center_v1",
-                "Production Control Center hub (order readiness, floor board, finishing funnel)",
-              ],
-              ["tna_auto_plan_v1", "Calendar-aware TNA re-plan + critical-path slip warnings"],
-              ["mfg_machine_match_v1", "OB vs line machine-content similarity + swap board"],
-              ["cutting_loss_control_v1", "CAD/marker process-loss & 3-way consumption variance"],
-              ["floor_live_monitor_v1", "Live hourly sewing + DHU / RFT floor board"],
-              ["finishing_stage_wip_v1", "Finishing & packing stage-by-stage WIP ledger"],
+              {
+                key: "prod_control_center_v1",
+                title: "Production Control Center hub",
+                help: "Order readiness, sewing floor board and finishing funnel in one place. Off by default.",
+              },
+              {
+                key: "tna_auto_plan_v1",
+                title: "Smart TNA re-planning",
+                help: "Rebuilds the follow-up calendar from working days and warns when the critical path slips. Off by default.",
+              },
+              {
+                key: "mfg_machine_match_v1",
+                title: "Machine match & line swap board",
+                help: "Compares the operation bulletin to each line’s machines and suggests swaps. Needs Production Control Center or Manufacturing Intelligence + Integrated Planning. Plan-swap still needs Integrated Planning. Off by default.",
+              },
+              {
+                key: "cutting_loss_control_v1",
+                title: "Cutting loss control",
+                help: "Tracks CAD/marker process loss and compares planned vs actual fabric use. Off by default.",
+              },
+              {
+                key: "floor_live_monitor_v1",
+                title: "Live sewing floor board",
+                help: "Hourly output plus defect (DHU) and right-first-time (RFT) on the floor board. Off by default.",
+              },
+              {
+                key: "finishing_stage_wip_v1",
+                title: "Finishing & packing WIP by stage",
+                help: "Stage-by-stage work-in-progress ledger for finishing and packing. Off by default.",
+              },
             ] as const
-          ).map(([key, label]) => (
-            <label key={key} className="flex items-start gap-3 text-sm text-text-secondary">
+          ).map((item) => (
+            <label key={item.key} className="flex items-start gap-3 text-sm text-text-secondary">
               <input
                 type="checkbox"
                 className="mt-1 rounded border-border-strong"
-                checked={featureFlags[key] === true}
+                checked={featureFlags[item.key] === true}
                 onChange={(e) =>
                   setFeatureFlags((prev) => ({
                     ...prev,
-                    [key]: e.target.checked,
+                    [item.key]: e.target.checked,
                   }))
                 }
               />
               <span>
-                <span className="font-medium text-text-primary">{label}</span>
-                <span className="mt-0.5 block text-xs text-text-muted">
-                  {key === "mfg_machine_match_v1" ? (
-                    <>
-                      Off by default. Read-only match APIs work when this flag is on{" "}
-                      <strong>and</strong> either <strong>Production Control Center</strong>{" "}
-                      (<code className="text-[10px]">prod_control_center_v1</code>) or Manufacturing
-                      Intelligence + Integrated Planning are on. Plan-swap still needs Integrated
-                      Planning.
-                    </>
-                  ) : (
-                    <>Off by default. Turn on only after local smoke tests for this tenant.</>
-                  )}
-                </span>
+                <span className="font-medium text-text-primary">{item.title}</span>
+                <span className="mt-0.5 block text-xs text-text-muted">{item.help}</span>
+                <TechnicalKeyDisclosure flagKey={item.key} />
               </span>
             </label>
           ))}
@@ -447,6 +499,53 @@ export function ConfigurationPage() {
             <input
               type="checkbox"
               className="mt-1 rounded border-border-strong"
+              checked={featureFlags.structured_tech_pack_v1 === true}
+              onChange={(e) =>
+                setFeatureFlags((prev) => ({
+                  ...prev,
+                  structured_tech_pack_v1: e.target.checked,
+                }))
+              }
+            />
+            <span>
+              <span className="font-medium text-text-primary">Enable structured Tech Pack</span>
+              <span className="mt-0.5 block text-xs text-text-muted">
+                When checked, Merchandising can author versioned style tech packs (POM measurements, construction
+                notes, attachment metadata) and export a multi-section PDF. Off by default.
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div className="rounded-lg border border-border bg-surface-subtle p-3" hidden={!showTier("more")}>
+          <label className="flex items-start gap-3 text-sm text-text-secondary">
+            <input
+              type="checkbox"
+              className="mt-1 rounded border-border-strong"
+              checked={featureFlags.outbound_webhooks_v1 === true}
+              onChange={(e) =>
+                setFeatureFlags((prev) => ({
+                  ...prev,
+                  outbound_webhooks_v1: e.target.checked,
+                }))
+              }
+            />
+            <span>
+              <span className="font-medium text-text-primary">Enable outbound webhooks</span>
+              <span className="mt-0.5 block text-xs text-text-muted">
+                When checked, Settings → Outbound webhooks can register HTTPS endpoints that receive HMAC-signed
+                events (order confirmed, BOM frozen, PO issued, GRN posted, voucher posted, shipment dispatched).
+                Off by default.
+              </span>
+            </span>
+          </label>
+        </div>
+
+        <div className="rounded-lg border border-border bg-surface-subtle p-3" hidden={!showTier("more")}>
+          <label className="flex items-start gap-3 text-sm text-text-secondary">
+            <input
+              type="checkbox"
+              className="mt-1 rounded border-border-strong"
               checked={featureFlags.material_control_hub_v1 === true}
               onChange={(e) =>
                 setFeatureFlags((prev) => ({
@@ -469,32 +568,65 @@ export function ConfigurationPage() {
           <p className="text-xs font-medium text-text-primary">Raw material control (advanced)</p>
           {(
             [
-              ["material_inbound_v2", "Style tags, Reuse-Before-Buy & BTB soft warn (Phase 2A)"],
-              ["material_alloc_ud_v1", "FIFO-layer allocation & UD event ledger (Phase 2B)"],
-              ["material_conversion_v1", "Leftover return + Gate/Challan class chain (Phase 4)"],
-              ["material_physical_v1", "Physical count + job-work bond transfer + principal claim (Phase 5)"],
-              ["material_returns_v1", "RTV / exchange documents (Phase 6)"],
-              ["material_budget_plan_v1", "Budget plan, leak watchlist & rolls/shade (Phase 7)"],
-              ["material_landed_cost_v1", "Landed cost lite onto GRN FIFO layers (Phase 7 sub)"],
-              [
-                "material_commitment_block_v1",
-                "Hard BTB/MSC commitment blocks (Phase 8 — use only after live sign-off)",
-              ],
+              {
+                key: "material_inbound_v2",
+                title: "Style tags, reuse-before-buy & soft BTB warnings",
+                help: "Warns before buying when stock can be reused, and soft-warns on BTB cover.",
+              },
+              {
+                key: "material_alloc_ud_v1",
+                title: "Allocate stock layers & UD event log",
+                help: "Assigns FIFO stock layers to styles/orders and records bond/UD material events.",
+              },
+              {
+                key: "material_conversion_v1",
+                title: "Leftover return & gate/challan class chain",
+                help: "Return leftover rolls and enforce gate-pass / challan classification steps.",
+              },
+              {
+                key: "material_physical_v1",
+                title: "Physical count & job-work bond transfer",
+                help: "Physical inventory counts, bond transfers for job work, and principal claims.",
+              },
+              {
+                key: "material_returns_v1",
+                title: "Return to vendor / exchange documents",
+                help: "RTV and exchange documents for defective or excess material.",
+              },
+              {
+                key: "material_budget_plan_v1",
+                title: "Material budget, leak watchlist & roll shade",
+                help: "Budget plans, leak watchlists, and roll/shade tracking.",
+              },
+              {
+                key: "material_landed_cost_v1",
+                title: "Landed cost on goods receipts",
+                help: "Spreads freight and duty onto GRN stock cost layers.",
+              },
+              {
+                key: "material_commitment_block_v1",
+                title: "Hard BTB / master-contract commitment blocks",
+                help: "Blocks buying when BTB or master-contract commitment is over the limit. Use only after live sign-off.",
+              },
             ] as const
-          ).map(([key, label]) => (
-            <label key={key} className="flex items-start gap-3 text-sm text-text-secondary">
+          ).map((item) => (
+            <label key={item.key} className="flex items-start gap-3 text-sm text-text-secondary">
               <input
                 type="checkbox"
                 className="mt-1 rounded border-border-strong"
-                checked={featureFlags[key] === true}
+                checked={featureFlags[item.key] === true}
                 onChange={(e) =>
                   setFeatureFlags((prev) => ({
                     ...prev,
-                    [key]: e.target.checked,
+                    [item.key]: e.target.checked,
                   }))
                 }
               />
-              <span className="text-xs">{label}</span>
+              <span>
+                <span className="font-medium text-text-primary">{item.title}</span>
+                <span className="mt-0.5 block text-xs text-text-muted">{item.help}</span>
+                <TechnicalKeyDisclosure flagKey={item.key} />
+              </span>
             </label>
           ))}
         </div>
@@ -594,6 +726,7 @@ export function ConfigurationPage() {
               <span>
                 <span className="font-medium text-text-primary">{f.title}</span>
                 <span className="mt-0.5 block text-xs text-text-muted">{f.help}</span>
+                <TechnicalKeyDisclosure flagKey={f.key} />
               </span>
             </label>
           ))}
@@ -863,24 +996,25 @@ export function ConfigurationPage() {
               <span>
                 <span className="font-medium text-text-primary">{title}</span>
                 <span className="mt-0.5 block text-xs text-text-muted">{desc} Off by default.</span>
+                <TechnicalKeyDisclosure flagKey={key} />
               </span>
             </label>
           ))}
         </div>
 
         <div className="rounded-lg border border-border bg-surface-subtle p-3 space-y-3" hidden={!showTier("all")}>
-          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Sprint 5 — TDS & statutory payroll</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">Tax deducted at source & statutory payroll</p>
           {(
             [
               [
                 "tds_system_enabled",
-                "TDS system",
+                "Tax deducted at source (TDS)",
                 "TDS sections, deductions, Form 26Q/24Q reports, and party TDS assignment.",
               ],
               [
                 "statutory_payroll_enabled",
-                "Statutory payroll",
-                "PF, ESI, PT auto-calculation on payroll runs and statutory config screen.",
+                "Statutory payroll (PF / ESI / PT)",
+                "Auto-calculate provident fund, ESI and professional tax on payroll runs.",
               ],
             ] as const
           ).map(([key, title, desc]) => (
@@ -899,6 +1033,7 @@ export function ConfigurationPage() {
               <span>
                 <span className="font-medium text-text-primary">{title}</span>
                 <span className="mt-0.5 block text-xs text-text-muted">{desc} Off by default.</span>
+                <TechnicalKeyDisclosure flagKey={key} />
               </span>
             </label>
           ))}
@@ -916,22 +1051,22 @@ export function ConfigurationPage() {
               [
                 "require_order_id_on_shop_floor",
                 "Require order on shop floor",
-                "Hourly production upsert must include order_id (recommended for OTD tracking).",
+                "Hourly production entries must name an order (recommended for on-time delivery tracking).",
               ],
               [
                 "line_allocation_confirm_enabled",
-                "Line allocation → TNA sync",
-                "When firm line booking is confirmed, sync related TNA milestones (also needs TNA event sync).",
+                "Confirm line booking updates TNA",
+                "When a firm sewing-line booking is confirmed, related follow-up milestones update (also needs TNA event sync).",
               ],
               [
                 "sample_approval_gates_for_po",
-                "Sample approvals gate BOM→PO",
-                "Block generate PO from BOM until lab-dip / PP / bulk fabric approval TNA steps are done.",
+                "Sample approvals before purchase orders",
+                "Block Generate POs from BOM until lab-dip / PP / bulk fabric approval steps are done.",
               ],
               [
                 "capa_blocks_challan",
-                "Open CAPA blocks challan",
-                "Refuse delivery challan POST while the order has open manufacturing CAPA records.",
+                "Open quality CAPA blocks delivery challan",
+                "Refuse a delivery challan while the order still has open manufacturing CAPA records.",
               ],
               [
                 "order_color_size_matrix_enabled",
@@ -983,21 +1118,6 @@ export function ConfigurationPage() {
                 "HR Eid / festival bonus",
                 "HR → Allowances & bonuses: company festival bonus (percentage of basic for employees with one year of service), approved before payroll.",
               ],
-              [
-                "ai_exception_agents_enabled",
-                "AI exception agents",
-                "AI Tools → Exception agents: finds overdue TNA actions, expiring LCs and BOM materials not on PO, plus an owner brief. Nothing is sent until a manager confirms.",
-              ],
-              [
-                "ai_dashboard_cards_enabled",
-                "Ask-a-metric dashboard cards",
-                "Type a question on the dashboard (e.g. “late orders”) and pin the answer as a card. Answers come only from a fixed list of figures.",
-              ],
-              [
-                "ai_agent_mode_enabled",
-                "AI assistant agent mode",
-                "The AI assistant looks things up across orders, stock, production, finance and HR (read-only, only what each user may see) and remembers the chat. Needs AI_AGENT_MODEL on the server; it never changes data.",
-              ],
             ] as const
           ).map(([key, title, help]) => (
             <label key={key} className="flex items-start gap-3 text-sm text-text-secondary">
@@ -1015,6 +1135,172 @@ export function ConfigurationPage() {
               <span>
                 <span className="font-medium text-text-primary">{title}</span>
                 <span className="mt-0.5 block text-xs text-text-muted">{help}</span>
+                <TechnicalKeyDisclosure flagKey={key} />
+              </span>
+            </label>
+          ))}
+        </div>
+
+        <div className="rounded-lg border border-border bg-surface-subtle p-3 space-y-3" hidden={!showTier("more")}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-text-muted">AI &amp; Intelligence</p>
+          <p className="text-xs text-text-muted">
+            Pilot one company at a time. Follow the AI pilot checklist in Help &amp; Tutorials / docs.
+            AI never auto-posts vouchers, goods receipts, payroll, or LC amounts.
+          </p>
+          {(
+            [
+              [
+                "voucher_entry_assist_enabled",
+                "Voucher entry assistant",
+                "Hints on voucher create/edit/detail (account suggestions and narration help). Default on unless you turn this off. Never posts for you.",
+              ],
+              [
+                "ai_exception_agents_enabled",
+                "AI exception agents",
+                "AI Tools → Exception agents: finds overdue TNA actions, expiring LCs and BOM materials not on PO, plus an owner brief. Numbers come from ERP rules; nothing is emailed or assigned until a manager confirms.",
+              ],
+              [
+                "ai_dashboard_cards_enabled",
+                "Ask-a-metric dashboard cards",
+                "Type a question on the dashboard (e.g. “late orders”) and pin the answer as a card. Answers come only from a fixed list of ERP figures — not free-form AI guesses.",
+              ],
+              [
+                "ai_agent_mode_enabled",
+                "AI assistant agent mode",
+                "Smarter Ask AI (✦ drawer, Ctrl+K Ask AI, PO/BTB Ask AI chips): looks up orders, stock, production, finance and HR with read-only tools, only what each user may see. Needs AI_AGENT_MODEL on the server; never posts or edits data.",
+              ],
+              [
+                "ai_untrusted_tool_data_v1",
+                "AI assistant data hardening",
+                "Before the AI assistant reads ERP data, it hides bank, identity, salary and payslip fields inside tool results and removes chat control text. Turn on with agent mode; users with permission still see these fields in the ERP screens.",
+              ],
+              [
+                "ai_agent_budget_charge_v1",
+                "AI assistant counts toward monthly AI budget",
+                "Adds each assistant agent run's token cost (including failed timeouts/step limits that already spent tokens) to the company's monthly AI budget. When the monthly cap is reached, new agent answers stop and the older keyword answers are used instead. Off = agent usage is only recorded for reports.",
+              ],
+              [
+                "completion_forecast_v1",
+                "Production completion forecast",
+                "Estimates when each line plan and order will finish, from the last two weeks of real daily output, and warns when that is after the shipment date. Read-only: it changes no plan, order or stock. Shows nothing until a line has at least 3 days of output.",
+              ],
+              [
+                "ai_chat_suggestions_v1",
+                "AI chat suggestion chips",
+                "After an agent answer, show short next-step links (open a record, browse Tutorials, or open Automation to propose a draft). Chat still cannot post or approve; drafts need a separate confirm.",
+              ],
+              [
+                "ai_chat_response_cache_v1",
+                "AI chat response cache",
+                "Reuse the same natural-language rewrite for an identical draft answer for a short time (Redis when available). Saves model calls. Does not cache agent multi-tool answers. Turn off if answers must always be freshly regenerated.",
+              ],
+              [
+                "ai_chat_streaming_v1",
+                "AI chat streaming",
+                "After the assistant finishes, send the answer in small chunks so the drawer feels faster. Uses the same secure chat path; does not change what is saved.",
+              ],
+              [
+                "ai_tenant_knowledge_upload_v1",
+                "Tenant knowledge upload",
+                "Let admins paste or upload company SOPs (.txt/.md/.pdf) into AI Tools so Document Q&A can search them. Only your company can see them. Off by default. Uploads are virus-scanned when HR_CLAMAV_HOST is set; embedding runs in the background.",
+              ],
+              [
+                "ai_unified_tool_registry_v1",
+                "Unified AI tool registry (MCP)",
+                "MCP write tools (inquiry, voucher, GRN preview) must match the shared ErpToolSpec list. Off = older dual maps. Does not enable real posting by itself.",
+              ],
+              [
+                "ai_l4_draft_inquiry_v1",
+                "AI L4 draft inquiry commit",
+                "When on, approving an AI sales-inquiry draft can save a real DRAFT inquiry (needs style + customer). Off = simulation only. Never posts vouchers or receives stock. Keep off until you have tested approvals.",
+              ],
+              [
+                "ai_unified_approvals_enabled",
+                "Unified AI approvals inbox",
+                "AI Tools → Automation → Approvals: one pending list for draft artifacts, governance proposals, and draft actions. Off by default; existing Drafts and Governance tabs stay available either way. Draft actions still need Confirm on the Drafts tab.",
+              ],
+              [
+                "ai_scorecard_nightly_v1",
+                "Nightly scorecard digest",
+                "Once a day, managers get an in-app note when supplier OTD/QC or (if Buyer AR is on) buyer overdue risk looks high. Off by default. Read-only — no vouchers, stock, or payroll changes.",
+              ],
+              [
+                "btb_cash_coverage_v1",
+                "BTB cash coverage alert",
+                "Raises an alert when a back-to-back LC payment falls in a week where projected cash goes below zero. Off by default. Also needs Manufacturing Intelligence and its cash forecast switch. Advisory only — no payments or vouchers.",
+              ],
+              [
+                "order_risk_score_enabled",
+                "Order risk score & TNA heatmap",
+                "Merch control tower: a ranked list of open orders most at risk (overdue TNA milestones and time to delivery), with reasons, plus an overdue TNA heatmap. Off by default. Advisory only.",
+              ],
+              [
+                "start_readiness_alerts_enabled",
+                "Material start readiness",
+                "Checks each line plan starting within 14 days for material coverage and raises a short-before-start alert. Off by default. Advisory only.",
+              ],
+              [
+                "daily_executive_brief_v1",
+                "Daily executive brief",
+                "Dashboard AI: a short daily briefing built from counts only. Each bullet links to the detail screen. Off by default. Read-only.",
+              ],
+              [
+                "daily_brief_llm_v1",
+                "Daily brief AI wording (optional)",
+                "Only with the daily executive brief on. Rewords the briefing only when every number still matches the counts. Off by default.",
+              ],
+              [
+                "dead_stock_actions_v1",
+                "Dead-stock action list",
+                "Inventory → Stock aging: advisory list of old unused batches. Suggestions only — no stock or GL changes.",
+              ],
+              [
+                "ai_prediction_log_v1",
+                "AI prediction log",
+                "Store daily delivery-forecast snapshots for accuracy tracking. Off by default. Does not change live forecast screens.",
+              ],
+              [
+                "buyer_ar_scorecard_v1",
+                "Buyer AR scorecard",
+                "Finance → Reports → Buyer AR Scorecard: ranks buyers by overdue receivable share. Off by default.",
+              ],
+              [
+                "crew_gap_ot_v1",
+                "Crew gap & OT advisory",
+                "HR → Manpower → Crew gap & OT: planned vs present plus advisory OT hours. Hours only — no payroll money. Off by default.",
+              ],
+              [
+                "trade_document_extract_v1",
+                "Trade document AI extract (suggestions)",
+                "After a trade document upload, optionally suggest field values from the file. Off by default. Suggestions only — never auto-fills stages or commits documents.",
+              ],
+              [
+                "customer_portal_ai_qa_v1",
+                "Customer portal AI Q&A",
+                "Customer portal: short answers over buyer-safe order/shipment data only. Off by default. Needs the customer portal on. Never shows other buyers' data or internal costs.",
+              ],
+            ] as const
+          ).map(([key, title, help]) => (
+            <label key={key} className="flex items-start gap-3 text-sm text-text-secondary">
+              <input
+                type="checkbox"
+                className="mt-1 rounded border-border-strong"
+                checked={
+                  key === "voucher_entry_assist_enabled"
+                    ? featureFlags[key] !== false
+                    : featureFlags[key] === true
+                }
+                onChange={(e) =>
+                  setFeatureFlags((prev) => ({
+                    ...prev,
+                    [key]: e.target.checked,
+                  }))
+                }
+              />
+              <span>
+                <span className="font-medium text-text-primary">{title}</span>
+                <span className="mt-0.5 block text-xs text-text-muted">{help}</span>
+                <TechnicalKeyDisclosure flagKey={key} />
               </span>
             </label>
           ))}
@@ -1433,6 +1719,26 @@ export function ConfigurationPage() {
             <input
               type="checkbox"
               className="mt-1 rounded border-border-strong"
+              checked={featureFlags.hr_month_end_attendance_override_v1 === true}
+              onChange={(e) =>
+                setFeatureFlags((prev) => ({
+                  ...prev,
+                  hr_month_end_attendance_override_v1: e.target.checked,
+                }))
+              }
+            />
+            <span>
+              <span className="font-medium text-text-primary">Month-end attendance override</span>
+              <span className="mt-0.5 block text-xs text-text-muted">
+                Disaster recovery: per-period sheet to override absent days and OT for payroll. Needs
+                user_authority_classes_v1 for Class 3→2→1 workflow when that flag is on. Off by default.
+              </span>
+            </span>
+          </label>
+          <label className="flex items-start gap-3 text-sm text-text-secondary">
+            <input
+              type="checkbox"
+              className="mt-1 rounded border-border-strong"
               checked={featureFlags.hr_employee_change_approval === true}
               onChange={(e) =>
                 setFeatureFlags((prev) => ({
@@ -1622,6 +1928,7 @@ export function ConfigurationPage() {
               <span>
                 <span className="font-medium text-text-primary">{title}</span>
                 <span className="mt-0.5 block text-xs text-text-muted">{help}</span>
+                <TechnicalKeyDisclosure flagKey={key} />
               </span>
             </label>
           ))}

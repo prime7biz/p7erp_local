@@ -157,3 +157,114 @@ async def openrouter_generate_text(
     ctx = {"feature": log_feature} if log_feature else {}
     messages: list[dict[str, Any]] = [{"role": "user", "content": prompt.strip()[:120000]}]
     return await openrouter_chat_completion(messages=messages, temperature=temperature, log_context=ctx)
+
+
+def parse_openrouter_stream_delta(data_line: str) -> str | None:
+    """P2-11: extract one content delta from an OpenAI-compatible SSE ``data:`` payload.
+
+    Returns ``None`` for keep-alives, ``[DONE]``, malformed JSON, or empty deltas.
+    Does not call the network — used by the stream helper and unit tests.
+    """
+    import json
+
+    raw = (data_line or "").strip()
+    if raw.startswith("data:"):
+        raw = raw[5:].strip()
+    if not raw or raw == "[DONE]":
+        return None
+    try:
+        payload = json.loads(raw)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    choices = payload.get("choices") or []
+    if not choices or not isinstance(choices, list):
+        return None
+    first = choices[0] if isinstance(choices[0], dict) else {}
+    delta = first.get("delta") if isinstance(first, dict) else None
+    if not isinstance(delta, dict):
+        return None
+    content = delta.get("content")
+    if content is None:
+        return None
+    text = str(content)
+    return text if text else None
+
+
+async def openrouter_chat_completion_stream(
+    *,
+    messages: list[dict[str, Any]],
+    temperature: float = 0.2,
+    max_tokens: int | None = None,
+    model_override: str | None = None,
+    log_context: dict[str, Any] | None = None,
+):
+    """P2-11: yield content deltas from OpenRouter with ``stream=True``.
+
+    Building block for true token streaming. Chat SSE still finishes ``process_prompt``
+    then chunks unless a caller consumes this generator. Fail closed when not configured.
+    """
+    s = get_settings()
+    api_key = (s.openrouter_api_key or "").strip()
+    model = (model_override or s.openrouter_model or "").strip()
+    base = (s.openrouter_base_url or "https://openrouter.ai/api/v1").strip().rstrip("/")
+    if not api_key or not model:
+        return
+
+    url = f"{base}/chat/completions"
+    timeout = float(max(15, s.ai_timeout_chat_seconds + 15))
+    headers: dict[str, str] = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "Accept": "text/event-stream",
+    }
+    site = (s.openrouter_site_url or s.frontend_url or "").strip()
+    if site:
+        headers["HTTP-Referer"] = site
+    title = (s.openrouter_app_name or "P7 ERP").strip()
+    if title:
+        headers["X-Title"] = title
+
+    if max_tokens is None:
+        max_tokens = max(256, min(32_000, int(getattr(s, "ai_max_tokens_per_request", 4096) or 4096)))
+
+    body: dict[str, Any] = {
+        "model": model,
+        "temperature": temperature,
+        "max_tokens": max_tokens,
+        "messages": messages,
+        "stream": True,
+    }
+    t0 = time.perf_counter()
+    try:
+        client = get_shared_async_client("openrouter", timeout=timeout)
+        async with client.stream("POST", url, json=body, headers=headers) as resp:
+            resp.raise_for_status()
+            async for line in resp.aiter_lines():
+                delta = parse_openrouter_stream_delta(line)
+                if delta:
+                    yield delta
+    except Exception as exc:
+        latency_ms = int((time.perf_counter() - t0) * 1000)
+        logger.warning(
+            "openrouter_stream_failed",
+            extra={
+                "model": model,
+                "latency_ms": latency_ms,
+                "exc_type": type(exc).__name__,
+                **(log_context or {}),
+            },
+        )
+        return
+
+    latency_ms = int((time.perf_counter() - t0) * 1000)
+    logger.info(
+        "openrouter_chat_completion_stream",
+        extra={
+            "model": model,
+            "latency_ms": latency_ms,
+            "stream": True,
+            **(log_context or {}),
+        },
+    )

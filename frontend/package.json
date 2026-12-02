@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "tsx scripts/generate-sitemap.ts && tsx scripts/generate-tutorial-help-index.ts",
+    "prebuild": "tsx scripts/generate-sitemap.ts && tsx scripts/generate-tutorial-help-index.ts && tsx scripts/generate-tutorial-catalog-for-ai.ts",
     "generate:help-index": "tsx scripts/generate-tutorial-help-index.ts",
+    "generate:ai-tutorial-catalog": "tsx scripts/generate-tutorial-catalog-for-ai.ts",
     "validate:sitemap": "node scripts/validate-sitemap.mjs",
     "build": "tsc -b && vite build && vite build --ssr src/prerender/entryServer.tsx --outDir dist-ssr && tsx scripts/inject-static-route-html.ts",
     "verify:seo": "node scripts/verify-seo-build.mjs",

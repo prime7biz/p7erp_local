@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from types import SimpleNamespace
 from typing import Any, Awaitable, Callable
 
 from fastapi import HTTPException
@@ -21,6 +22,7 @@ from app.common.tenant_feature_keys import (
     is_finance_budget_analytics_v2_enabled,
     is_finance_control_tower_v2_enabled,
     is_finance_statements_v2_enabled,
+    is_mgmt_performance_v1_enabled,
 )
 from app.models import Tenant
 from app.modules.finance.ai_insights.constants import (
@@ -393,6 +395,106 @@ def extract_control_tower(resp: Any) -> list[MetricSpec]:
     return specs
 
 
+def _mp_dec(value: Any) -> Decimal:
+    if value is None or value == "":
+        return ZERO
+    return Decimal(str(value))
+
+
+def extract_mgmt_performance(resp: Any) -> list[MetricSpec]:
+    """Company Overview summary only (posted profit + estimates + budget status). Never mixes value classes in one fact."""
+    profit = getattr(resp, "accounting_profit", None) or {}
+    fg = getattr(resp, "fg_contribution", None) or {}
+    opex = getattr(resp, "opex", None) or {}
+    forecast = getattr(resp, "forecast_result", None) or {}
+    targets = getattr(resp, "targets", None) or {}
+    counts = getattr(resp, "budget_status_counts", None) or {}
+    specs = [
+        MetricSpec(
+            "mp_accounting_nett",
+            "Accounting nett profit (loss is negative; posted vouchers only)",
+            "currency",
+            _mp_dec(profit.get("nett_result")),
+            "headline",
+        ),
+        MetricSpec(
+            "mp_accounting_gross",
+            "Accounting gross profit (loss is negative; posted vouchers only)",
+            "currency",
+            _mp_dec(profit.get("gross_result")),
+            "headline",
+        ),
+        MetricSpec(
+            "mp_fg_net_contribution",
+            "Finished-goods net contribution (estimate, not posted)",
+            "currency",
+            _mp_dec(fg.get("net_contribution")),
+            "headline",
+        ),
+        MetricSpec(
+            "mp_fg_contribution_pct",
+            "Finished-goods contribution margin (estimate)",
+            "percent",
+            _mp_dec(fg.get("contribution_pct")),
+            "margin",
+        ),
+        MetricSpec(
+            "mp_forecast_so_far",
+            "Forecast period result so far (estimate)",
+            "currency",
+            _mp_dec(forecast.get("so_far")),
+            "headline",
+        ),
+        MetricSpec(
+            "mp_forecast_with_pipeline",
+            "Forecast result with confirmed pipeline (estimate)",
+            "currency",
+            _mp_dec(forecast.get("with_pipeline")),
+        ),
+        MetricSpec("mp_opex_forecast", "Operating expense forecast", "currency", _mp_dec(opex.get("forecast")), "cost"),
+        MetricSpec("mp_opex_budget", "Operating expense budget", "currency", _mp_dec(opex.get("budget"))),
+        MetricSpec("mp_opex_actual", "Operating expense posted so far", "currency", _mp_dec(opex.get("actual"))),
+        MetricSpec(
+            "mp_budget_failed",
+            "Budget lines failed (over budget)",
+            "count",
+            Decimal(int(counts.get("FAILED") or 0)),
+            "alert",
+            severity="high",
+        ),
+        MetricSpec(
+            "mp_budget_at_risk",
+            "Budget lines at risk",
+            "count",
+            Decimal(int(counts.get("AT_RISK") or 0)),
+            "alert",
+            severity="medium",
+        ),
+        MetricSpec(
+            "mp_budget_warning",
+            "Budget lines near limit",
+            "count",
+            Decimal(int(counts.get("WARNING") or 0)),
+            "alert",
+            severity="low",
+        ),
+        MetricSpec("mp_break_even_value", "Break-even sales value", "currency", _mp_dec(targets.get("break_even_value"))),
+        MetricSpec(
+            "mp_remaining_production_value",
+            "Production value still needed",
+            "currency",
+            _mp_dec(targets.get("remaining_production_value")),
+        ),
+        MetricSpec(
+            "mp_marketing_gap_value",
+            "New confirmed orders still needed (value)",
+            "currency",
+            _mp_dec(targets.get("marketing_gap_value")),
+        ),
+    ]
+    return specs
+
+
 # ---- fetchers --------------------------------------------------------------------------------------------
 def _fy_label(tenant: Tenant, fy: int) -> str:
     return fiscal_year_label(fy, fy_start_month(tenant.feature_flags))
@@ -442,6 +544,28 @@ async def _f_control(db, tenant, p: Periods, prev: bool):
     return await build_control_tower(db, tenant, as_of=p.cur_to, severity="all")
 
 
+async def _f_mgmt(db, tenant, p: Periods, prev: bool):
+    """Company-scope Overview summary for the commentary period (comparison is ignored — see NO_COMPARISON_REPORTS)."""
+    from app.modules.finance.mgmt_performance.access import ViewerScope
+    from app.modules.finance.mgmt_performance.periods import Period as MpPeriod
+    from app.modules.finance.mgmt_performance.summary_service import build_summary
+
+    start, end = (p.prev_from, p.prev_to) if prev else (p.cur_from, p.cur_to)
+    assert start is not None and end is not None
+    period = MpPeriod(
+        kind="range",
+        label=f"{start.isoformat()} to {end.isoformat()}",
+        start=start,
+        end=end,
+        today=p.today,
+        fy_start_month=fy_start_month(tenant.feature_flags),
+    )
+    # Caller must already have asserted company view; cost-centre owners never reach this path.
+    scope = ViewerScope(company=True, cost_center_ids=frozenset(), payroll_visible=True, is_manager=True)
+    data = await build_summary(db, tenant, period, scope)
+    return SimpleNamespace(**data, data_as_of=datetime.utcnow())
+
+
 REPORT_TABLE: dict[str, tuple[Fetcher, Callable[[Any], list[MetricSpec]]]] = {
     "trial_balance": (_f_tb, extract_trial_balance),
     "balance_sheet": (_f_bs, extract_balance_sheet),
@@ -452,8 +576,9 @@ REPORT_TABLE: dict[str, tuple[Fetcher, Callable[[Any], list[MetricSpec]]]] = {
     "budget_analytics": (_f_budget, extract_budget),
     "expense_analysis": (_f_expense, extract_expense),
     "control_tower": (_f_control, extract_control_tower),
+    "mgmt_performance": (_f_mgmt, extract_mgmt_performance),
 }
-NO_COMPARISON_REPORTS = frozenset({"control_tower"})
+NO_COMPARISON_REPORTS = frozenset({"control_tower", "mgmt_performance"})
 
 # Commentary on a report is only available while the report's own API is switched on (same flag, same 404).
 REPORT_FLAG: dict[str, Callable[[Any], bool]] = {
@@ -466,6 +591,7 @@ REPORT_FLAG: dict[str, Callable[[Any], bool]] = {
     "budget_analytics": is_finance_budget_analytics_v2_enabled,
     "expense_analysis": is_finance_budget_analytics_v2_enabled,
     "control_tower": is_finance_control_tower_v2_enabled,
+    "mgmt_performance": is_mgmt_performance_v1_enabled,
 }
 
 
@@ -491,7 +617,7 @@ async def build_report_facts(db: Any, tenant: Tenant, report: str, periods: Peri
     previous_specs: list[MetricSpec] | None = None
     comparison_label = periods.comparison_label
     if periods.has_prev and report in NO_COMPARISON_REPORTS:
-        notes.append("This report is a point-in-time check; no comparison was applied.")
+        notes.append("This report does not support period comparison; only the selected period is described.")
         comparison_label = None
     elif periods.has_prev:
         try:

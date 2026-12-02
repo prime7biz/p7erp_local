@@ -9,6 +9,8 @@ import { CapacityHeatmap } from "@/components/production/planning/CapacityHeatma
 import { ChainStatusPills } from "@/components/production/planning/ChainStatusPills";
 import { PredictiveManufacturingCard } from "@/components/production/planning/PredictiveManufacturingCard";
 import { ReadinessDetailPanel } from "@/components/production/planning/ReadinessDetailPanel";
+import { CompletionForecastCard } from "@/components/production/planning/CompletionForecastCard";
+import { StartReadinessCard } from "@/components/production/planning/StartReadinessCard";
 import { useAIPlanningInsights } from "@/hooks/useAIPlanningInsights";
 import { useProductionPipeline, type PipelineViewMode } from "@/hooks/useProductionPipeline";
 import type { CustomerApprovalChain, MaterialReadinessChain, PipelineOrderRow } from "@/types/productionPlanning";
@@ -335,6 +337,8 @@ export function ProductionPlanningPage() {
       {tab === "pipeline" ? (
         <>
           <AIInsightsBar summary={summary} loading={aiLoading} onRefresh={() => void refreshAi()} />
+          <StartReadinessCard />
+          <CompletionForecastCard />
           <PredictiveManufacturingCard />
 
           <div className="rounded-xl border border-border bg-surface-raised p-4">

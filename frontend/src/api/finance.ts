@@ -12,6 +12,7 @@ import type {
   AccountGroupResponse,
   AccountingPeriodCreate,
   AccountingPeriodResponse,
+  PeriodCloseReadinessResponse,
   AdvancedVoucherTypeRow,
   AdvancedVoucherTypesResponse,
   BankAccountCreate,
@@ -29,6 +30,7 @@ import type {
   BillWiseAgingReport,
   BillWiseOutstandingReport,
   BillsAgingResponse,
+  BuyerArScorecardResponse,
   BudgetCreate,
   BudgetResponse,
   BudgetVsActualResponse,
@@ -748,6 +750,18 @@ export const financeApi = {
     return request<BillsAgingResponse>(`/api/v1/finance/bills/aging${suffix}`);
   },
 
+  /** P2-5: buyer AR overdue scorecard (flag buyer_ar_scorecard_v1). Not classic DSO. */
+  async getBuyerArScorecard(params?: {
+    as_of_date?: string;
+    limit?: number;
+  }): Promise<BuyerArScorecardResponse> {
+    const q = new URLSearchParams();
+    if (params?.as_of_date) q.set("as_of_date", params.as_of_date);
+    if (params?.limit != null) q.set("limit", String(params.limit));
+    const suffix = q.toString() ? `?${q.toString()}` : "";
+    return request<BuyerArScorecardResponse>(`/api/v1/finance/buyer-ar-scorecard${suffix}`);
+  },
+
   // --- Party ledger (bill-wise AR/AP) ---
   async listPartyLedgers(params?: {
     party_type?: string;
@@ -1120,6 +1134,29 @@ export const financeApi = {
   async listPartyLedgerAllocations(ledgerId: number): Promise<PartyLedgerAllocationResponse[]> {
     return request(`/api/v1/finance/party-ledgers/${ledgerId}/allocations`);
   },
+  async proposePartyLedgerAutoAllocate(data: {
+    party_ledger_id: number;
+    voucher_id: number;
+    method?: "FIFO" | "LIFO" | "MANUAL";
+    bill_ids?: number[];
+  }): Promise<{
+    proposals: Array<{
+      bill_id: number;
+      bill_number: string;
+      bill_date?: string | null;
+      pending_amount: string;
+      allocate_amount: string;
+      amount_type?: string;
+    }>;
+    payment_amount: string;
+    unallocated_after: string;
+    method: string;
+  }> {
+    return request(`/api/v1/finance/party-ledgers/auto-allocate/propose`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
   async autoAllocatePartyLedger(data: {
     party_ledger_id: number;
     voucher_id: number;
@@ -1224,6 +1261,9 @@ export const financeApi = {
       body: JSON.stringify(data),
     });
   },
+  async getAccountingPeriodCloseReadiness(id: number): Promise<PeriodCloseReadinessResponse> {
+    return request<PeriodCloseReadinessResponse>(`/api/v1/finance/accounting-periods/${id}/close-readiness`);
+  },
   async closeAccountingPeriod(id: number): Promise<AccountingPeriodResponse> {
     return request<AccountingPeriodResponse>(`/api/v1/finance/accounting-periods/${id}/close`, { method: "POST" });
   },
@@ -1326,6 +1366,40 @@ export const financeApi = {
   async manualUnmatchBankStatementLine(reconId: number, lineId: number): Promise<BankStatementLineResponse> {
     return request<BankStatementLineResponse>(`/api/v1/finance/banking/reconciliation/${reconId}/statement-lines/${lineId}/unmatch`, {
       method: "POST",
+    });
+  },
+  async proposeBankStatementMatches(
+    reconId: number,
+    tolerance?: number,
+  ): Promise<{
+    found: boolean;
+    proposals: Array<{
+      statement_line_id: number;
+      payment_run_id: number;
+      transaction_date?: string | null;
+      description?: string | null;
+      line_amount: string;
+      run_amount: string;
+      run_date?: string | null;
+      day_gap: number;
+      amount_delta: string;
+      score: string;
+    }>;
+    remaining_unmatched: number;
+  }> {
+    const q = new URLSearchParams();
+    if (tolerance != null) q.set("tolerance", String(tolerance));
+    const suffix = q.toString() ? `?${q.toString()}` : "";
+    return request(`/api/v1/finance/banking/reconciliation/${reconId}/propose-matches${suffix}`);
+  },
+  async confirmBankStatementMatches(
+    reconId: number,
+    items: Array<{ statement_line_id: number; payment_run_id: number }>,
+    note?: string,
+  ): Promise<{ matched_count: number }> {
+    return request(`/api/v1/finance/banking/reconciliation/${reconId}/confirm-matches`, {
+      method: "POST",
+      body: JSON.stringify({ items, note: note ?? null }),
     });
   },
   async autoMatchBankStatementLines(reconId: number, tolerance?: number): Promise<{ matched_count: number; remaining_unmatched: number }> {

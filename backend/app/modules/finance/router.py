@@ -1070,6 +1070,16 @@ class ManualStatementMatchBody(BaseModel):
     payment_run_id: int
 
 
+class ConfirmBankMatchItem(BaseModel):
+    statement_line_id: int = Field(ge=1)
+    payment_run_id: int = Field(ge=1)
+
+
+class ConfirmBankMatchesBody(BaseModel):
+    items: list[ConfirmBankMatchItem] = Field(default_factory=list)
+    note: str | None = Field(default=None, max_length=500)
+
+
 class BankStatementLineOut(BankStatementLineBody):
     id: int
     tenant_id: int
@@ -3480,6 +3490,24 @@ async def update_voucher_status(
             )
     await db.commit()
     await db.refresh(row)
+    if next_status == "POSTED" and previous_status != "POSTED":
+        from app.modules.integrations.outbound_webhooks import emit_outbound_event
+
+        await emit_outbound_event(
+            db,
+            tenant_id=tenant.id,
+            feature_flags=tenant.feature_flags,
+            event_type="voucher.posted",
+            payload={
+                "voucher_id": row.id,
+                "voucher_number": row.voucher_number,
+                "voucher_type": row.voucher_type,
+                "voucher_date": row.voucher_date.isoformat() if row.voucher_date else None,
+                "order_id": row.order_id,
+                "books_applied": bool(getattr(row, "books_applied", False)),
+            },
+            commit=True,
+        )
     if next_status == "POSTED" and affect_books and (row.voucher_type or "").upper() == "RECEIPT":
         from app.modules.orders.pipeline_service import auto_advance_order_pipeline
 
@@ -5638,6 +5666,107 @@ async def manual_unmatch_statement_line(
     return line
 
 
+@router.get("/banking/reconciliation/{recon_id}/propose-matches")
+async def propose_bank_statement_matches(
+    recon_id: int,
+    tolerance: float = Query(default=1.0, ge=0),
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Read-only match proposals (amount/date). Confirm with confirm-matches — never auto-writes."""
+    from decimal import Decimal
+
+    from app.modules.finance.bank_recon_propose_service import propose_statement_matches
+
+    _ensure_tenant(user, tenant)
+    result = await propose_statement_matches(
+        db,
+        tenant_id=tenant.id,
+        recon_id=recon_id,
+        tolerance=Decimal(str(tolerance)),
+    )
+    if not result.get("found"):
+        raise HTTPException(status_code=404, detail="Reconciliation not found")
+    return result
+
+
+@router.post("/banking/reconciliation/{recon_id}/confirm-matches")
+async def confirm_bank_statement_matches(
+    recon_id: int,
+    body: ConfirmBankMatchesBody,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Apply human-confirmed propose-match pairs (same ownership rules as manual match)."""
+    _ensure_tenant(user, tenant)
+    recon = await db.get(BankReconciliation, recon_id)
+    if not recon or recon.tenant_id != tenant.id:
+        raise HTTPException(status_code=404, detail="Reconciliation not found")
+    if recon.is_finalized:
+        raise HTTPException(status_code=400, detail="Reconciliation is finalized and cannot be changed")
+    if not body.items:
+        raise HTTPException(status_code=400, detail="No match items to confirm")
+    if len(body.items) > 200:
+        raise HTTPException(status_code=400, detail="Too many match items (max 200)")
+
+    matched = 0
+    note = (body.note or "Confirmed proposed match").strip()[:500]
+    used_runs: set[int] = set()
+    for item in body.items:
+        if item.payment_run_id in used_runs:
+            raise HTTPException(status_code=400, detail="Duplicate payment run in confirm list")
+        line = await db.get(BankStatementLine, item.statement_line_id)
+        if not line or line.tenant_id != tenant.id or line.reconciliation_id != recon_id:
+            raise HTTPException(status_code=404, detail="Statement line not found")
+        if (line.matched_status or "").upper() == "MATCHED":
+            raise HTTPException(status_code=400, detail=f"Statement line {line.id} is already matched")
+        run = await db.get(PaymentRun, item.payment_run_id)
+        if not run or run.tenant_id != tenant.id:
+            raise HTTPException(status_code=404, detail="Payment run not found")
+        if run.status != "EXECUTED":
+            raise HTTPException(status_code=400, detail="Only executed payment runs can be matched")
+        if run.bank_account_id != recon.bank_account_id:
+            raise HTTPException(status_code=400, detail="Payment run is for a different bank account")
+        run_already = (
+            await db.execute(
+                select(BankStatementLine).where(
+                    BankStatementLine.tenant_id == tenant.id,
+                    BankStatementLine.reconciliation_id == recon_id,
+                    BankStatementLine.matched_payment_run_id == run.id,
+                    BankStatementLine.matched_status == "MATCHED",
+                )
+            )
+        ).scalars().first()
+        if run_already:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Payment run {run.id} is already matched with another statement line",
+            )
+        line.matched_payment_run_id = run.id
+        line.matched_status = "MATCHED"
+        db.add(
+            BankStatementMatchLog(
+                tenant_id=tenant.id,
+                reconciliation_id=recon_id,
+                statement_line_id=line.id,
+                action="CONFIRM_MATCH",
+                payment_run_id=run.id,
+                note=note,
+                created_by=user.id,
+            )
+        )
+        used_runs.add(run.id)
+        matched += 1
+
+    await db.commit()
+    if matched > 0 and abs(_to_float(recon.difference_amount)) < 0.0001:
+        recon.status = "MATCHED"
+        await db.commit()
+    return {"matched_count": matched, "remaining_unmatched": None}
+
+
 @router.post("/banking/reconciliation/{recon_id}/auto-match")
 async def auto_match_statement_lines(
     recon_id: int,
@@ -5646,80 +5775,54 @@ async def auto_match_statement_lines(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    """Legacy write-through auto-match. Prefer propose-matches → confirm-matches."""
+    from decimal import Decimal
+
+    from app.modules.finance.bank_recon_propose_service import propose_statement_matches
+
     _ensure_tenant(user, tenant)
     recon = await db.get(BankReconciliation, recon_id)
     if not recon or recon.tenant_id != tenant.id:
         raise HTTPException(status_code=404, detail="Reconciliation not found")
     if recon.is_finalized:
         raise HTTPException(status_code=400, detail="Reconciliation is finalized and cannot be changed")
-    lines = list(
-        (
-            await db.execute(
-                select(BankStatementLine).where(
-                    BankStatementLine.reconciliation_id == recon_id,
-                    BankStatementLine.matched_status != "MATCHED",
-                )
-            )
-        ).scalars().all()
+
+    proposed = await propose_statement_matches(
+        db,
+        tenant_id=tenant.id,
+        recon_id=recon_id,
+        tolerance=Decimal(str(tolerance)),
     )
-    runs = list(
-        (
-            await db.execute(
-                select(PaymentRun).where(
-                    PaymentRun.tenant_id == tenant.id,
-                    PaymentRun.bank_account_id == recon.bank_account_id,
-                    PaymentRun.status == "EXECUTED",
-                )
-            )
-        ).scalars().all()
-    )
-    used_run_ids = {
-        rid
-        for rid in (
-            await db.execute(
-                select(BankStatementLine.matched_payment_run_id).where(
-                    BankStatementLine.reconciliation_id == recon_id,
-                    BankStatementLine.matched_payment_run_id.is_not(None),
-                )
-            )
-        ).scalars().all()
-        if rid is not None
-    }
     matched = 0
-    for line in lines:
-        line_amount = round(max(_to_float(line.debit_amount), _to_float(line.credit_amount)), 2)
-        if line_amount <= 0:
+    for p in proposed.get("proposals") or []:
+        line = await db.get(BankStatementLine, int(p["statement_line_id"]))
+        if not line or line.tenant_id != tenant.id or line.reconciliation_id != recon_id:
             continue
-        candidate = None
-        for run in runs:
-            if run.id in used_run_ids:
-                continue
-            run_amount = round(_to_float(run.total_amount), 2)
-            day_gap = abs((line.transaction_date - run.run_date).days)
-            if abs(run_amount - line_amount) <= tolerance and day_gap <= 7:
-                candidate = run
-                break
-        if candidate:
-            line.matched_payment_run_id = candidate.id
-            line.matched_status = "MATCHED"
-            db.add(
-                BankStatementMatchLog(
-                    tenant_id=tenant.id,
-                    reconciliation_id=recon_id,
-                    statement_line_id=line.id,
-                    action="AUTO_MATCH",
-                    payment_run_id=candidate.id,
-                    note="Auto match by amount/date tolerance",
-                    created_by=user.id,
-                )
+        if (line.matched_status or "").upper() == "MATCHED":
+            continue
+        run = await db.get(PaymentRun, int(p["payment_run_id"]))
+        if not run or run.tenant_id != tenant.id:
+            continue
+        line.matched_payment_run_id = run.id
+        line.matched_status = "MATCHED"
+        db.add(
+            BankStatementMatchLog(
+                tenant_id=tenant.id,
+                reconciliation_id=recon_id,
+                statement_line_id=line.id,
+                action="AUTO_MATCH",
+                payment_run_id=run.id,
+                note="Auto match by amount/date tolerance",
+                created_by=user.id,
             )
-            used_run_ids.add(candidate.id)
-            matched += 1
+        )
+        matched += 1
     await db.commit()
     if matched > 0 and abs(_to_float(recon.difference_amount)) < 0.0001:
         recon.status = "MATCHED"
         await db.commit()
-    return {"matched_count": matched, "remaining_unmatched": len(lines) - matched}
+    remaining = int(proposed.get("remaining_unmatched") or 0)
+    return {"matched_count": matched, "remaining_unmatched": remaining}
 
 
 @router.get("/banking/payment-runs", response_model=list[PaymentRunOut])
@@ -6797,6 +6900,23 @@ async def create_accounting_period(
     await db.commit()
     await db.refresh(row)
     return row
+
+
+@router.get("/accounting-periods/{period_id}/close-readiness")
+async def accounting_period_close_readiness(
+    period_id: int,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Read-only checklist before Close Period (Wave 1A). Does not close the period."""
+    _ensure_tenant(user, tenant)
+    from app.modules.finance.period_close_readiness_service import build_period_close_readiness
+
+    payload = await build_period_close_readiness(db, tenant_id=tenant.id, period_id=period_id)
+    if payload is None:
+        raise HTTPException(status_code=404, detail="Accounting period not found")
+    return payload
 
 
 @router.post("/accounting-periods/{period_id}/close", response_model=AccountingPeriodOut)

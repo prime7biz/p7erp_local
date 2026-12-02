@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import type { SchedulerConvertResponse, SchedulerJob, SchedulerParams, SchedulerPreviewResponse } from "@/api/mfgAdvancedPlanning";
 import { RowActionsMenu, type RowActionItem } from "@/components/app/RowActionsMenu";
+import { useAuth } from "@/context/AuthContext";
 import { useMfgSchedulerPreview } from "@/hooks/useMfgAdvancedPlanning";
 
 import { formatDate, formatDecimal } from "../formatDecimal";
@@ -9,6 +10,8 @@ import { Chip, PanelCard } from "../IntelligenceUi";
 import type { MfgTabId } from "../phase2/phase2Logic";
 import { EmptyState, ErrorBox, ErrorList, NoticeBox, TextField, primaryBtn, secondaryBtn } from "../phase2/Phase2Ui";
 import { DetailDrawer } from "../phase3/Phase3Ui";
+import { ExplainButton } from "../phase4/ExplainButton";
+import { readPhase4Flags } from "../phase4/phase4Logic";
 import { ConvertProposalDialog } from "./ConvertProposalDialog";
 import {
   ACTION_LABEL,
@@ -57,6 +60,8 @@ export function SchedulerView({
   const [created, setCreated] = useState<SchedulerConvertResponse | null>(null);
   const [staleMsg, setStaleMsg] = useState("");
   const preview = useMfgSchedulerPreview(params);
+  const { me } = useAuth();
+  const aiText = readPhase4Flags(me?.feature_flags as Record<string, unknown> | undefined).aiText;
 
   const errors = [delayError("Material delay", matDelay), delayError("BTB LC delay", btbDelay)].filter(Boolean);
 
@@ -154,7 +159,7 @@ export function SchedulerView({
       </PanelCard>
 
       <DetailDrawer open={why != null} title={why ? `Why this line: ${jobLabel(why)}` : ""} description="How the scheduler chose the line and dates." onClose={() => setWhy(null)}>
-        {why ? <WhyPanel job={why} lineCode={lineCode} /> : null}
+        {why ? <WhyPanel job={why} lineCode={lineCode} aiText={aiText} /> : null}
       </DetailDrawer>
 
       {dialogOpen && data && params ? (
@@ -368,7 +373,15 @@ function SchedulerResults({
   );
 }
 
-function WhyPanel({ job, lineCode }: { job: SchedulerJob; lineCode: (id: number) => string }) {
+function WhyPanel({
+  job,
+  lineCode,
+  aiText,
+}: {
+  job: SchedulerJob;
+  lineCode: (id: number) => string;
+  aiText: boolean;
+}) {
   return (
     <div className="space-y-3 text-sm text-text-secondary" data-testid="mfg-why-panel">
       <ul className="list-disc space-y-1 pl-5">
@@ -376,6 +389,9 @@ function WhyPanel({ job, lineCode }: { job: SchedulerJob; lineCode: (id: number)
           <li key={t}>{t}</li>
         ))}
       </ul>
+      {aiText && job.order_id ? (
+        <ExplainButton subject="scheduler" recordId={job.order_id} jobId={job.job_id} />
+      ) : null}
       {job.overtime_would_recover_minutes ? (
         <NoticeBox>
           For information: about {formatMinutes(job.overtime_would_recover_minutes)} of overtime would recover the delay. The proposal itself

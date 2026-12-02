@@ -59,6 +59,29 @@ import type {
 } from "@/api/models";
 
 export const productionApi = {
+  /** P1-4 EWMA completion forecast for line plans (404 when flag `completion_forecast_v1` is off). */
+  async getCompletionForecastLinePlans(
+    status: "in_progress" | "planned" = "in_progress",
+  ): Promise<{
+    model_version?: string;
+    as_of?: string;
+    truncated?: boolean;
+    items: Array<{
+      line_style_config_id: number;
+      order_id: number | null;
+      line_id?: number;
+      remaining_qty?: number;
+      daily_rate?: number | null;
+      forecast_end_date?: string | null;
+      planned_end_date?: string | null;
+      delay_vs_plan_days?: number | null;
+      confidence?: string | null;
+      status: string;
+      reason?: string | null;
+    }>;
+  }> {
+    return request(`/api/v1/production/forecast/line-plans?status=${encodeURIComponent(status)}`);
+  },
   async getScanSetup(): Promise<{
     lines: { id: number; line_code: string; name: string }[];
     orders: { id: number; order_code: string; style_ref: string | null }[];

@@ -39,8 +39,25 @@ class QuotaCheckResult:
     remaining_exception_slots: int
 
 
+def _quota_remediation_hints(code: str) -> list[str]:
+    """Plain remediation hints for UI when a hire is blocked (Wave 1B). Advisory only."""
+    if code == "MANPOWER_QUOTA_UNDEFINED":
+        return [
+            "Open HR → Manpower → Sanctioned and set approved strength for this department and designation.",
+            "Or turn on “allow unmapped hire” in Manpower settings if this cell is intentionally open.",
+        ]
+    if code == "MANPOWER_QUOTA_EXCEEDED":
+        return [
+            "Request a manpower exception (HR → Manpower → Exceptions) and get it approved before hiring.",
+            "Or free a slot by exiting / reassigning someone in the same department and designation.",
+            "Or raise the sanctioned quota if leadership has approved a higher headcount.",
+        ]
+    return ["Review Manpower sanctioned strength and approved exceptions for this cell."]
+
+
 def _quota_detail(code: str, **extra: object) -> dict:
-    return {"code": code, **extra}
+    hints = _quota_remediation_hints(code)
+    return {"code": code, "remediation_hints": hints, **extra}
 
 
 async def _settings_allow_unmapped(db: AsyncSession, tenant_id: int) -> bool:

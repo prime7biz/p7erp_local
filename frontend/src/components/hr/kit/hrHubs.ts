@@ -69,6 +69,10 @@ const pages = {
   regularizations: () =>
     import("@/pages/app/hr/attendance/HrRegularizationsPage").then((m) => ({ default: m.HrRegularizationsPage })),
   overtime: () => import("@/pages/app/hr/attendance/HrOvertimePage").then((m) => ({ default: m.HrOvertimePage })),
+  monthEndOverride: () =>
+    import("@/pages/app/hr/attendance/HrMonthEndOverridePage").then((m) => ({
+      default: m.HrMonthEndOverridePage,
+    })),
   attendanceSummary: () =>
     import("@/pages/app/hr/attendance/HrAttendanceSummaryPage").then((m) => ({ default: m.HrAttendanceSummaryPage })),
   leaveRequests: () => import("@/pages/app/hr/leave/HrLeaveRequestsPage").then((m) => ({ default: m.HrLeaveRequestsPage })),
@@ -156,6 +160,10 @@ const pages = {
     import("@/pages/app/hr/manpower/HrManpowerFloorPage").then((m) => ({
       default: m.HrManpowerFloorPage,
     })),
+  manpowerCrewGap: () =>
+    import("@/pages/app/hr/manpower/HrManpowerCrewGapPage").then((m) => ({
+      default: m.HrManpowerCrewGapPage,
+    })),
   manpowerOrganogram: () =>
     import("@/pages/app/hr/manpower/HrManpowerOrganogramPage").then((m) => ({
       default: m.HrManpowerOrganogramPage,
@@ -226,6 +234,13 @@ export const HR_HUBS = [
       { id: "manual", label: "Manual IN / OUT", legacyPath: "hr/attendance/manual", load: pages.attendanceManual },
       { id: "regularizations", label: "Regularizations", legacyPath: "hr/attendance/regularizations", load: pages.regularizations },
       { id: "overtime", label: "Overtime", legacyPath: "hr/attendance/overtime", load: pages.overtime },
+      {
+        id: "month-end-override",
+        label: "Month-end override",
+        legacyPath: "hr/attendance/month-end-override",
+        load: pages.monthEndOverride,
+        requiresFeatureFlag: "hr_month_end_attendance_override_v1",
+      },
       { id: "summary", label: "Summary", legacyPath: "hr/attendance/summary", load: pages.attendanceSummary },
     ],
   },
@@ -451,6 +466,13 @@ export const HR_HUBS = [
         legacyPath: "hr/manpower/floor",
         load: pages.manpowerFloor,
         requiresFeatureFlag: "manpower_floor_suggested_v1",
+      },
+      {
+        id: "crew-gap",
+        label: "Crew gap & OT",
+        legacyPath: "hr/manpower/crew-gap",
+        load: pages.manpowerCrewGap,
+        requiresFeatureFlag: "crew_gap_ot_v1",
       },
       {
         id: "organogram",

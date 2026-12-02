@@ -69,6 +69,77 @@ async def cleanup_orphaned(db: AsyncSession, *, tenant_id: int, older_than_days:
     return int(res.rowcount or 0)
 
 
+async def embed_knowledge_document(
+    db: AsyncSession,
+    *,
+    tenant_id: int,
+    document_id: int,
+) -> int:
+    """P2-13: upsert ``sop_text`` embedding chunks from one tenant knowledge document."""
+    from app.models.ai_tool import AiKnowledgeChunk, AiKnowledgeDocument
+
+    doc = await db.get(AiKnowledgeDocument, document_id)
+    if doc is None or doc.tenant_id != tenant_id or not doc.is_active:
+        return 0
+    source_type = "sop_text"
+    source_ref = f"sop:{doc.document_code}"
+    await db.execute(
+        delete(AiEmbeddingChunk).where(
+            AiEmbeddingChunk.tenant_id == tenant_id,
+            AiEmbeddingChunk.source_type == source_type,
+            AiEmbeddingChunk.source_ref == source_ref,
+        )
+    )
+    chunks = list(
+        (
+            await db.execute(
+                select(AiKnowledgeChunk)
+                .where(AiKnowledgeChunk.document_id == doc.id, AiKnowledgeChunk.tenant_id == tenant_id)
+                .order_by(AiKnowledgeChunk.chunk_index, AiKnowledgeChunk.id)
+                .limit(200)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    if not chunks:
+        return 0
+    texts = [(c.content_text or "").strip() for c in chunks]
+    texts = [t for t in texts if len(t) >= 8]
+    if not texts:
+        return 0
+    vectors = embed_texts(texts)
+    now = datetime.utcnow()
+    permission_key = doc.permission_key or permission_key_for_module("knowledge")
+    for idx, (text, vec) in enumerate(zip(texts, vectors)):
+        db.add(
+            AiEmbeddingChunk(
+                tenant_id=tenant_id,
+                source_type=source_type,
+                source_ref=source_ref,
+                source_module="knowledge",
+                chunk_index=idx,
+                content_text=text,
+                heading=None,
+                embedding=vec,
+                document_type=doc.doc_type,
+                order_id=None,
+                style_id=None,
+                date_reference=None,
+                metadata_json={"document_type": "sop", "document_code": doc.document_code},
+                token_count=max(1, len(text.split())),
+                embedding_model=MODEL_NAME,
+                is_stale=False,
+                indexed_at=now,
+                source_updated_at=now,
+                permission_key=permission_key,
+                visibility=doc.visibility or ERP_RECORD_VISIBILITY,
+            )
+        )
+    await db.flush()
+    return len(texts)
+
+
 async def full_reindex_source_type(db: AsyncSession, *, tenant_id: int, source_type: str) -> int:
     """Replace all chunks for a source_type from SOURCE_REGISTRY."""
     source = SOURCE_REGISTRY.get(source_type)

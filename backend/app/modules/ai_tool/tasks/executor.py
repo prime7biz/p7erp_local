@@ -17,11 +17,11 @@ TaskHandler = Callable[[AsyncSession, AiSystemTask], Awaitable[dict[str, Any]]]
 
 
 async def _handler_echo(_db: AsyncSession, task: AiSystemTask) -> dict[str, Any]:
-    """Default handler: acknowledge task and echo payload (safe placeholder)."""
+    """Explicit allowlisted smoke-test handler (task_type ``echo`` / ``data_quality_ping`` only)."""
     return {
         "handled": True,
         "task_type": task.task_type,
-        "message": "Task executed in placeholder mode; register a domain handler to perform real work.",
+        "message": "Echo/smoke handler OK.",
         "payload": task.payload or {},
     }
 
@@ -33,21 +33,48 @@ def register_handler(task_type: str, fn: TaskHandler) -> None:
     TASK_HANDLERS[task_type.lower()] = fn
 
 
-# Built-in examples (optional keys)
+def resolve_handler(task_type: str) -> TaskHandler | None:
+    """Return the registered handler, or None when the type is unknown (Wave 3: no silent echo fallback)."""
+    return TASK_HANDLERS.get((task_type or "").lower())
+
+
+# Explicit smoke-test types only — unknown types fail closed (see execute_system_task_inline).
 register_handler("data_quality_ping", _handler_echo)
 register_handler("echo", _handler_echo)
+
+
+class UnknownSystemTaskTypeError(ValueError):
+    """Raised when a system task has no registered handler."""
 
 
 async def execute_system_task_inline(db: AsyncSession, row: AiSystemTask) -> None:
     """
     Run task synchronously inside the request/MCP transaction.
-    On repeated failures, moves to dead-letter after max_retries.
+    Unknown task types fail closed (no echo fallback). On repeated failures, moves to dead-letter
+    after max_retries.
     """
+    handler = resolve_handler(row.task_type)
+    if handler is None:
+        err = f"Unknown system task type '{row.task_type}'. Register a handler or use an allowlisted type."
+        logger.warning("system_task_unknown_type task_id=%s type=%s", row.id, row.task_type)
+        row.status = "failed"
+        row.error_text = err
+        row.completed_at = datetime.utcnow()
+        await record_dead_letter(
+            db,
+            tenant_id=row.tenant_id,
+            original_task_id=row.id,
+            failure_reason=err,
+            last_payload=row.payload,
+            retry_exhausted=True,
+        )
+        await db.flush()
+        return
+
     if row.simulation:
         row.status = "running"
         row.started_at = datetime.utcnow()
         await db.flush()
-        handler = TASK_HANDLERS.get(row.task_type.lower()) or _handler_echo
         try:
             preview = await handler(db, row)
             row.result_json = {"simulated": True, "preview": preview}
@@ -73,7 +100,6 @@ async def execute_system_task_inline(db: AsyncSession, row: AiSystemTask) -> Non
     row.started_at = datetime.utcnow()
     await db.flush()
 
-    handler = TASK_HANDLERS.get(row.task_type.lower()) or _handler_echo
     try:
         result = await handler(db, row)
         row.result_json = result

@@ -69,6 +69,9 @@ export function HrManpowerFloorPage() {
         <Link className="text-primary underline" to="/app/production/crew-daily">
           Daily crew
         </Link>
+        <Link className="text-primary underline" to="/app/hr/manpower?tab=crew-gap">
+          Crew gap &amp; OT
+        </Link>
         <Link className="text-primary underline" to="/app/production/ie/line-balance">
           IE / line balance
         </Link>

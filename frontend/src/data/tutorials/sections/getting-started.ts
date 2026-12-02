@@ -639,6 +639,7 @@ You do not need to click through menus to reach a screen. **Search** (Ctrl+K) op
 4. After **2 letters** the **Records** group fills in (a spinner shows while it searches).
 5. Use **↑ / ↓** and press **Enter**, or click the line. **Esc** closes the search.
 6. To keep a page handy, click the **★** on its line. It appears under **Favorites** in the sidebar. Click the ★ again to remove it.
+7. When **AI assistant agent mode** is on, the **Ask AI** group appears: pick a prompt to open the ✦ drawer about the current page or a search hit. Chat is read-only — it never posts or edits ERP data.
 
 ### Start a new document
 
@@ -726,12 +727,12 @@ Two buttons in the top bar help you stay on top of work:
 
 ### Ask the AI assistant
 
-1. Click **✦** (title **Prime7 AI**) in the top bar.
+1. Click **✦** (title **Prime7 AI**) in the top bar, or press **Ctrl+K** and choose an **Ask AI** action.
 2. The **Prime7 AI Assistant** panel opens on the right (*Available from any app page*). Earlier messages show under **Conversation**.
 3. Type a question in plain English in the box at the bottom, for example *Which orders ship this week?* or *Explain this order*, and click **Send**.
-4. On a record page a chip such as **Asking about this order** appears above the box — the assistant uses that screen as context. Click its **×** for a general answer instead.
+4. On a record page a chip such as **Asking about this order** appears above the box — the assistant uses that screen as context. Click its **×** for a general answer instead. Purchase Orders and BTB LCs also have **Ask AI about this…** in the row **Actions** menu.
 5. While it works you see *AI is thinking... checking your data can take up to 30 seconds.* Some questions offer a cloud AI step that you must approve first.
-6. Click **+ New** for a fresh conversation, and **×** to close the panel. A full-page assistant is in **AI Tools → AI Assistant**.
+6. Click **+ New** for a fresh conversation, and **×** to close the panel. A full-page assistant is in **AI Tools → AI Assistant**. Admins turn agent mode and related switches on under **Settings → Configuration → More → AI & Intelligence**.
 
 ## What happens next
 
@@ -746,12 +747,13 @@ Two buttons in the top bar help you stay on top of work:
 ## Common problems
 
 - **The red number does not go away** → it also counts pending approvals and alerts. Clear those in their lists; **Mark all read** only clears notifications.
-- **AI says it is thinking for a long time** → the AI may be busy or checking several areas. Wait up to 30 seconds, then try a shorter question.`,
-      tags: ["notifications", "bell", "alerts", "ai", "assistant", "chat"],
-      keywords: ["notification", "unread", "mark all read", "ai chat", "prime7 ai", "ask ai", "copilot", "what is waiting"],
-      lastUpdated: "2026-11-12",
+- **AI says it is thinking for a long time** → the AI may be busy or checking several areas. Wait up to 30 seconds, then try a shorter question.
+- **Ask AI is missing in Ctrl+K** → an admin must enable **AI assistant agent mode** for your company.`,
+      tags: ["notifications", "bell", "alerts", "ai", "assistant", "chat", "Ctrl+K"],
+      keywords: ["notification", "unread", "mark all read", "ai chat", "prime7 ai", "ask ai", "copilot", "what is waiting", "ctrl+k ask ai"],
+      lastUpdated: "2026-12-02",
       relatedAppRoutes: ["/app", "/app/approvals", "/app/ai/assistant"],
-      relatedArticleIds: ["wf-approvals", "gs-dashboard", "gs-sidebar"],
+      relatedArticleIds: ["wf-approvals", "gs-dashboard", "gs-sidebar", "ai-tools-overview"],
     },
     {
       id: "gs-profile-and-signature",

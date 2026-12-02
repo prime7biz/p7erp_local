@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { RefreshCw } from "lucide-react";
 import type { AiActionRunResponse } from "@/api/client";
 
@@ -5,6 +6,8 @@ interface Props {
   rows: AiActionRunResponse[];
   loading: boolean;
   onRefresh: () => void | Promise<void>;
+  /** Deep-link highlight from unified Approvals (`?highlight=<runId>`). */
+  highlightId?: number | null;
 }
 
 function statusClass(status: string): string {
@@ -15,7 +18,13 @@ function statusClass(status: string): string {
   return "bg-surface-subtle text-text-secondary";
 }
 
-export function AiActionRunsTable({ rows, loading, onRefresh }: Props) {
+export function AiActionRunsTable({ rows, loading, onRefresh, highlightId = null }: Props) {
+  useEffect(() => {
+    if (highlightId == null) return;
+    const el = document.getElementById(`action-run-${highlightId}`);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [highlightId, rows]);
+
   return (
     <div className="rounded-xl border border-border bg-surface-raised">
       <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-2.5">
@@ -51,7 +60,11 @@ export function AiActionRunsTable({ rows, loading, onRefresh }: Props) {
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="align-top border-t border-border">
+                <tr
+                  key={r.id}
+                  id={`action-run-${r.id}`}
+                  className={`align-top border-t border-border ${highlightId === r.id ? "bg-status-info-subtle/40" : ""}`}
+                >
                   <td className="whitespace-nowrap px-3 py-2 text-text-secondary">
                     {new Date(r.created_at).toLocaleString()}
                   </td>

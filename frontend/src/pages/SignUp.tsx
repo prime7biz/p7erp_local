@@ -65,7 +65,6 @@ export function SignUp() {
   const packBlocked = Boolean(pack?.signup_blocked);
   // DPA is clicked-to-accept only when the API says so; otherwise it is link/download only.
   const dpaAcceptOnline = Boolean(pack?.dpa_e_accept_allowed) && !packBlocked;
-  const dpaDocument = pack?.documents?.find((d) => d.key === "dpa");
   const [error, setError] = useState("");
 
   // Legal pack follows the company legal country (not the billing country).
@@ -144,8 +143,8 @@ export function SignUp() {
         legal_acceptance_version: CURRENT_LEGAL_ACCEPTANCE_VERSION,
         accepted_ai_disclaimer: acceptAi,
         accepted_dpa: dpaAcceptOnline ? acceptDpa : false,
-        legal_pack_region: pack?.pack_region,
-        legal_pack_version: pack?.pack_version,
+        legal_pack_region: pack?.pack_region || undefined,
+        legal_pack_version: pack?.pack_version || undefined,
       });
 
       const pending =
@@ -614,20 +613,9 @@ export function SignUp() {
                 ) : (
                   <p className="text-xs text-text-muted">
                     {t("signup.dpaLinkOnly")}{" "}
-                    {dpaDocument && !dpaDocument.url.startsWith("/") ? (
-                      <a
-                        href={dpaDocument.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-primary hover:underline"
-                      >
-                        {t("signup.dpaDownload")}
-                      </a>
-                    ) : (
-                      <Link to={dpaDocument?.url ?? "/legal/dpa"} className="text-primary hover:underline">
-                        {t("signup.dpaDownload")}
-                      </Link>
-                    )}
+                    <Link to="/legal/dpa" className="text-primary hover:underline">
+                      {t("signup.dpaDownload")}
+                    </Link>
                   </p>
                 )}
 

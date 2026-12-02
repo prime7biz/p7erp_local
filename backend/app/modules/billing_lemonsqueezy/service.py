@@ -154,6 +154,16 @@ async def resolve_plan_for_variant(
     return plan, "monthly"
 
 
+async def _sync_grace(db: AsyncSession, sub: TenantSubscription) -> None:
+    """Start/clear the freemium past_due grace window. Never lets a failure break the webhook."""
+    try:
+        from app.modules.billing_catalog.past_due_service import sync_past_due_state
+
+        await sync_past_due_state(db, sub)
+    except Exception:  # noqa: BLE001
+        logger.warning("past_due grace sync failed tenant_id=%s", sub.tenant_id, exc_info=True)
+
+
 async def update_tenant_billing_status(
     db: AsyncSession,
     *,
@@ -205,6 +215,7 @@ async def update_tenant_billing_status(
         note = f"Lemon Squeezy — plan {plan_code} — updated {now.isoformat()}"
         sub.notes = (sub.notes + "\n" + note) if sub.notes else note
     await db.flush()
+    await _sync_grace(db, sub)
     return sub
 
 
@@ -395,6 +406,7 @@ async def handle_subscription_lifecycle(db: AsyncSession, event_name: str, paylo
         if period_end is not None:
             sub.current_period_end = period_end
         await db.flush()
+        await _sync_grace(db, sub)
         return WebhookResult(tenant_id=tenant_id)
 
     await update_tenant_billing_status(
@@ -435,4 +447,5 @@ async def handle_subscription_payment(db: AsyncSession, event_name: str, payload
 
     sub.lemonsqueezy_subscription_id = sub_id
     await db.flush()
+    await _sync_grace(db, sub)
     return WebhookResult(tenant_id=tenant_id)

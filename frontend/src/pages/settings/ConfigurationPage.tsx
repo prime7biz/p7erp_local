@@ -1210,6 +1210,21 @@ export function ConfigurationPage() {
                 "MCP write tools (inquiry, voucher, GRN preview) must match the shared ErpToolSpec list. Off = older dual maps. Does not enable real posting by itself.",
               ],
               [
+                "mcp_tenant_readonly_v1",
+                "Authenticated MCP read tools",
+                "When on, signed-in MCP / WebMCP callers can use the curated read-only ERP tool allowlist (search, dashboard, quotations, inventory, production for manufacturers). Off = only legacy semantic search / metrics MCP tools. Never enables writes.",
+              ],
+              [
+                "mcp_finance_hr_read_v1",
+                "MCP finance and HR read tools",
+                "Allows finance/HR tools on authenticated MCP when the user also has the matching AI and module permissions. Keep off unless needed. Still read-only.",
+              ],
+              [
+                "webmcp_app_bridge_v1",
+                "In-app WebMCP bridge",
+                "When the browser supports document.modelContext, register authenticated /mcp tools for the signed-in user (Bearer token). Cloudflare zone WebMCP must still point only at /mcp/public. Off by default.",
+              ],
+              [
                 "ai_l4_draft_inquiry_v1",
                 "AI L4 draft inquiry commit",
                 "When on, approving an AI sales-inquiry draft can save a real DRAFT inquiry (needs style + customer). Off = simulation only. Never posts vouchers or receives stock. Keep off until you have tested approvals.",

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type BackupHistoryRow, type BackupState, type BackupStatusResponse } from "@/api/client";
+import { DataPortabilityCard } from "./backup/DataPortabilityCard";
+import { OffboardingRequestCard } from "./backup/OffboardingRequestCard";
 
 const STATE_LABEL: Record<BackupState, string> = {
   requested: "Requested",
@@ -177,6 +179,9 @@ export function BackupRestorePage() {
           </div>
         )}
       </div>
+
+      <DataPortabilityCard />
+      <OffboardingRequestCard />
     </div>
   );
 }

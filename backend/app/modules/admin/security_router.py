@@ -18,8 +18,44 @@ from app.models import (
     TenantRateLimit,
 )
 from app.modules.admin.auth import AdminContext, log_admin_action, super_only
+from app.modules.admin.permissions import PLATFORM_ADMIN_ROLES, normalize_admin_role
 
 router = APIRouter(prefix="/security", tags=["platform-admin-security"])
+
+
+def _validated_role(raw: object) -> str:
+    """Accept only the five platform roles (legacy aliases are mapped to the new names)."""
+    role = normalize_admin_role(str(raw or ""))
+    if role not in PLATFORM_ADMIN_ROLES:
+        raise HTTPException(400, detail=f"Invalid role. Allowed: {", ".join(PLATFORM_ADMIN_ROLES)}")
+    return role
+
+
+async def _ensure_not_last_active_super(db: AsyncSession, admin: PlatformAdmin) -> None:
+    """Block demotion/deactivation that would leave zero active super_admins."""
+    if normalize_admin_role(admin.role) != "super_admin":
+        return
+    supers = (
+        await db.execute(
+            select(func.count())
+            .select_from(PlatformAdmin)
+            .where(PlatformAdmin.role == "super_admin", PlatformAdmin.is_active.is_(True))
+        )
+    ).scalar_one()
+    if int(supers or 0) <= 1:
+        raise HTTPException(400, detail="Cannot remove the last super_admin")
+
+
+async def _end_admin_sessions(db: AsyncSession, admin_id: int) -> None:
+    """Revoke every live session of an admin (used when the role changes)."""
+    now = datetime.utcnow()
+    rows = (
+        await db.execute(
+            select(AdminSession).where(AdminSession.admin_id == admin_id, AdminSession.revoked_at.is_(None))
+        )
+    ).scalars().all()
+    for s in rows:
+        s.revoked_at = now
 
 
 @router.get("/admins")
@@ -57,7 +93,7 @@ async def create_admin(
         username=str(body.get("username") or "").strip(),
         email=str(body.get("email") or "").strip(),
         password_hash=await hash_password(pwd),
-        role=str(body.get("role") or "support_agent"),
+        role=_validated_role(body.get("role") or "support_engineer"),
     )
     db.add(a)
     await db.flush()
@@ -81,8 +117,17 @@ async def patch_admin(
     if "email" in body and body["email"]:
         a.email = str(body["email"]).strip()
     if "role" in body:
-        a.role = str(body["role"])
+        new_role = _validated_role(body["role"])
+        if aid == ctx.admin.id and new_role != normalize_admin_role(a.role):
+            raise HTTPException(400, detail="Cannot change your own role")
+        if new_role != normalize_admin_role(a.role):
+            await _ensure_not_last_active_super(db, a)
+            a.role = new_role
+            await _end_admin_sessions(db, a.id)
     if "is_active" in body:
+        becoming_inactive = a.is_active and not bool(body["is_active"])
+        if becoming_inactive:
+            await _ensure_not_last_active_super(db, a)
         a.is_active = bool(body["is_active"])
     a.updated_at = datetime.utcnow()
     await log_admin_action(db, admin_id=ctx.admin.id, action="ADMIN_USER_UPDATE", resource="platform_admin", details=str(aid))
@@ -122,6 +167,7 @@ async def deactivate_admin_user(
         raise HTTPException(404)
     if aid == ctx.admin.id:
         raise HTTPException(400, detail="Cannot deactivate yourself")
+    await _ensure_not_last_active_super(db, a)
     a.is_active = False
     a.updated_at = datetime.utcnow()
     await log_admin_action(db, admin_id=ctx.admin.id, action="ADMIN_USER_DEACTIVATE", resource="platform_admin", details=str(aid))

@@ -57,11 +57,26 @@ from app.workers import ai_scorecard_worker as _ai_scorecard_worker  # noqa: E40
 from app.workers import prediction_outcome_worker as _prediction_outcome_worker  # noqa: E402, F401
 from app.workers import completion_forecast_mirror_worker as _completion_forecast_mirror_worker  # noqa: E402, F401
 from app.workers import outbound_webhook_worker as _outbound_webhook_worker  # noqa: E402, F401
+from app.workers import billing_freemium_worker as _billing_freemium_worker  # noqa: E402, F401
+from app.workers import data_export_worker as _data_export_worker  # noqa: E402, F401
 from celery.schedules import crontab as _crontab  # noqa: E402
 
 # Optional beat schedule (enabled when a beat worker is running).
 celery_app.conf.beat_schedule = {
     **(getattr(celery_app.conf, "beat_schedule", None) or {}),
+    # Freemium billing: one reminder for old pending payments (09:00 UTC) and past_due grace freeze (every 6h).
+    "billing-freemium-payment-reminders": {
+        "task": "billing.freemium_payment_reminders",
+        "schedule": _crontab(minute=0, hour=9),
+    },
+    "billing-freemium-past-due-grace": {
+        "task": "billing.freemium_past_due_grace",
+        "schedule": 60 * 60 * 6,
+    },
+    "tenant-data-export-expire": {
+        "task": "tenant_export.expire",
+        "schedule": 60 * 60,
+    },
     "party-ledger-daily-maintenance": {
         "task": "party_ledger.daily_maintenance",
         "schedule": 60 * 60 * 24,

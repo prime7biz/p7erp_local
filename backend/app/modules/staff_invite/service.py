@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.auth import hash_password, verify_password
 from app.common.db_datetime import utc_naive_plus, utc_now_naive
+from app.common.plan_enforcer import assert_can_add_user
 from app.common.username import generate_unique_username_for_tenant
 from app.models import Role, StaffInvitation, Tenant, User
 
@@ -144,6 +145,8 @@ async def create_staff_invitation(
     if pending.scalar_one_or_none():
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="A pending invitation already exists for this email")
 
+    await assert_can_add_user(db, tenant.id)
+
     selector = secrets.token_urlsafe(12)
     verifier = secrets.token_urlsafe(32)
     plain = f"{selector}.{verifier}"
@@ -217,10 +220,22 @@ async def accept_staff_invitation(
     if not matched:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired invitation")
 
-    tenant_result = await db.execute(select(Tenant).where(Tenant.id == matched.tenant_id))
-    tenant = tenant_result.scalar_one_or_none()
+    # Re-lock invitation + tenant so seat checks stay race-safe.
+    matched = (
+        await db.execute(
+            select(StaffInvitation).where(StaffInvitation.id == matched.id).with_for_update()
+        )
+    ).scalar_one()
+    if matched.status != "pending" or matched.expires_at <= utc_now_naive():
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or expired invitation")
+
+    tenant = (
+        await db.execute(select(Tenant).where(Tenant.id == matched.tenant_id).with_for_update())
+    ).scalar_one_or_none()
     if not tenant or not tenant.is_active or tenant.deleted_at is not None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Organization not available")
+
+    await assert_can_add_user(db, tenant.id, exclude_invitation_id=matched.id)
 
     em = matched.email.strip().lower()
     existing = await db.execute(select(User).where(User.tenant_id == tenant.id, func.lower(User.email) == em).limit(1))

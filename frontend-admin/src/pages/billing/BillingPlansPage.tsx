@@ -58,14 +58,18 @@ export function BillingPlansPage() {
           {
             key: "e",
             header: "",
-            cell: (p) =>
-              can("billing.manage_plans") ? (
-                <Link className="text-indigo-600 text-xs font-medium hover:underline" to={`/billing/plans/${p.id}/edit`}>
-                  Edit
+            cell: (p) => (
+              <div className="flex flex-col items-end gap-1">
+                <Link className="text-indigo-600 text-xs font-medium hover:underline" to={`/billing/plans/${p.id}/versions`}>
+                  Versions
                 </Link>
-              ) : (
-                <span className="text-xs text-slate-400">—</span>
-              ),
+                {can("billing.manage_plans") ? (
+                  <Link className="text-slate-500 text-xs hover:underline" to={`/billing/plans/${p.id}/edit`}>
+                    Edit
+                  </Link>
+                ) : null}
+              </div>
+            ),
           },
         ]}
         rows={items}

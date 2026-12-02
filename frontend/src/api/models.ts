@@ -168,6 +168,8 @@ export interface TenantResponse {
   default_fg_warehouse_id?: number | null;
   /** Only on sign-up (POST /tenants): one-time key for registering the first admin user. */
   bootstrap_token?: string | null;
+  /** Factory freemium signup: waiting for Super Admin activation. */
+  activation_status?: string | null;
 }
 
 export interface TenantInventoryPatch {
@@ -231,11 +233,40 @@ export interface CountryHolidaysPreviewResponse {
   items: CountryHolidayPreviewItem[];
 }
 
+export interface SettingsPricingUpgradeOption {
+  code: string;
+  display_name: string;
+  max_users?: number | null;
+  price_monthly_bdt?: string | null;
+  price_monthly_usd?: string | null;
+}
+
+export interface SettingsPricingPaymentRequest {
+  id: number;
+  amount: string;
+  reference?: string | null;
+  status: string;
+  created_at?: string | null;
+}
+
 export interface SettingsPricingResponse {
   plan: string;
   display_name: string;
   max_users: number | null;
   features: string[];
+  subscription_status?: string | null;
+  plan_version_id?: number | null;
+  used_seats?: number | null;
+  active_users?: number | null;
+  pending_invitations?: number | null;
+  max_seats?: number | null;
+  billing_country_code?: string | null;
+  billing_currency?: string | null;
+  payment_instructions?: string | null;
+  receiving_account_id?: string | null;
+  available_upgrades?: SettingsPricingUpgradeOption[];
+  pending_payment_requests?: SettingsPricingPaymentRequest[];
+  entitlements?: Record<string, boolean | string | number | null>;
 }
 
 export interface SettingsChequeTemplateRow {

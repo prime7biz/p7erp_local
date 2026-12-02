@@ -35,6 +35,9 @@ class Tenant(Base):
     legal_acceptance_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     legal_accepted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     legal_accepted_by_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Milestone 2: counsel-mapped legal pack (nullable for legacy tenants).
+    legal_pack_region: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    legal_country_code: Mapped[str | None] = mapped_column(String(4), nullable=True)
     # Bcrypt hash of a one-time setup token for POST /auth/register when tenant has zero users (Finding #4).
     # Cleared automatically after the first admin registers. Alternative: BOOTSTRAP_REGISTRATION_KEY in env.
     bootstrap_token_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)

@@ -139,9 +139,31 @@ class FileStorageService:
         return name
 
     @staticmethod
-    async def save_file(file: UploadFile, tenant_id: int, module_name: str) -> tuple[str, str, str]:
+    def _tenant_used_bytes(tenant_id: int) -> int:
+        root = get_media_root() / str(tenant_id)
+        if not root.is_dir():
+            return 0
+        total = 0
+        for path in root.rglob("*"):
+            if path.is_file():
+                try:
+                    total += path.stat().st_size
+                except OSError:
+                    continue
+        return total
+
+    @staticmethod
+    async def save_file(
+        file: UploadFile,
+        tenant_id: int,
+        module_name: str,
+        *,
+        tenant: object | None = None,
+    ) -> tuple[str, str, str]:
         """
         Save upload under MEDIA_ROOT/{tenant_id}/{module}/.
+
+        Optional ``tenant`` enables Free freemium storage caps (legacy callers omit it).
 
         Returns:
             (safe_filename, api_relative_url, absolute_disk_path_str)
@@ -165,6 +187,15 @@ class FileStorageService:
         # Optional: PDF magic check when declared as PDF
         if ct == "application/pdf" and not data.startswith(b"%PDF"):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid PDF file.")
+
+        if tenant is not None:
+            from app.modules.billing_catalog.guards import free_storage_cap_bytes, raise_storage_limit
+
+            cap = free_storage_cap_bytes(tenant)  # type: ignore[arg-type]
+            if cap is not None:
+                used = FileStorageService._tenant_used_bytes(tenant_id)
+                if used + len(data) > cap:
+                    raise_storage_limit()
 
         safe_name = f"{uuid4().hex}{ext}"
         root = get_media_root()

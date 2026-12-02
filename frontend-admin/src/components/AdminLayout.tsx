@@ -12,6 +12,8 @@ const navSections: { section: string; items: NavItem[] }[] = [
     section: "Tenants",
     items: [
       { to: "/tenants", label: "All tenants", cap: "tenants.view" },
+      { to: "/tenants/pending", label: "Pending activations", cap: "tenants.manage" },
+      { to: "/tenants/offboarding", label: "Offboarding requests", cap: "tenants.manage" },
       { to: "/tenants/new", label: "Create tenant", cap: "tenants.create" },
     ],
   },
@@ -19,10 +21,12 @@ const navSections: { section: string; items: NavItem[] }[] = [
     section: "Billing & revenue",
     items: [
       { to: "/billing/plans", label: "Plans", cap: "billing.view" },
+      { to: "/billing/payment-requests", label: "Payment requests", cap: "billing.view" },
       { to: "/billing/subscriptions", label: "Subscriptions", cap: "billing.view" },
       { to: "/billing/invoices", label: "Invoices", cap: "billing.view" },
       { to: "/billing/payments", label: "Payments", cap: "billing.view" },
       { to: "/billing/revenue", label: "Revenue", cap: "billing.view" },
+      { to: "/billing/funnel", label: "Launch funnel", cap: "billing.view" },
     ],
   },
   {

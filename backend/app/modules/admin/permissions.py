@@ -39,11 +39,26 @@ CAPABILITY_KEYS: tuple[str, ...] = (
 )
 
 
+# Five platform admin roles. Old names stay as aliases so existing rows keep working.
+PLATFORM_ADMIN_ROLES: tuple[str, ...] = ("super_admin", "developer", "accounts", "support_engineer", "sales")
+ADMIN_ROLE_ALIASES: dict[str, str] = {"billing_admin": "accounts", "support_agent": "support_engineer"}
+# Every string that may appear in platform_admins.role (new names + legacy aliases).
+ALL_ADMIN_ROLE_NAMES: tuple[str, ...] = PLATFORM_ADMIN_ROLES + tuple(ADMIN_ROLE_ALIASES)
+
+
+def normalize_admin_role(role: str | None) -> str:
+    """Return the canonical role name (billing_admin -> accounts, support_agent -> support_engineer)."""
+    r = (role or "").strip().lower()
+    return ADMIN_ROLE_ALIASES.get(r, r)
+
+
 def compute_capabilities(role: str) -> dict[str, bool]:
     """Derive capability map from platform_admins.role (see auth.require_admin_roles)."""
+    role = normalize_admin_role(role)
     is_super = role == "super_admin"
-    is_billing = role == "billing_admin"
-    is_support = role == "support_agent"
+    is_billing = role == "accounts"
+    is_support = role == "support_engineer"
+    is_developer = role == "developer"
 
     return {
         "dashboard": True,
@@ -66,7 +81,7 @@ def compute_capabilities(role: str) -> dict[str, bool]:
         "monitoring.audit_export": is_super,
         "monitoring.admin_audit": is_super,
         "monitoring.health_basic": True,
-        "monitoring.health_advanced": is_super,
+        "monitoring.health_advanced": is_super or is_developer,
         "monitoring.usage": True,
         "security.admins": is_super,
         "security.sessions": is_super,

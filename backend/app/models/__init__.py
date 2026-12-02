@@ -14,6 +14,7 @@ from app.models.platform_admin import (
     PlatformBackgroundJob,
     PlatformAnnouncement,
     PlatformPlan,
+    PlatformPlanVersion,
     PlatformSettings,
     SupportTicket,
     SupportTicketMessage,
@@ -24,6 +25,7 @@ from app.models.platform_admin import (
     TenantUsageDaily,
 )
 from app.models.tenant import CommissionMode, Tenant, TenantType
+from app.models.freemium_ops import LegalPackApproval, TenantDataExportJob, TenantOffboardingRequest
 from app.models.user import User, Role
 from app.models.user_login_session import UserLoginSession
 from app.models.user_authority import UserModuleGrant
@@ -876,11 +878,15 @@ __all__ = [
     "TenantAiBudget",
     "PlatformSettings",
     "PlatformPlan",
+    "PlatformPlanVersion",
     "TenantSubscription",
     "LemonsqueezyCheckoutSession",
     "LemonsqueezyWebhookEvent",
     "BillingInvoice",
     "BillingPayment",
+    "LegalPackApproval",
+    "TenantDataExportJob",
+    "TenantOffboardingRequest",
     "TenantNote",
     "PlatformAnnouncement",
     "TenantRateLimit",

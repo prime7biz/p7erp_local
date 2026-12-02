@@ -264,6 +264,33 @@ class Settings(BaseSettings):
 
     # Subscription plan enforcement: when True, block user creation over plan max_users and inactive subscriptions.
     plan_enforcement_enabled: bool = False
+    # Freemium catalog (Milestone 1). Default OFF so existing tenants and signup stay unchanged until pilot.
+    freemium_catalog_enabled: bool = False
+    # Public pricing country resolution. Empty TRUSTED_GEO_PROXY_CIDRS = fail-closed (ignore X-P7-Client-Country).
+    trusted_geo_proxy_cidrs: str = ""
+    public_pricing_default_country: str = "BD"
+    freemium_geo_query_override: bool = False
+    # Free-tier cost caps (only when commercial_freemium_v1 is on for the tenant).
+    freemium_free_daily_ai_limit: int = 0
+    freemium_free_max_storage_mb: int = 250
+    # Optional Cloudflare Turnstile for public signup (empty = off / bypass in local tests).
+    turnstile_secret_key: str = ""
+    # Manual payment rails (canonical receiving_account_id + human instructions).
+    manual_payment_account_bdt: str = "bd-bank-main"
+    manual_payment_account_usd: str = "usd-wire-main"
+    manual_payment_instructions: str = (
+        "Pay the invoice amount to the bank account shown on your billing screen, "
+        "then submit the bank transfer reference for verification."
+    )
+    # Milestone 2 freemium ops
+    freemium_payment_reminder_days: int = 3
+    freemium_past_due_grace_days: int = 7
+    freemium_data_export_max_per_day: int = 3
+    freemium_data_export_ttl_hours: int = 48
+    billing_seller_legal_name: str = "Prime7 ERP"
+    billing_seller_address: str = ""
+    billing_seller_vat_bin: str = ""
+    billing_pdf_footer_note: str = "This is a platform subscription invoice, not a commercial export document."
 
     # Optional PgBouncer: when True, use database_url_pgbouncer (transaction pooling; asyncpg needs statement_cache_size=0).
     use_pgbouncer: bool = False

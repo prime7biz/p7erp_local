@@ -221,6 +221,15 @@ AI_TENANT_KNOWLEDGE_UPLOAD_V1 = "ai_tenant_knowledge_upload_v1"
 # P2-1: MCP COMMIT_REQUIRED tools must match ERP_TOOL_SPECS (unified registry). Default OFF, strict true;
 # never add to DEFAULT_ON_FEATURE_FLAGS. Flag OFF keeps dual TOOL_SAFETY / ErpToolSpec maps.
 AI_UNIFIED_TOOL_REGISTRY_V1 = "ai_unified_tool_registry_v1"
+# Authenticated MCP / WebMCP agent-catalog allowlist on HTTP /mcp. Default OFF, strict true;
+# never add to DEFAULT_ON_FEATURE_FLAGS.
+MCP_TENANT_READONLY_V1 = "mcp_tenant_readonly_v1"
+# Finance/HR read tools on authenticated MCP (also needs RBAC AI keys). Default OFF, strict true;
+# never add to DEFAULT_ON_FEATURE_FLAGS.
+MCP_FINANCE_HR_READ_V1 = "mcp_finance_hr_read_v1"
+# First-party document.modelContext bridge inside /app (Bearer JWT). Default OFF, strict true;
+# never add to DEFAULT_ON_FEATURE_FLAGS.
+WEBMCP_APP_BRIDGE_V1 = "webmcp_app_bridge_v1"
 # P3-1 L4: approved artifact commit may create a real DRAFT sales inquiry. Default OFF, strict true;
 # never add to DEFAULT_ON_FEATURE_FLAGS. Voucher post and goods receipt stay simulation forever here.
 AI_L4_DRAFT_INQUIRY_V1 = "ai_l4_draft_inquiry_v1"
@@ -503,6 +512,18 @@ def is_ai_tenant_knowledge_upload_v1_enabled(feature_flags: Any) -> bool:
 
 def is_ai_unified_tool_registry_v1_enabled(feature_flags: Any) -> bool:
     return _flag_true(feature_flags, AI_UNIFIED_TOOL_REGISTRY_V1)
+
+
+def is_mcp_tenant_readonly_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, MCP_TENANT_READONLY_V1)
+
+
+def is_mcp_finance_hr_read_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, MCP_FINANCE_HR_READ_V1)
+
+
+def is_webmcp_app_bridge_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, WEBMCP_APP_BRIDGE_V1)
 
 
 def is_ai_l4_draft_inquiry_v1_enabled(feature_flags: Any) -> bool:

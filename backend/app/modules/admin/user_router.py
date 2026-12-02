@@ -259,10 +259,10 @@ async def impersonate(
     user_id: int,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    ctx: AdminContext = Depends(super_or_support),
+    ctx: AdminContext = Depends(super_only),
 ):
-    """Issue a short-lived tenant JWT for support. Logged in impersonation_sessions."""
-    if ctx.admin.role not in ("super_admin", "support_agent"):
+    """Issue a short-lived tenant JWT. Super Admin ONLY. Logged in impersonation_sessions."""
+    if ctx.admin.role != "super_admin":
         raise HTTPException(status_code=403, detail="Impersonation not allowed for this role")
     t = await db.get(Tenant, tenant_id)
     if not t or t.deleted_at is not None or not t.is_active:

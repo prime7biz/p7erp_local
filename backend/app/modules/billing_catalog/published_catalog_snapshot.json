@@ -1,0 +1,145 @@
+{
+  "catalog_version": "freemium-v1-2026-12-03",
+  "plans": [
+    {
+      "code": "p7_free",
+      "display_name": "Free",
+      "sort_order": 10,
+      "is_public": true,
+      "max_users": 3,
+      "price_monthly_bdt": "0.00",
+      "price_yearly_bdt": "0.00",
+      "price_monthly_usd": "0.00",
+      "price_yearly_usd": "0.00",
+      "currency": "BDT",
+      "public_blurb": "Run costing, quotations, and order follow-up free for up to 3 people.",
+      "cta_label": "Start Free",
+      "cta_href": "/signup?plan=p7_free&tenant_type=buying_house",
+      "comparison_bullets": [
+        "Buyer and style setup",
+        "Inquiries and basic quotation costing",
+        "Buyer PDF print and order conversion",
+        "Samples and per-order T&A follow-up",
+        "Up to 3 users"
+      ],
+      "features_included": {
+        "commercial_freemium_v1": true,
+        "trade_enabled": false,
+        "commission_engine_enabled": false,
+        "customer_portal_enabled": false,
+        "customer_portal_quotations_enabled": false,
+        "customer_portal_ai_qa_v1": false,
+        "customer_notes_enabled": false,
+        "supplier_portal_enabled": false,
+        "financier_portal_enabled": false,
+        "financier_financial_summary_enabled": false,
+        "financier_projection_enabled": false,
+        "external_portal_document_downloads_enabled": false
+      }
+    },
+    {
+      "code": "p7_bh_business",
+      "display_name": "Business",
+      "sort_order": 20,
+      "is_public": true,
+      "max_users": 5,
+      "price_monthly_bdt": "5990.00",
+      "price_yearly_bdt": "59900.00",
+      "price_monthly_usd": "49.00",
+      "price_yearly_usd": "490.00",
+      "currency": "BDT",
+      "public_blurb": "Commercial documents, trade cases, logistics, and more seats for growing buying houses.",
+      "cta_label": "Upgrade to Business",
+      "cta_href": "/signup?plan=p7_bh_business&tenant_type=buying_house",
+      "comparison_bullets": [
+        "Everything in Free",
+        "Export cases, PI, MSC, BTB LC",
+        "Trade cases and logistics",
+        "Up to 5 users"
+      ],
+      "features_included": {
+        "commercial_freemium_v1": true,
+        "trade_enabled": true,
+        "commission_engine_enabled": false,
+        "customer_portal_enabled": false,
+        "customer_portal_quotations_enabled": false,
+        "customer_portal_ai_qa_v1": false,
+        "customer_notes_enabled": false,
+        "supplier_portal_enabled": false,
+        "financier_portal_enabled": false,
+        "financier_financial_summary_enabled": false,
+        "financier_projection_enabled": false,
+        "external_portal_document_downloads_enabled": false
+      }
+    },
+    {
+      "code": "p7_bh_pro",
+      "display_name": "Pro",
+      "sort_order": 30,
+      "is_public": true,
+      "max_users": 8,
+      "price_monthly_bdt": "9990.00",
+      "price_yearly_bdt": "99900.00",
+      "price_monthly_usd": "89.00",
+      "price_yearly_usd": "890.00",
+      "currency": "BDT",
+      "public_blurb": "Commission engine and buyer/supplier portals for professional buying houses.",
+      "cta_label": "Upgrade to Pro",
+      "cta_href": "/signup?plan=p7_bh_pro&tenant_type=buying_house",
+      "comparison_bullets": [
+        "Everything in Business",
+        "Commission engine",
+        "Buyer quotation and supplier portals",
+        "Up to 8 users"
+      ],
+      "features_included": {
+        "commercial_freemium_v1": true,
+        "trade_enabled": true,
+        "commission_engine_enabled": true,
+        "customer_portal_enabled": true,
+        "customer_portal_quotations_enabled": true,
+        "customer_portal_ai_qa_v1": false,
+        "customer_notes_enabled": true,
+        "supplier_portal_enabled": true,
+        "financier_portal_enabled": false,
+        "financier_financial_summary_enabled": false,
+        "financier_projection_enabled": false,
+        "external_portal_document_downloads_enabled": true
+      }
+    },
+    {
+      "code": "p7_factory_ops",
+      "display_name": "Factory Operations",
+      "sort_order": 40,
+      "is_public": true,
+      "max_users": 0,
+      "price_monthly_bdt": null,
+      "price_yearly_bdt": null,
+      "price_monthly_usd": null,
+      "price_yearly_usd": null,
+      "currency": "BDT",
+      "public_blurb": "Factory setup for woven, knit, sweater, composite, and denim — activated after confirmation.",
+      "cta_label": "Register your factory",
+      "cta_href": "/signup?plan=p7_factory_ops&tenant_type=manufacturer",
+      "comparison_bullets": [
+        "Factory setup profiles and workforce units",
+        "Pending activation with founder contact details",
+        "Negotiated seats and pricing"
+      ],
+      "features_included": {
+        "commercial_freemium_v1": true,
+        "trade_enabled": false,
+        "commission_engine_enabled": false,
+        "customer_portal_enabled": false,
+        "customer_portal_quotations_enabled": false,
+        "customer_portal_ai_qa_v1": false,
+        "customer_notes_enabled": false,
+        "supplier_portal_enabled": false,
+        "financier_portal_enabled": false,
+        "financier_financial_summary_enabled": false,
+        "financier_projection_enabled": false,
+        "external_portal_document_downloads_enabled": false
+      }
+    }
+  ]
+}

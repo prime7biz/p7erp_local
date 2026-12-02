@@ -1,4 +1,8 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import "@/i18n";
+import { LanguageSwitcher } from "@/i18n/LanguageSwitcher";
+import { localizePlan } from "@/lib/localizePlan";
 import { useMarketingCurrency } from "@/hooks/useMarketingCurrency";
 import { PRICING_PLANS } from "@/data/marketing/pricingPlans";
 import { Link } from "react-router-dom";
@@ -22,39 +26,25 @@ type PlanCell = boolean | "switch";
 
 const comparisonCategories: {
   name: string;
-  features: { name: string; starter: PlanCell; growth: PlanCell; enterprise: PlanCell }[];
+  features: { name: string; free: PlanCell; business: PlanCell; pro: PlanCell }[];
 }[] = [
   {
-    name: "Always-on core",
+    name: "Buying-house workspace",
     features: [
-      { name: "Accounting & Finance", starter: true, growth: true, enterprise: true },
-      { name: "Inventory (PO → GRN → stock)", starter: true, growth: true, enterprise: true },
-      { name: "Orders", starter: true, growth: true, enterprise: true },
-      { name: "Production & WIP", starter: false, growth: true, enterprise: true },
-      { name: "Merchandising (styles, BOM, TNA)", starter: false, growth: true, enterprise: true },
-      { name: "Commercial / LC & BTB", starter: false, growth: true, enterprise: true },
-      { name: "HR & Payroll basics", starter: false, growth: true, enterprise: true },
-      { name: "Governed AI assistant", starter: false, growth: true, enterprise: true },
+      { name: "Buyer, style, inquiry, quotation", free: true, business: true, pro: true },
+      { name: "Buyer PDF print & order conversion", free: true, business: true, pro: true },
+      { name: "Samples & per-order T&A", free: true, business: true, pro: true },
+      { name: "Commercial / LC & BTB", free: false, business: true, pro: true },
+      { name: "Trade cases & logistics", free: false, business: true, pro: true },
+      { name: "Commission engine", free: false, business: false, pro: true },
+      { name: "Buyer / supplier portals", free: false, business: false, pro: true },
     ],
   },
   {
-    name: "Enabled per company after review",
+    name: "Factory registration",
     features: [
-      { name: "Material Control hub (rolls/shade)", starter: false, growth: "switch", enterprise: "switch" },
-      { name: "Manufacturing Intelligence", starter: false, growth: "switch", enterprise: "switch" },
-      { name: "Customer / financier portals", starter: false, growth: "switch", enterprise: "switch" },
-      { name: "Inquiry Workbench / dozen costing", starter: false, growth: "switch", enterprise: "switch" },
-      { name: "BD HR enforcement packs", starter: false, growth: "switch", enterprise: "switch" },
-    ],
-  },
-  {
-    name: "Support & access",
-    features: [
-      { name: "Email Support", starter: true, growth: true, enterprise: true },
-      { name: "Priority Support (SLA)", starter: false, growth: true, enterprise: true },
-      { name: "Dedicated Account Manager", starter: false, growth: false, enterprise: true },
-      { name: "REST API access", starter: false, growth: true, enterprise: true },
-      { name: "Custom integrations", starter: false, growth: false, enterprise: true },
+      { name: "Woven / knit / sweater / composite / denim setup", free: false, business: false, pro: "switch" },
+      { name: "Pending activation & negotiated seats", free: false, business: false, pro: "switch" },
     ],
   },
 ];
@@ -66,23 +56,30 @@ function CellValue({ value }: { value: PlanCell }) {
   return value ? <Check className="w-5 h-5 text-primary mx-auto" /> : <X className="w-4 h-4 text-text-muted mx-auto" />;
 }
 
-const faqs = [
-  { q: "Is there a free trial available?", a: "Yes! We offer a free trial with no credit card required. You get full access to core features during the trial period." },
-  { q: "What payment methods do you accept?", a: "We accept bank transfers, bKash, Nagad, and credit/debit cards. For Enterprise plans we support custom invoicing." },
-  { q: "Can I upgrade or downgrade anytime?", a: "Yes. Upgrades take effect immediately with prorated billing. Downgrades take effect at the start of the next billing cycle." },
-];
+const FAQ_KEYS = [0, 1, 2] as const;
 
 export function PricingPage() {
+  const { t } = useTranslation();
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [currency, setCurrency] = useMarketingCurrency();
-  const rate = exchangeRates[currency] ?? 1;
 
-  const plans = PRICING_PLANS.map((plan) => ({
-    ...plan,
-    price: plan.priceBDT === null ? "Custom" : formatPrice(Math.round(plan.priceBDT * rate), currency),
-    period: plan.priceBDT === null ? "" : "/month",
-    features: [plan.users, ...plan.features],
-  }));
+  const plans = PRICING_PLANS.map((rawPlan) => {
+    const plan = localizePlan(rawPlan, t);
+    const amount =
+      currency === "USD"
+        ? plan.priceUSD
+        : currency === "BDT"
+          ? plan.priceBDT
+          : plan.priceBDT == null
+            ? null
+            : Math.round(plan.priceBDT * (exchangeRates[currency] ?? 1));
+    return {
+      ...plan,
+      price: amount === null ? t("pricing.seeLocal") : amount === 0 ? formatPrice(0, currency === "USD" ? "USD" : currency) : formatPrice(amount, currency === "USD" ? "USD" : currency),
+      period: amount === null || amount === 0 ? "" : t("pricing.perMonth"),
+      features: [plan.users, ...plan.features],
+    };
+  });
 
   const currencies = [
     { code: "BDT", label: "BDT" },
@@ -99,7 +96,7 @@ export function PricingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <div className="inline-flex items-center gap-2 bg-primary/10 text-primary px-4 py-1.5 rounded-full text-sm font-medium mb-6">
             <Zap className="w-4 h-4" />
-            14-Day Free Trial
+            {t("pricing.heroBadge")}
           </div>
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold text-text-primary mb-6 leading-tight">
             Simple, Transparent
@@ -107,10 +104,11 @@ export function PricingPage() {
             <span className="text-primary">Pricing</span>
           </h1>
           <p className="text-lg md:text-xl text-text-secondary max-w-3xl mx-auto mb-6 leading-relaxed">
-            No hidden fees. Choose the plan that fits your factory and scale as you grow.
+            See local price after load. Bangladesh bank transfer (BDT) or worldwide USD checkout when configured.
           </p>
           <div className="inline-flex items-center gap-2">
             <Globe className="w-4 h-4 text-text-secondary" />
+            <LanguageSwitcher className="mr-2" />
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
@@ -127,8 +125,8 @@ export function PricingPage() {
       {/* Pricing Cards */}
       <section className="py-16 lg:py-24 bg-white -mt-8" aria-labelledby="pricing-plans-heading">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2 id="pricing-plans-heading" className="sr-only">Choose your plan</h2>
-          <div className="grid md:grid-cols-3 gap-6 lg:gap-8 max-w-5xl mx-auto">
+          <h2 id="pricing-plans-heading" className="sr-only">{t("pricing.plansHeading")}</h2>
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-8 max-w-6xl mx-auto">
             {plans.map((plan) => (
               <div
                 key={plan.name}
@@ -138,7 +136,7 @@ export function PricingPage() {
               >
                 {plan.popular && (
                   <div className="bg-primary text-white text-center py-2 text-sm font-semibold flex items-center justify-center gap-1.5">
-                    <Star className="w-4 h-4 fill-current" /> MOST POPULAR
+                    <Star className="w-4 h-4 fill-current" /> {t("pricing.popular")}
                   </div>
                 )}
                 <div className="p-6 lg:p-8 flex-1 flex flex-col">
@@ -199,9 +197,9 @@ export function PricingPage() {
               <div className="min-w-[680px]">
                 <div className="grid grid-cols-4 border-b border-border bg-surface-subtle">
                   <div className="p-4 lg:p-6"><span className="text-sm font-medium text-text-muted">Features</span></div>
-                  <div className="p-4 lg:p-6 text-center border-l border-border"><span className="text-sm font-bold text-text-primary">Starter</span></div>
-                  <div className="p-4 lg:p-6 text-center border-l border-border bg-primary/5"><span className="text-sm font-bold text-primary">Growth</span></div>
-                  <div className="p-4 lg:p-6 text-center border-l border-border"><span className="text-sm font-bold text-text-primary">Enterprise</span></div>
+                  <div className="p-4 lg:p-6 text-center border-l border-border"><span className="text-sm font-bold text-text-primary">Free</span></div>
+                  <div className="p-4 lg:p-6 text-center border-l border-border bg-primary/5"><span className="text-sm font-bold text-primary">Business</span></div>
+                  <div className="p-4 lg:p-6 text-center border-l border-border"><span className="text-sm font-bold text-text-primary">Pro</span></div>
                 </div>
                 {comparisonCategories.map((category) => (
                   <div key={category.name}>
@@ -213,9 +211,9 @@ export function PricingPage() {
                     {category.features.map((feature, i) => (
                       <div key={feature.name} className={`grid grid-cols-4 ${i < category.features.length - 1 ? "border-b border-border-subtle" : ""}`}>
                         <div className="p-3 lg:px-6 lg:py-3.5 flex items-center"><span className="text-sm text-text-secondary">{feature.name}</span></div>
-                        <div className="p-3 lg:px-6 lg:py-3.5 flex justify-center border-l border-border-subtle"><CellValue value={feature.starter} /></div>
-                        <div className="p-3 lg:px-6 lg:py-3.5 flex justify-center border-l border-border-subtle bg-primary/[0.02]"><CellValue value={feature.growth} /></div>
-                        <div className="p-3 lg:px-6 lg:py-3.5 flex justify-center border-l border-border-subtle"><CellValue value={feature.enterprise} /></div>
+                        <div className="p-3 lg:px-6 lg:py-3.5 flex justify-center border-l border-border-subtle"><CellValue value={feature.free} /></div>
+                        <div className="p-3 lg:px-6 lg:py-3.5 flex justify-center border-l border-border-subtle bg-primary/[0.02]"><CellValue value={feature.business} /></div>
+                        <div className="p-3 lg:px-6 lg:py-3.5 flex justify-center border-l border-border-subtle"><CellValue value={feature.pro} /></div>
                       </div>
                     ))}
                   </div>
@@ -283,22 +281,22 @@ export function PricingPage() {
       <section className="py-16 lg:py-24 bg-white">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-semibold text-text-primary mb-4">Pricing FAQ</h2>
-            <p className="text-lg text-text-secondary">Common questions about billing and plans.</p>
+            <h2 className="text-3xl md:text-4xl font-semibold text-text-primary mb-4">{t("pricing.faqTitle")}</h2>
+            <p className="text-lg text-text-secondary">{t("pricing.faqSubtitle")}</p>
           </div>
           <div className="space-y-3">
-            {faqs.map((faq, i) => (
+            {FAQ_KEYS.map((i) => (
               <div key={i} className="border border-primary/20 rounded-xl overflow-hidden hover:border-primary/30 transition-colors">
                 <button
                   type="button"
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
                   className="w-full flex items-center justify-between p-5 text-left hover:bg-primary/5 transition-colors"
                 >
-                  <span className="font-medium text-text-primary pr-4">{faq.q}</span>
+                  <span className="font-medium text-text-primary pr-4">{t(`pricing.faq.q${i}`)}</span>
                   <ChevronDown className={`w-5 h-5 text-text-muted flex-shrink-0 transition-transform ${openFaq === i ? "rotate-180" : ""}`} />
                 </button>
                 {openFaq === i && (
-                  <div className="px-5 pb-5 text-text-secondary text-sm leading-relaxed border-t border-border-subtle pt-4">{faq.a}</div>
+                  <div className="px-5 pb-5 text-text-secondary text-sm leading-relaxed border-t border-border-subtle pt-4">{t(`pricing.faq.a${i}`)}</div>
                 )}
               </div>
             ))}
@@ -315,7 +313,7 @@ export function PricingPage() {
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Link to="/signup" className="inline-flex items-center justify-center gap-2 rounded-lg bg-white text-primary px-8 py-3 text-base font-semibold hover:bg-surface-subtle transition-colors">
-              Start Free Trial <ArrowRight className="w-4 h-4" />
+              Start Free <ArrowRight className="w-4 h-4" />
             </Link>
             <Link to="/contact" className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/50 text-white px-8 py-3 text-base font-semibold hover:bg-white/10 transition-colors">
               Contact Sales

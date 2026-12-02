@@ -190,11 +190,24 @@ class SignOutOtherSessionsResponse(BaseModel):
 
 
 class SettingsPricingResponse(BaseModel):
-    """Stub: current subscription/plan for the tenant."""
+    """Current subscription/plan for the tenant (additive fields for freemium)."""
     plan: str = "trial"
     display_name: str = "Trial"
     max_users: int | None = None
     features: list[str] = Field(default_factory=lambda: ["Full access during trial"])
+    subscription_status: str | None = None
+    plan_version_id: int | None = None
+    used_seats: int | None = None
+    active_users: int | None = None
+    pending_invitations: int | None = None
+    max_seats: int | None = None
+    billing_country_code: str | None = None
+    billing_currency: str | None = None
+    payment_instructions: str | None = None
+    receiving_account_id: str | None = None
+    available_upgrades: list[dict] = Field(default_factory=list)
+    pending_payment_requests: list[dict] = Field(default_factory=list)
+    entitlements: dict = Field(default_factory=dict)
 
 
 class SettingsChequeTemplateRow(BaseModel):

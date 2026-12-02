@@ -174,6 +174,21 @@ class PlatformPlan(Base):
     overage_rules: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     price_monthly_usd: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=0)
     price_yearly_usd: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False, default=0)
+    price_monthly_bdt: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    price_yearly_bdt: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    currency: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    # Circular FK with platform_plan_versions; use_alter avoids create-order cycles.
+    published_version_id: Mapped[int | None] = mapped_column(
+        Integer,
+        ForeignKey(
+            "platform_plan_versions.id",
+            ondelete="SET NULL",
+            use_alter=True,
+            name="fk_platform_plans_published_version_id",
+        ),
+        nullable=True,
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     # Lemon Squeezy variant IDs (stringified) — map one platform plan row to checkout variants.
@@ -183,12 +198,47 @@ class PlatformPlan(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
 
+class PlatformPlanVersion(Base):
+    """Immutable published (or draft/archived) snapshot of a platform plan's public pricing + entitlements."""
+
+    __tablename__ = "platform_plan_versions"
+    __table_args__ = (UniqueConstraint("plan_id", "version_no", name="uq_platform_plan_versions_plan_version"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("platform_plans.id", ondelete="CASCADE"), nullable=False, index=True)
+    version_no: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="draft", index=True)
+    display_name: Mapped[str] = mapped_column(String(128), nullable=False)
+    price_monthly_bdt: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    price_yearly_bdt: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    price_monthly_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    price_yearly_usd: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    regional_prices_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    lemonsqueezy_variants_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    currency: Mapped[str] = mapped_column(String(10), nullable=False, default="BDT")
+    max_users: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    features_included: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    public_blurb: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cta_label: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    cta_href: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    comparison_bullets: Mapped[list | None] = mapped_column(JSON, nullable=True)
+    is_public: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    published_by_admin_id: Mapped[int | None] = mapped_column(
+        ForeignKey("platform_admins.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
+
+
 class TenantSubscription(Base):
     __tablename__ = "tenant_subscriptions"
 
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), unique=True, nullable=False)
     plan_id: Mapped[int] = mapped_column(ForeignKey("platform_plans.id", ondelete="RESTRICT"), nullable=False, index=True)
+    plan_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("platform_plan_versions.id", ondelete="RESTRICT"), nullable=True
+    )
     provider: Mapped[str] = mapped_column(String(32), nullable=False, default="manual", index=True)
     lemonsqueezy_subscription_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     lemonsqueezy_customer_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -198,8 +248,17 @@ class TenantSubscription(Base):
     current_period_start: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     current_period_end: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     billing_cycle: Mapped[str] = mapped_column(String(16), nullable=False, default="monthly")
+    billing_country_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    billing_currency: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    seat_limit_override: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    price_monthly_bdt_override: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
     auto_renew: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Milestone 2: Lemon Squeezy past_due grace then seat/feature freeze (no data delete).
+    past_due_since: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    past_due_grace_ends_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    features_frozen: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    past_due_notified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
@@ -234,6 +293,12 @@ class LemonsqueezyCheckoutSession(Base):
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     variant_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    plan_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("platform_plan_versions.id", ondelete="RESTRICT"), nullable=True
+    )
+    billing_cycle: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    billing_country_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    billing_currency: Mapped[str | None] = mapped_column(String(10), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     lemonsqueezy_order_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
@@ -260,6 +325,18 @@ class BillingInvoice(Base):
     paid_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     line_items: Mapped[list | None] = mapped_column(JSON, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    target_plan_id: Mapped[int | None] = mapped_column(
+        ForeignKey("platform_plans.id", ondelete="SET NULL"), nullable=True
+    )
+    target_plan_version_id: Mapped[int | None] = mapped_column(
+        ForeignKey("platform_plan_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    requested_by_user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    billing_cycle: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    billing_country_code: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    billing_currency: Mapped[str | None] = mapped_column(String(10), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
@@ -273,9 +350,18 @@ class BillingPayment(Base):
     amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
     method: Mapped[str] = mapped_column(String(32), nullable=False, default="bank_transfer")
     reference: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    reference_normalized: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    receiving_account_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(32), nullable=False, default="completed")
     paid_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reviewed_by_admin_id: Mapped[int | None] = mapped_column(
+        ForeignKey("platform_admins.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, nullable=False)
 
 

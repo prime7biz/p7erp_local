@@ -114,6 +114,108 @@ async def list_tenants(
     return {"items": items, "meta": PaginatedMeta(total=total, page=page, page_size=page_size)}
 
 
+@router.get("/pending-activations")
+async def list_pending_activations(
+    db: AsyncSession = Depends(get_db),
+    ctx: AdminContext = Depends(super_only),
+):
+    """Factories waiting for Super Admin activation (must register before /{tenant_id})."""
+    rows = (
+        await db.execute(
+            select(Tenant, TenantSubscription)
+            .join(TenantSubscription, TenantSubscription.tenant_id == Tenant.id)
+            .where(
+                Tenant.is_active.is_(False),
+                Tenant.deleted_at.is_(None),
+                TenantSubscription.status == "pending_activation",
+            )
+            .order_by(Tenant.created_at.desc())
+            .limit(200)
+        )
+    ).all()
+    return {
+        "items": [
+            {
+                "id": t.id,
+                "name": t.name,
+                "company_code": t.company_code,
+                "tenant_type": t.tenant_type.value if hasattr(t.tenant_type, "value") else str(t.tenant_type),
+                "country_code": t.country_code,
+                "created_at": t.created_at.isoformat() if t.created_at else None,
+                "subscription_id": sub.id,
+                "plan_id": sub.plan_id,
+            }
+            for t, sub in rows
+        ]
+    }
+
+
+@router.post("/{tenant_id}/activate-factory")
+async def activate_factory_tenant(
+    tenant_id: int,
+    request: Request,
+    body: dict | None = None,
+    db: AsyncSession = Depends(get_db),
+    ctx: AdminContext = Depends(super_only),
+):
+    from app.modules.billing_catalog.service import apply_plan_entitlements, get_published_version
+
+    body = body or {}
+    tenant = (
+        await db.execute(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
+    ).scalar_one_or_none()
+    if tenant is None or tenant.deleted_at is not None:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    sub = (
+        await db.execute(
+            select(TenantSubscription)
+            .where(TenantSubscription.tenant_id == tenant_id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if sub is None or sub.status != "pending_activation":
+        raise HTTPException(status_code=409, detail="Tenant is not pending activation")
+
+    plan = await db.get(PlatformPlan, sub.plan_id)
+    if plan is None:
+        raise HTTPException(status_code=400, detail="Plan missing")
+    version = await get_published_version(db, plan)
+
+    if "seat_limit_override" in body and body["seat_limit_override"] is not None:
+        sub.seat_limit_override = int(body["seat_limit_override"])
+    if "price_monthly_bdt_override" in body and body["price_monthly_bdt_override"] is not None:
+        from decimal import Decimal
+
+        sub.price_monthly_bdt_override = Decimal(str(body["price_monthly_bdt_override"]))
+    if body.get("billing_note"):
+        sub.notes = str(body["billing_note"])[:2000]
+
+    overrides = body.get("feature_overrides") if isinstance(body.get("feature_overrides"), dict) else None
+    apply_plan_entitlements(tenant, plan, version, overrides=overrides)
+    tenant.is_active = True
+    sub.status = "active"
+    if version is not None:
+        sub.plan_version_id = version.id
+
+    await log_admin_action(
+        db,
+        admin_id=ctx.admin.id,
+        action="ADMIN_FACTORY_TENANT_ACTIVATED",
+        target_tenant_id=tenant_id,
+        resource="tenant",
+        ip_address=client_ip(request),
+    )
+    await log_action(
+        db,
+        tenant_id=tenant.id,
+        action="ADMIN_FACTORY_TENANT_ACTIVATED",
+        resource="tenant",
+        details=f"admin_id={ctx.admin.id}",
+    )
+    await db.commit()
+    return {"ok": True, "tenant_id": tenant.id, "is_active": True}
+
+
 @router.get("/{tenant_id}", response_model=TenantDetailResponse)
 async def get_tenant(
     tenant_id: int,
@@ -454,8 +556,12 @@ async def tenant_entitlements(
             {
                 "id": sub.id,
                 "plan_id": sub.plan_id,
+                "plan_version_id": getattr(sub, "plan_version_id", None),
                 "status": sub.status,
                 "billing_cycle": sub.billing_cycle,
+                "billing_country_code": getattr(sub, "billing_country_code", None),
+                "billing_currency": getattr(sub, "billing_currency", None),
+                "seat_limit_override": getattr(sub, "seat_limit_override", None),
             }
             if sub
             else None
@@ -472,10 +578,12 @@ async def tenant_entitlements(
                 "features_included": plan.features_included,
                 "optional_addons": plan.optional_addons,
                 "overage_rules": plan.overage_rules,
+                "published_version_id": getattr(plan, "published_version_id", None),
             }
             if plan
             else None
         ),
         "tenant_feature_flags": tf,
         "effective_modules": {**pm, **tf},
+        "commercial_freemium_v1": tf.get("commercial_freemium_v1") is True,
     }

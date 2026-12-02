@@ -35,6 +35,7 @@ ALLOWED_WITHOUT_MODULE_KEY = (
     f"{API}/announcements",
     f"{API}/support",
     f"{API}/billing",
+    f"{API}/mcp-oauth",  # OAuth authorize/token + metadata; own login/rate-limit model
     f"{API}/settings",  # router-level settings.access; a few child routers are mounted inside it
     f"{API}/production",  # sub-routers each carry production.access
     f"{API}/manufacturing",

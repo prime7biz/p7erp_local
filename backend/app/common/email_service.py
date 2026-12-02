@@ -594,3 +594,11 @@ async def send_new_login_alert_email(
             location=location,
         ),
     )
+
+
+async def send_billing_notice_email(*, to_email: str, subject: str, message: str) -> None:
+    """Plain billing notice (payment reminder, past-due warning). `message` is escaped."""
+    from html import escape
+
+    body = f"<p>{escape(message)}</p><p>Prime7 ERP</p>"
+    await _send_html_email(to_email=to_email, subject=subject, body=body)

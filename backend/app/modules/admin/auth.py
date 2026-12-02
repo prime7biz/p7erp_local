@@ -15,6 +15,7 @@ from app.common.client_ip import client_ip_from_request
 from app.common.rls import bind_session_bypass
 from app.config import get_settings
 from app.database import get_db
+from app.modules.admin.permissions import PLATFORM_ADMIN_ROLES, normalize_admin_role
 from app.models import AdminSession, PlatformAdmin, PlatformAdminAuditLog
 
 ADMIN_AUDIENCE = "platform-admin"
@@ -119,7 +120,9 @@ def require_admin_roles(*allowed: str) -> Callable:
     """Dependency factory: only these platform admin role names may access."""
 
     async def _dep(ctx: Annotated[AdminContext, Depends(get_current_admin)]) -> AdminContext:
-        if ctx.admin.role not in allowed:
+        # Compare canonical names so legacy aliases (billing_admin, support_agent) keep working.
+        allowed_norm = {normalize_admin_role(a) for a in allowed}
+        if normalize_admin_role(ctx.admin.role) not in allowed_norm:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Insufficient platform admin role",
@@ -134,9 +137,9 @@ def require_admin_roles(*allowed: str) -> Callable:
 any_admin_mfa_enrolment = get_current_admin_allow_mfa_enrolment
 
 super_only = require_admin_roles("super_admin")
-super_or_support = require_admin_roles("super_admin", "support_agent")
-super_or_billing = require_admin_roles("super_admin", "billing_admin")
-any_admin = require_admin_roles("super_admin", "support_agent", "billing_admin")
+super_or_support = require_admin_roles("super_admin", "support_engineer")
+super_or_billing = require_admin_roles("super_admin", "accounts")
+any_admin = require_admin_roles(*PLATFORM_ADMIN_ROLES)
 
 
 async def log_admin_action(

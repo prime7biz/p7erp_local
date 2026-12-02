@@ -576,7 +576,7 @@ export function Landing() {
               onClick={() => trackEvent("signup_started", { from: "landing_final_cta" })}
               className={`${btnPrimary} px-8 py-4 bg-brand-primary shadow-xl shadow-brand-primary/30`}
             >
-              Start Free Trial
+              Start Free
               <ArrowRight className="ml-2 h-5 w-5" />
             </Link>
             <Link to="/book-demo" onClick={() => trackEvent("cta_click", { cta: "book_demo", from: "landing_final_cta" })} className={btnOutline}>

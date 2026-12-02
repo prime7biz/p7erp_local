@@ -80,6 +80,11 @@ export const platformApi = {
     bootstrap_key?: string;
     accepted_legal_terms?: boolean;
     legal_acceptance_version?: string;
+    /** Milestone 2 legal pack fields (extra fields are ignored by older servers). */
+    accepted_ai_disclaimer?: boolean;
+    accepted_dpa?: boolean;
+    legal_pack_region?: string;
+    legal_pack_version?: string;
   }): Promise<unknown> {
     return request("/api/v1/auth/register", { method: "POST", body: JSON.stringify(data) });
   },
@@ -122,6 +127,10 @@ export const platformApi = {
     tenant_type: TenantType;
     phone?: string | null;
     address?: string | null;
+    country_code?: string | null;
+    /** Company legal country (decides the legal pack). */
+    legal_country_code?: string | null;
+    factory_profile?: string | null;
   }): Promise<TenantResponse> {
     return request<TenantResponse>("/api/v1/tenants", { method: "POST", body: JSON.stringify(data) });
   },
@@ -373,6 +382,42 @@ export const platformApi = {
   },
   async getSettingsPricing(): Promise<SettingsPricingResponse> {
     return request<SettingsPricingResponse>("/api/v1/settings/pricing");
+  },
+  async createBillingPaymentRequest(data: {
+    plan_code: string;
+    reference: string;
+    billing_cycle?: string;
+    request_id?: string;
+    notes?: string;
+  }): Promise<{
+    invoice_id: number;
+    payment_id: number;
+    status: string;
+    amount: string;
+    currency: string;
+  }> {
+    return request("/api/v1/settings/billing/payment-requests", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+  async previewBillingDowngrade(plan_code: string): Promise<Record<string, unknown>> {
+    return request("/api/v1/settings/billing/downgrade-preview", {
+      method: "POST",
+      body: JSON.stringify({ plan_code }),
+    });
+  },
+  async applyBillingDowngrade(data: {
+    plan_code: string;
+    retain_user_ids: number[];
+  }): Promise<Record<string, unknown>> {
+    return request("/api/v1/settings/billing/downgrade", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+  async requestSeatUpgrade(): Promise<{ ok: boolean; notified: number }> {
+    return request("/api/v1/billing/seat-upgrade-request", { method: "POST", body: JSON.stringify({}) });
   },
   async getSettingsChequeTemplates(): Promise<SettingsChequeTemplatesListResponse> {
     return request<SettingsChequeTemplatesListResponse>("/api/v1/settings/cheque-templates");

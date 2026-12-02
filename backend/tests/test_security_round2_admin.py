@@ -104,7 +104,8 @@ def test_totp_rfc6238_vectors():
 async def test_impersonation_token_bound_to_revocable_session(client_db, monkeypatch):
     db = client_db
     monkeypatch.setattr(get_settings(), "login_rate_limit_per_minute", 100)
-    admin = await _admin(db, role="support_agent")
+    # Milestone 2: impersonation is Super Admin only (support_agent / support_engineer get 403).
+    admin = await _admin(db, role="super_admin")
     tenant, user = await _tenant_user(db)
     await db.commit()
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:

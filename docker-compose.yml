@@ -304,7 +304,7 @@ services:
         - VITE_API_BASE_URL=${VITE_API_BASE_URL:-}
     restart: always
     ports:
-      # Main app uses 5173; admin UI is at http://localhost:5174/admin/
+      # Main app uses 5173; admin UI is at http://localhost:5174/ (old /admin/ links redirect for one release)
       - "5174:80"
     depends_on:
       backend:

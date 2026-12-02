@@ -13,12 +13,17 @@ import { SideDrawer } from "@/components/ui/SideDrawer";
 import { useToast } from "@/context/ToastContext";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Modal } from "@/components/ui/Modal";
+import { ActionsMenu } from "@/components/ui/ActionsMenu";
+import { ADMIN_ROLES, adminRoleLabel, isCurrentAdminRole } from "@/auth/roles";
 
 function roleBadge(role: string) {
   const r = role.toLowerCase();
   if (r === "super_admin") return "bg-violet-100 text-violet-900";
-  if (r === "support_agent") return "bg-sky-100 text-sky-900";
-  if (r === "billing_admin") return "bg-amber-100 text-amber-900";
+  if (r === "developer") return "bg-indigo-100 text-indigo-900";
+  if (r === "accounts" || r === "billing_admin") return "bg-amber-100 text-amber-900";
+  if (r === "support_engineer" || r === "support_agent") return "bg-sky-100 text-sky-900";
+  if (r === "sales") return "bg-emerald-100 text-emerald-900";
   return "bg-slate-100 text-slate-700";
 }
 
@@ -28,7 +33,9 @@ export function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [drawer, setDrawer] = useState(false);
-  const [form, setForm] = useState({ username: "", email: "", password: "", role: "support_agent" });
+  const [form, setForm] = useState({ username: "", email: "", password: "", role: "support_engineer" });
+  const [roleEdit, setRoleEdit] = useState<{ id: number; username: string; role: string } | null>(null);
+  const [openId, setOpenId] = useState<string | number | null>(null);
   const [deactivateId, setDeactivateId] = useState<number | null>(null);
 
   function load() {
@@ -53,7 +60,7 @@ export function AdminUsersPage() {
       });
       showToast("Admin created", "success");
       setDrawer(false);
-      setForm({ username: "", email: "", password: "", role: "support_agent" });
+      setForm({ username: "", email: "", password: "", role: "support_engineer" });
       load();
     } catch (e: unknown) {
       showToast(e instanceof Error ? e.message : "Failed", "error");
@@ -84,8 +91,8 @@ export function AdminUsersPage() {
             key: "r",
             header: "Role",
             cell: (a) => (
-              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium capitalize ${roleBadge(a.role)}`}>
-                {a.role.replace(/_/g, " ")}
+              <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ${roleBadge(a.role)}`}>
+                {adminRoleLabel(a.role)}
               </span>
             ),
           },
@@ -109,56 +116,43 @@ export function AdminUsersPage() {
           },
           {
             key: "x",
-            header: "",
+            header: "Actions",
             cell: (a) => (
-              <div className="flex flex-wrap gap-1">
-                {a.totp_enabled && (
-                  <button
-                    type="button"
-                    className="text-xs text-slate-700"
-                    onClick={() => {
-                      if (!window.confirm(`Remove ${a.username}'s authenticator? They must set it up again.`)) return;
-                      resetPlatformAdminMfa(a.id)
+              <ActionsMenu
+                rowId={a.id}
+                openId={openId}
+                onOpenChange={setOpenId}
+                actions={[
+                  { label: "Change role", onClick: () => setRoleEdit({ id: a.id, username: a.username, role: a.role }) },
+                  {
+                    label: a.is_active ? "Set inactive" : "Set active",
+                    onClick: () =>
+                      void patchPlatformAdmin(a.id, { is_active: !a.is_active })
                         .then(() => {
-                          showToast("Two-factor reset", "success");
+                          showToast("Updated", "success");
                           load();
                         })
-                        .catch((e: unknown) => showToast(e instanceof Error ? e.message : "Failed", "error"));
-                    }}
-                  >
-                    Reset 2FA
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="text-xs text-indigo-600"
-                  onClick={() => {
-                    const role = window.prompt("New role (super_admin, support_agent, billing_admin)", a.role);
-                    if (role == null) return;
-                    patchPlatformAdmin(a.id, { role }).then(() => {
-                      showToast("Updated", "success");
-                      load();
-                    });
-                  }}
-                >
-                  Role
-                </button>
-                <button
-                  type="button"
-                  className="text-xs text-amber-700"
-                  onClick={() =>
-                    patchPlatformAdmin(a.id, { is_active: !a.is_active }).then(() => {
-                      showToast("Updated", "success");
-                      load();
-                    })
-                  }
-                >
-                  Toggle active
-                </button>
-                <button type="button" className="text-xs text-red-600" onClick={() => setDeactivateId(a.id)}>
-                  Deactivate
-                </button>
-              </div>
+                        .catch((e: unknown) => showToast(e instanceof Error ? e.message : "Failed", "error")),
+                  },
+                  ...(a.totp_enabled
+                    ? [
+                        {
+                          label: "Reset 2FA",
+                          onClick: () => {
+                            if (!window.confirm(`Remove ${a.username}'s authenticator? They must set it up again.`)) return;
+                            resetPlatformAdminMfa(a.id)
+                              .then(() => {
+                                showToast("Two-factor reset", "success");
+                                load();
+                              })
+                              .catch((e: unknown) => showToast(e instanceof Error ? e.message : "Failed", "error"));
+                          },
+                        },
+                      ]
+                    : []),
+                  { label: "Deactivate", danger: true, onClick: () => setDeactivateId(a.id) },
+                ]}
+              />
             ),
           },
         ]}
@@ -184,9 +178,11 @@ export function AdminUsersPage() {
           <div>
             <label className="block text-xs text-slate-500">Role</label>
             <select className="mt-1 w-full rounded border px-2 py-1" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-              <option value="super_admin">super_admin</option>
-              <option value="support_agent">support_agent</option>
-              <option value="billing_admin">billing_admin</option>
+              {ADMIN_ROLES.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
             </select>
           </div>
           <button type="button" onClick={create} className="w-full rounded-lg bg-indigo-600 py-2 text-white font-semibold">
@@ -194,6 +190,44 @@ export function AdminUsersPage() {
           </button>
         </div>
       </SideDrawer>
+
+      <Modal open={roleEdit != null} onClose={() => setRoleEdit(null)} title="Change role" size="sm">
+        {roleEdit && (
+          <div className="space-y-3 text-sm">
+            <p className="text-slate-600">{roleEdit.username}</p>
+            <select
+              className="w-full rounded border px-2 py-1"
+              value={roleEdit.role}
+              onChange={(e) => setRoleEdit({ ...roleEdit, role: e.target.value })}
+            >
+              {!isCurrentAdminRole(roleEdit.role) && (
+                <option value={roleEdit.role}>{adminRoleLabel(roleEdit.role)}</option>
+              )}
+              {ADMIN_ROLES.map((r) => (
+                <option key={r.value} value={r.value}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="w-full rounded-lg bg-indigo-600 py-2 font-semibold text-white"
+              onClick={() => {
+                const target = roleEdit;
+                patchPlatformAdmin(target.id, { role: target.role })
+                  .then(() => {
+                    showToast("Updated", "success");
+                    setRoleEdit(null);
+                    load();
+                  })
+                  .catch((e: unknown) => showToast(e instanceof Error ? e.message : "Failed", "error"));
+              }}
+            >
+              Save role
+            </button>
+          </div>
+        )}
+      </Modal>
 
       <ConfirmDialog
         open={deactivateId != null}

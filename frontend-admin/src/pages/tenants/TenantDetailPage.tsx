@@ -5,8 +5,10 @@ import {
   getTenantHealth,
   getTenantStats,
   getTenantEntitlements,
+  getFreemiumDryRun,
   listTenantUsers,
   patchTenant,
+  type FreemiumDryRunResponse,
   listSubscriptions,
   listInvoices,
   listPayments,
@@ -94,6 +96,9 @@ export function TenantDetailPage() {
   const [supportRows, setSupportRows] = useState<
     { id: number; title: string; status: string; priority: string; created_at: string | null }[]
   >([]);
+  const [dryRunCode, setDryRunCode] = useState("p7_free");
+  const [dryRun, setDryRun] = useState<FreemiumDryRunResponse | null>(null);
+  const [dryRunBusy, setDryRunBusy] = useState(false);
 
   const visibleTabs = useMemo(() => TENANT_TABS.filter((x) => !x.cap || can(x.cap)), [can]);
 
@@ -335,6 +340,78 @@ export function TenantDetailPage() {
 
       {tab === "billing" && (
         <div className="space-y-6">
+          {can("tenants.manage") && (
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 className="text-sm font-medium text-slate-800 mb-1">Freemium dry-run</h3>
+              <p className="text-xs text-slate-500 mb-3">
+                Read-only preview of switching this tenant to another plan. No writes; no emails shown.
+              </p>
+              <div className="flex flex-wrap gap-2 items-end">
+                <div>
+                  <label className="block text-xs text-slate-500">Target plan code</label>
+                  <input
+                    className="rounded-lg border border-slate-200 px-2 py-1 text-sm w-40 font-mono"
+                    value={dryRunCode}
+                    onChange={(e) => setDryRunCode(e.target.value)}
+                    placeholder="p7_free"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={dryRunBusy}
+                  className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium hover:bg-slate-50 disabled:opacity-50"
+                  onClick={async () => {
+                    setDryRunBusy(true);
+                    try {
+                      const r = await getFreemiumDryRun(tenantId, dryRunCode.trim());
+                      setDryRun(r);
+                    } catch (e: unknown) {
+                      showToast(e instanceof Error ? e.message : "Dry-run failed", "error");
+                      setDryRun(null);
+                    } finally {
+                      setDryRunBusy(false);
+                    }
+                  }}
+                >
+                  {dryRunBusy ? "Running…" : "Preview"}
+                </button>
+              </div>
+              {dryRun && (
+                <dl className="mt-4 grid grid-cols-2 gap-2 text-xs text-slate-700 md:grid-cols-3">
+                  <div>
+                    <dt className="text-slate-500">Target</dt>
+                    <dd>
+                      {dryRun.target_plan_name ?? dryRun.target_plan_code} (max {dryRun.target_max_users ?? "—"})
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Active users</dt>
+                    <dd>{dryRun.active_user_count}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Seats over limit</dt>
+                    <dd>{dryRun.seats_over_limit}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Pending invites</dt>
+                    <dd>{dryRun.pending_invite_count}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Trade cases</dt>
+                    <dd>{dryRun.trade_case_count}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-slate-500">Flags off</dt>
+                    <dd>{dryRun.flags_turning_off.join(", ") || "—"}</dd>
+                  </div>
+                  <div className="col-span-2 md:col-span-3">
+                    <dt className="text-slate-500">Flags on</dt>
+                    <dd>{dryRun.flags_turning_on.join(", ") || "—"}</dd>
+                  </div>
+                </dl>
+              )}
+            </div>
+          )}
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 className="text-sm font-medium text-slate-800 mb-3">Subscription</h3>
             {subs.length === 0 ? (

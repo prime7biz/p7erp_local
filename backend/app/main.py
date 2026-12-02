@@ -48,6 +48,9 @@ from app.modules.procurement.router import router as procurement_router
 from app.modules.facility.router import router as facility_router
 from app.modules.manufacturing.router import router as manufacturing_router
 from app.modules.marketing.router import router as marketing_public_router
+from app.modules.billing_catalog.public_router import router as billing_catalog_public_router
+from app.modules.billing_catalog.seat_upgrade_router import router as billing_seat_upgrade_router
+from app.modules.billing_catalog.guards import require_trade_enabled
 from app.modules.document_verify.public_router import router as document_verify_public_router
 from app.modules.saved_views.router import router as saved_views_router
 from app.modules.global_search.router import router as global_search_router
@@ -288,6 +291,8 @@ app.include_router(external_supplier_router, prefix="/api/external")
 app.include_router(files_router, prefix=settings.api_v1_prefix)
 app.include_router(profile_router, prefix=settings.api_v1_prefix)
 app.include_router(marketing_public_router, prefix=settings.api_v1_prefix)
+app.include_router(billing_catalog_public_router, prefix=settings.api_v1_prefix)
+app.include_router(billing_seat_upgrade_router, prefix=settings.api_v1_prefix)
 app.include_router(document_verify_public_router, prefix=settings.api_v1_prefix)
 app.include_router(saved_views_router, prefix=settings.api_v1_prefix)
 app.include_router(global_search_router, prefix=settings.api_v1_prefix)
@@ -514,12 +519,18 @@ app.include_router(settings_router, prefix=settings.api_v1_prefix)
 app.include_router(
     commercial_router,
     prefix=settings.api_v1_prefix,
-    dependencies=[Depends(require_internal_permission("merch.access"))],
+    dependencies=[
+        Depends(require_internal_permission("merch.access")),
+        Depends(require_trade_enabled),
+    ],
 )
 app.include_router(
     lc_performance_router,
     prefix=settings.api_v1_prefix,
-    dependencies=[Depends(require_internal_permission("merch.access"))],
+    dependencies=[
+        Depends(require_internal_permission("merch.access")),
+        Depends(require_trade_enabled),
+    ],
 )
 app.include_router(
     parties_router,
@@ -549,12 +560,18 @@ app.include_router(
 app.include_router(
     trade_case_router,
     prefix=settings.api_v1_prefix,
-    dependencies=[Depends(require_internal_permission("trade.access"))],
+    dependencies=[
+        Depends(require_internal_permission("trade.access")),
+        Depends(require_trade_enabled),
+    ],
 )
 app.include_router(
     logistics_router,
     prefix=settings.api_v1_prefix,
-    dependencies=[Depends(require_internal_permission("trade.access"))],
+    dependencies=[
+        Depends(require_internal_permission("trade.access")),
+        Depends(require_trade_enabled),
+    ],
 )
 app.include_router(
     supplier_updates_internal_router,
@@ -583,7 +600,10 @@ app.include_router(
 app.include_router(
     packing_carton_router,
     prefix=settings.api_v1_prefix,
-    dependencies=[Depends(require_internal_permission("trade.access"))],
+    dependencies=[
+        Depends(require_internal_permission("trade.access")),
+        Depends(require_trade_enabled),
+    ],
 )
 app.include_router(
     control_tower_router,
@@ -640,7 +660,10 @@ app.include_router(
 app.include_router(
     bd_trade_router,
     prefix=settings.api_v1_prefix,
-    dependencies=[Depends(require_internal_permission("trade.access"))],
+    dependencies=[
+        Depends(require_internal_permission("trade.access")),
+        Depends(require_trade_enabled),
+    ],
 )
 app.include_router(
     bd_vat_router,

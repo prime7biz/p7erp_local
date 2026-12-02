@@ -889,6 +889,164 @@ export async function getRevenue() {
   return request<{ mrr_approx_usd: number; note?: string }>("/api/v1/admin/billing/revenue");
 }
 
+// --- Freemium (Milestone 1) ---
+
+export type PendingActivationItem = {
+  id: number;
+  name: string;
+  company_code: string;
+  tenant_type: string;
+  country_code: string | null;
+  created_at: string | null;
+  subscription_id: number;
+  plan_id: number;
+};
+
+export type PaymentRequestItem = {
+  id: number;
+  invoice_id: number;
+  tenant_id: number;
+  amount: string;
+  method: string;
+  reference: string | null;
+  status: string;
+  receiving_account_id: number | null;
+  created_at: string | null;
+};
+
+export type PlanVersionItem = {
+  id: number;
+  plan_id: number;
+  version_no: number;
+  status: string;
+  display_name: string;
+  price_monthly_bdt: number | null;
+  price_yearly_bdt: number | null;
+  price_monthly_usd: number | null;
+  price_yearly_usd: number | null;
+  currency: string;
+  max_users: number;
+  is_public: boolean;
+  published_at: string | null;
+};
+
+export type FreemiumDryRunResponse = {
+  tenant_id: number;
+  target_plan_code: string;
+  target_plan_name: string | null;
+  target_max_users: number | null;
+  active_user_count: number;
+  seats_over_limit: number;
+  pending_invite_count: number;
+  flags_turning_off: string[];
+  flags_turning_on: string[];
+  must_retain_user_ids: number[];
+  trade_case_count: number;
+  commission_rule_count: number;
+  external_portal_principal_count: number;
+  writes: boolean;
+};
+
+export type FunnelStage = {
+  action: string;
+  event_count: number;
+  tenant_count: number;
+  tenant_ids: number[];
+  first_at: string | null;
+};
+
+export async function listPendingActivations() {
+  return request<{ items: PendingActivationItem[] }>("/api/v1/admin/tenants/pending-activations");
+}
+
+/* ---- Offboarding queue (mounted at /api/v1/admin/offboarding-requests) ---- */
+export interface OffboardingRequestItem {
+  id: number;
+  tenant_id: number;
+  tenant_name?: string | null;
+  company_code?: string | null;
+  status: string; // pending | approved | rejected | cancelled | completed
+  reason?: string | null;
+  admin_notes?: string | null;
+  created_at?: string | null;
+}
+
+export async function listOffboardingRequests() {
+  return request<{ items: OffboardingRequestItem[] }>("/api/v1/admin/offboarding-requests?status=pending");
+}
+
+export async function decideOffboardingRequest(id: number, kind: "approve" | "reject", adminNotes: string) {
+  return request<OffboardingRequestItem>(`/api/v1/admin/offboarding-requests/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      status: kind === "approve" ? "approved" : "rejected",
+      admin_notes: adminNotes || undefined,
+    }),
+  });
+}
+export async function activateFactoryTenant(
+  tenantId: number,
+  body?: {
+    seat_limit_override?: number;
+    billing_note?: string;
+  },
+) {
+  return request<{ ok: boolean; tenant_id: number; is_active: boolean }>(
+    `/api/v1/admin/tenants/${tenantId}/activate-factory`,
+    { method: "POST", body: JSON.stringify(body ?? {}) },
+  );
+}
+
+export async function listPaymentRequests(status = "pending") {
+  const q = status ? `?status=${encodeURIComponent(status)}` : "";
+  return request<{ items: PaymentRequestItem[] }>(`/api/v1/admin/billing/payment-requests${q}`);
+}
+
+export async function approvePaymentRequest(paymentId: number) {
+  return request<{ ok: boolean; payment_id: number; status: string }>(
+    `/api/v1/admin/billing/payment-requests/${paymentId}/approve`,
+    { method: "POST" },
+  );
+}
+
+export async function rejectPaymentRequest(paymentId: number, reason?: string) {
+  return request<{ ok: boolean; payment_id: number; status: string }>(
+    `/api/v1/admin/billing/payment-requests/${paymentId}/reject`,
+    { method: "POST", body: JSON.stringify({ reason: reason || undefined }) },
+  );
+}
+
+export async function listPlanVersions(planId: number) {
+  return request<{ items: PlanVersionItem[]; published_version_id: number | null }>(
+    `/api/v1/admin/billing/plans/${planId}/versions`,
+  );
+}
+
+export async function createPlanVersion(planId: number, body: Record<string, unknown> = {}) {
+  return request<PlanVersionItem>(`/api/v1/admin/billing/plans/${planId}/versions`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function publishPlanVersion(planId: number, versionId: number) {
+  return request<{ ok: boolean; version_id: number; published_version_id?: number }>(
+    `/api/v1/admin/billing/plans/${planId}/versions/${versionId}/publish`,
+    { method: "POST" },
+  );
+}
+
+export async function getFreemiumDryRun(tenantId: number, planCode: string) {
+  const q = new URLSearchParams({ plan_code: planCode });
+  return request<FreemiumDryRunResponse>(
+    `/api/v1/admin/billing/tenants/${tenantId}/freemium-dry-run?${q}`,
+  );
+}
+
+export async function getFreemiumFunnel() {
+  return request<{ stages: FunnelStage[] }>("/api/v1/admin/billing/funnel");
+}
+
 export async function exportRevenueCsv() {
   await downloadTextFile("/api/v1/admin/billing/revenue/export", "revenue-paid-invoices.csv");
 }

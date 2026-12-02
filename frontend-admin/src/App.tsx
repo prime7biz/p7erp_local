@@ -5,6 +5,8 @@ import { DashboardPage } from "./pages/DashboardPage";
 import { TenantListPage } from "./pages/tenants/TenantListPage";
 import { TenantDetailPage } from "./pages/tenants/TenantDetailPage";
 import { TenantCreatePage } from "./pages/tenants/TenantCreatePage";
+import { PendingActivationsPage } from "./pages/tenants/PendingActivationsPage";
+import { OffboardingQueuePage } from "./pages/tenants/OffboardingQueuePage";
 import { AuditLogPage } from "./pages/monitoring/AuditLogPage";
 import { AdminAuditPage } from "./pages/monitoring/AdminAuditPage";
 import { SystemHealthPage } from "./pages/monitoring/SystemHealthPage";
@@ -13,10 +15,13 @@ import { BackupCenterPage } from "./pages/operations/BackupCenterPage";
 import { AIOperationsPage } from "./pages/operations/AIOperationsPage";
 import { BillingPlansPage } from "./pages/billing/BillingPlansPage";
 import { PlanFormPage } from "./pages/billing/PlanFormPage";
+import { PlanVersionsPage } from "./pages/billing/PlanVersionsPage";
 import { SubscriptionsPage } from "./pages/billing/SubscriptionsPage";
 import { InvoicesPage } from "./pages/billing/InvoicesPage";
 import { PaymentsPage } from "./pages/billing/PaymentsPage";
+import { PaymentRequestsPage } from "./pages/billing/PaymentRequestsPage";
 import { RevenuePage } from "./pages/billing/RevenuePage";
+import { FunnelPage } from "./pages/billing/FunnelPage";
 import { AnnouncementsPage } from "./pages/support/AnnouncementsPage";
 import { AnnouncementFormPage } from "./pages/support/AnnouncementFormPage";
 import { SupportTicketsPage } from "./pages/support/SupportTicketsPage";
@@ -72,6 +77,22 @@ export default function App() {
           }
         />
         <Route
+          path="tenants/pending"
+          element={
+            <RequireCapability capability="tenants.manage">
+              <PendingActivationsPage />
+            </RequireCapability>
+          }
+        />
+        <Route
+          path="tenants/offboarding"
+          element={
+            <RequireCapability capability="tenants.manage">
+              <OffboardingQueuePage />
+            </RequireCapability>
+          }
+        />
+        <Route
           path="tenants/new"
           element={
             <RequireCapability capability="tenants.create">
@@ -104,10 +125,26 @@ export default function App() {
           }
         />
         <Route
+          path="billing/plans/:id/versions"
+          element={
+            <RequireCapability capability="billing.view">
+              <PlanVersionsPage />
+            </RequireCapability>
+          }
+        />
+        <Route
           path="billing/plans/:id/edit"
           element={
             <RequireCapability capability="billing.manage_plans">
               <PlanFormPage />
+            </RequireCapability>
+          }
+        />
+        <Route
+          path="billing/payment-requests"
+          element={
+            <RequireCapability capability="billing.view">
+              <PaymentRequestsPage />
             </RequireCapability>
           }
         />
@@ -140,6 +177,14 @@ export default function App() {
           element={
             <RequireCapability capability="billing.view">
               <RevenuePage />
+            </RequireCapability>
+          }
+        />
+        <Route
+          path="billing/funnel"
+          element={
+            <RequireCapability capability="billing.view">
+              <FunnelPage />
             </RequireCapability>
           }
         />

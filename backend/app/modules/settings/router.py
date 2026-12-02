@@ -93,6 +93,8 @@ from app.modules.auth.session_service import (
 from app.modules.settings import backup_status
 from app.external_access.admin.router import router as external_access_admin_router
 from app.modules.staff_invite.router import router as staff_invite_router
+from app.modules.tenant_data_export.router import router as tenant_data_export_router
+from app.modules.billing_catalog.tenant_invoice_router import router as tenant_invoice_router
 from app.modules.settings.schemas import (
     BackupHistoryRow,
     BackupStatusResponse,
@@ -145,6 +147,8 @@ router = APIRouter(
 )
 router.include_router(external_access_admin_router)
 router.include_router(staff_invite_router)
+router.include_router(tenant_data_export_router)
+router.include_router(tenant_invoice_router)
 
 
 def _ensure_user_tenant(user: User, tenant: Tenant) -> None:
@@ -889,7 +893,8 @@ async def create_settings_user(
             detail="User with same email or username already exists",
         )
 
-    await assert_can_add_user(db, tenant.id)
+    if body.is_active:
+        await assert_can_add_user(db, tenant.id)
     final_username = uname_in or await generate_unique_username_for_tenant(db, tenant.id, email_value)
     new_user = User(
         tenant_id=tenant.id,
@@ -989,6 +994,8 @@ async def update_settings_user(
     if body.last_name is not None:
         target.last_name = body.last_name.strip() or None
     if body.is_active is not None:
+        if body.is_active and not target.is_active:
+            await assert_can_add_user(db, tenant.id)
         target.is_active = body.is_active
     if body.password is not None:
         target.password_hash = await hash_password(body.password)
@@ -1111,6 +1118,8 @@ async def activate_settings_user(
     _ensure_user_tenant(user, tenant)
     await ensure_user_is_tenant_admin(db, user, tenant.id)
     target = await _get_tenant_user(db, tenant.id, target_user_id)
+    if not target.is_active:
+        await assert_can_add_user(db, tenant.id)
     target.is_active = True
     await db.flush()
     await db.refresh(target)
@@ -1470,15 +1479,201 @@ async def get_settings_pricing(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Stub: return current plan/subscription for the tenant."""
+    """Return current plan, seats, entitlements, and upgrade options for the tenant."""
+    from app.common.plan_enforcer import get_seat_usage
+    from app.models import BillingPayment, PlatformPlan, PlatformPlanVersion, TenantSubscription
+    from app.modules.billing_catalog.manual_billing_service import payment_instructions_payload
+    from app.modules.billing_catalog.service import resolve_effective_plan_limits
+
     _ensure_user_tenant(user, tenant)
     await ensure_user_is_tenant_admin(db, user, tenant.id)
-    return SettingsPricingResponse(
-        plan="trial",
-        display_name="Trial",
-        max_users=None,
-        features=["Full access during trial", "All modules", "Email support"],
+
+    limits = await resolve_effective_plan_limits(db, tenant.id)
+    sub: TenantSubscription | None = limits["subscription"]
+    plan: PlatformPlan | None = limits["plan"]
+    version: PlatformPlanVersion | None = limits["plan_version"]
+    usage = await get_seat_usage(db, tenant.id)
+    max_seats = int(limits["max_users"] or 0) or None
+
+    features_map = limits.get("features_included") or {}
+    feature_labels = [k for k, v in features_map.items() if v is True]
+
+    currency = (sub.billing_currency if sub and sub.billing_currency else None) or (
+        "BDT" if (tenant.country_code or "BD").upper() == "BD" else "USD"
     )
+    instructions = payment_instructions_payload(currency=currency)
+
+    upgrades: list[dict] = []
+    public_plans = (
+        await db.execute(
+            select(PlatformPlan)
+            .where(PlatformPlan.is_active.is_(True), PlatformPlan.is_public.is_(True))
+            .order_by(PlatformPlan.sort_order.asc())
+        )
+    ).scalars().all()
+    for p in public_plans:
+        if plan and p.id == plan.id:
+            continue
+        upgrades.append(
+            {
+                "code": p.code,
+                "display_name": p.name,
+                "max_users": p.max_users,
+                "price_monthly_bdt": str(p.price_monthly_bdt) if p.price_monthly_bdt is not None else None,
+                "price_monthly_usd": str(p.price_monthly_usd) if p.price_monthly_usd is not None else None,
+            }
+        )
+
+    pending_pays = (
+        await db.execute(
+            select(BillingPayment)
+            .where(BillingPayment.tenant_id == tenant.id, BillingPayment.status == "pending")
+            .order_by(BillingPayment.id.desc())
+            .limit(20)
+        )
+    ).scalars().all()
+    pending_rows = [
+        {
+            "id": pay.id,
+            "amount": str(pay.amount),
+            "reference": pay.reference,
+            "status": pay.status,
+            "created_at": pay.created_at.isoformat() if pay.created_at else None,
+        }
+        for pay in pending_pays
+    ]
+
+    return SettingsPricingResponse(
+        plan=plan.code if plan else "trial",
+        display_name=(version.display_name if version else None) or (plan.name if plan else "Trial"),
+        max_users=max_seats,
+        features=feature_labels or (["Full access"] if not plan else []),
+        subscription_status=sub.status if sub else None,
+        plan_version_id=version.id if version else None,
+        used_seats=usage["used_seats"],
+        active_users=usage["active_users"],
+        pending_invitations=usage["pending_invitations"],
+        max_seats=max_seats,
+        billing_country_code=sub.billing_country_code if sub else tenant.country_code,
+        billing_currency=currency,
+        payment_instructions=instructions["instructions"],
+        receiving_account_id=instructions["receiving_account_id"],
+        available_upgrades=upgrades,
+        pending_payment_requests=pending_rows,
+        entitlements=dict(features_map),
+    )
+
+
+def _require_commercial_freemium(tenant: Tenant) -> None:
+    flags = tenant.feature_flags if isinstance(tenant.feature_flags, dict) else {}
+    if flags.get("commercial_freemium_v1") is not True:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "code": "PLAN_FEATURE_LOCKED",
+                "feature": "commercial_freemium_v1",
+                "message": "Freemium billing is not enabled for this company",
+            },
+        )
+
+
+@router.post("/billing/payment-requests", status_code=status.HTTP_201_CREATED)
+async def create_settings_payment_request(
+    body: dict,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Submit a manual bank/wire payment reference for plan upgrade (never activates)."""
+    from app.modules.billing_catalog.manual_billing_service import create_manual_payment_request
+    from app.modules.billing_catalog.service import get_plan_by_code, get_published_version
+
+    _ensure_user_tenant(user, tenant)
+    await ensure_user_is_tenant_admin(db, user, tenant.id)
+    _require_commercial_freemium(tenant)
+
+    plan_code = str(body.get("plan_code") or "").strip()
+    reference = str(body.get("reference") or "").strip()
+    billing_cycle = str(body.get("billing_cycle") or "monthly").strip()
+    request_id = str(body.get("request_id") or "").strip() or None
+    if not plan_code or not reference:
+        raise HTTPException(status_code=400, detail="plan_code and reference are required")
+
+    plan = await get_plan_by_code(db, plan_code)
+    if plan is None:
+        raise HTTPException(status_code=404, detail="Plan not found")
+    version = await get_published_version(db, plan)
+    if version is None:
+        raise HTTPException(status_code=400, detail="Plan has no published version")
+
+    invoice, payment = await create_manual_payment_request(
+        db,
+        tenant=tenant,
+        user_id=user.id,
+        target_plan=plan,
+        billing_cycle=billing_cycle,
+        reference=reference,
+        request_id=request_id,
+        notes=str(body.get("notes") or "").strip() or None,
+    )
+    await db.commit()
+    return {
+        "invoice_id": invoice.id,
+        "payment_id": payment.id,
+        "status": payment.status,
+        "amount": str(payment.amount),
+        "currency": invoice.currency,
+    }
+
+
+@router.post("/billing/downgrade-preview")
+async def settings_downgrade_preview(
+    body: dict,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Read-only preview of what a plan downgrade would change."""
+    from app.modules.billing_catalog.downgrade_service import build_downgrade_preview
+
+    _ensure_user_tenant(user, tenant)
+    await ensure_user_is_tenant_admin(db, user, tenant.id)
+    _require_commercial_freemium(tenant)
+    plan_code = str(body.get("plan_code") or "").strip()
+    if not plan_code:
+        raise HTTPException(status_code=400, detail="plan_code is required")
+    return await build_downgrade_preview(db, tenant=tenant, target_plan_code=plan_code)
+
+
+@router.post("/billing/downgrade")
+async def settings_downgrade_apply(
+    body: dict,
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Apply an atomic downgrade: retain selected seats, revoke others, keep business data."""
+    from app.modules.billing_catalog.downgrade_service import apply_downgrade
+
+    _ensure_user_tenant(user, tenant)
+    await ensure_user_is_tenant_admin(db, user, tenant.id)
+    _require_commercial_freemium(tenant)
+    plan_code = str(body.get("plan_code") or "").strip()
+    retain_raw = body.get("retain_user_ids") or []
+    if not plan_code:
+        raise HTTPException(status_code=400, detail="plan_code is required")
+    if not isinstance(retain_raw, list):
+        raise HTTPException(status_code=400, detail="retain_user_ids must be a list")
+    retain_ids = [int(x) for x in retain_raw]
+    result = await apply_downgrade(
+        db,
+        tenant=tenant,
+        acting_user=user,
+        target_plan_code=plan_code,
+        retain_user_ids=retain_ids,
+    )
+    await db.commit()
+    return result
 
 
 @router.get("/cheque-templates", response_model=SettingsChequeTemplatesListResponse)

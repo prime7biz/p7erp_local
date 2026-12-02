@@ -34,10 +34,11 @@ from app.common.email_service import (
 from app.common.authz import ensure_user_is_tenant_admin
 from app.config import get_settings
 from app.database import get_db
-from app.models import Tenant, User, Role
+from app.models import Tenant, TenantSubscription, User, Role
 from app.modules.auth.me_schema import MeResponse
 from app.modules.auth.legal_acceptance import CURRENT_LEGAL_ACCEPTANCE_VERSION
 from app.modules.audit.service import log_action, log_action_best_effort
+from app.common.plan_enforcer import assert_can_add_user
 from app.modules.auth.session_service import (
     ENDED_LOGOUT,
     ENDED_PASSWORD_RESET,
@@ -539,56 +540,79 @@ async def register(
 ):
     """Register a new user under a tenant with admin-controlled access by default."""
     settings = get_settings()
-    tenant_result = await db.execute(
-        select(Tenant).where(
-            Tenant.id == body.tenant_id,
-            Tenant.is_active.is_(True),
-            Tenant.deleted_at.is_(None),
+    # Lock tenant first to prevent concurrent double-bootstrap.
+    tenant = (
+        await db.execute(
+            select(Tenant)
+            .where(Tenant.id == body.tenant_id, Tenant.deleted_at.is_(None))
+            .with_for_update()
         )
-    )
-    tenant = tenant_result.scalar_one_or_none()
+    ).scalar_one_or_none()
     if not tenant:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+
     user_count_result = await db.execute(
         select(func.count()).select_from(User).where(User.tenant_id == body.tenant_id)
     )
     user_count = int(user_count_result.scalar() or 0)
     is_bootstrap = user_count == 0
+    pending_activation = False
     clear_tenant_bootstrap_hash = False
-    if is_bootstrap:
-        supplied = (request.headers.get("X-Bootstrap-Key") or "").strip() or (body.bootstrap_key or "").strip()
-        env_key = (getattr(settings, "bootstrap_registration_key", None) or "").strip()
-        tenant_hash = (tenant.bootstrap_token_hash or "").strip() or None
 
-        if tenant_hash:
-            if not supplied or not await verify_password(supplied, tenant_hash):
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Bootstrap token required or invalid",
+    if not tenant.is_active:
+        # Pending factory: allow only first-user bootstrap with the per-tenant token
+        # (no env_key / is_dev_like fallback) and a pending_activation subscription.
+        sub = (
+            await db.execute(
+                select(TenantSubscription).where(
+                    TenantSubscription.tenant_id == tenant.id,
+                    TenantSubscription.status == "pending_activation",
                 )
-            clear_tenant_bootstrap_hash = True
-        elif env_key:
-            if supplied != env_key:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Bootstrap registration key required or invalid",
-                )
-        else:
-            # Production / non-dev: never allow open first-user register without a key.
-            app_env = (settings.app_env or "").lower()
-            is_dev_like = app_env in {"dev", "development", "local", "test", "testing"}
-            if not is_dev_like:
-                raise HTTPException(
-                    status_code=status.HTTP_403_FORBIDDEN,
-                    detail="Bootstrap registration key required",
-                )
-    if not is_bootstrap and not getattr(settings, "allow_public_registration", False):
-        if current_user is None:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Authentication required for registration",
             )
-        await ensure_user_is_tenant_admin(db, current_user, tenant.id)
+        ).scalar_one_or_none()
+        tenant_hash = (tenant.bootstrap_token_hash or "").strip() or None
+        supplied = (request.headers.get("X-Bootstrap-Key") or "").strip() or (body.bootstrap_key or "").strip()
+        if not (is_bootstrap and tenant_hash and sub and supplied and await verify_password(supplied, tenant_hash)):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+        clear_tenant_bootstrap_hash = True
+        pending_activation = True
+    else:
+        if is_bootstrap:
+            supplied = (request.headers.get("X-Bootstrap-Key") or "").strip() or (body.bootstrap_key or "").strip()
+            env_key = (getattr(settings, "bootstrap_registration_key", None) or "").strip()
+            tenant_hash = (tenant.bootstrap_token_hash or "").strip() or None
+
+            if tenant_hash:
+                if not supplied or not await verify_password(supplied, tenant_hash):
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Bootstrap token required or invalid",
+                    )
+                clear_tenant_bootstrap_hash = True
+            elif env_key:
+                if supplied != env_key:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Bootstrap registration key required or invalid",
+                    )
+            else:
+                # Production / non-dev: never allow open first-user register without a key.
+                app_env = (settings.app_env or "").lower()
+                is_dev_like = app_env in {"dev", "development", "local", "test", "testing"}
+                if not is_dev_like:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="Bootstrap registration key required",
+                    )
+        if not is_bootstrap and not getattr(settings, "allow_public_registration", False):
+            if current_user is None:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail="Authentication required for registration",
+                )
+            await ensure_user_is_tenant_admin(db, current_user, tenant.id)
+        if not is_bootstrap:
+            await assert_can_add_user(db, tenant.id)
     if is_bootstrap and not body.accepted_legal_terms:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -639,6 +663,13 @@ async def register(
     if is_bootstrap:
         acceptance_version = (body.legal_acceptance_version or "").strip() or CURRENT_LEGAL_ACCEPTANCE_VERSION
         tenant.legal_acceptance_version = acceptance_version
+        if tenant.legal_pack_region is None and (tenant.country_code or "").strip():
+            # Legacy tenant created before packs existed: record the pack that applies today.
+            from app.modules.billing_catalog.legal_packs import resolve_legal_pack
+
+            _pack = await resolve_legal_pack(db, tenant.country_code)
+            tenant.legal_pack_region = _pack.pack_region
+            tenant.legal_country_code = _pack.country_code
         tenant.legal_accepted_at = datetime.now(UTC).replace(tzinfo=None)
         tenant.legal_accepted_by_email = email_norm
         await log_action(
@@ -651,16 +682,18 @@ async def register(
         )
     if is_bootstrap and clear_tenant_bootstrap_hash:
         tenant.bootstrap_token_hash = None
-    background_tasks.add_task(
-        _send_email_quietly,
-        "Registration confirmation",
-        user.id,
-        send_registration_confirmation_email,
-        to_email=user.email,
-        recipient_name=user.first_name or user.username or user.email,
-        tenant_name=tenant.name,
-        company_code=tenant.company_code,
-    )
+    # Pending factory accounts wait for Super Admin activation — do not send "account is ready".
+    if not pending_activation:
+        background_tasks.add_task(
+            _send_email_quietly,
+            "Registration confirmation",
+            user.id,
+            send_registration_confirmation_email,
+            to_email=user.email,
+            recipient_name=user.first_name or user.username or user.email,
+            tenant_name=tenant.name,
+            company_code=tenant.company_code,
+        )
     return UserResponse(
         id=user.id,
         tenant_id=user.tenant_id,

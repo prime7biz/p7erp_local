@@ -8,6 +8,7 @@ from app.modules.admin.backup_router import router as backup_router
 from app.modules.admin.billing_router import router as billing_router
 from app.modules.admin.dashboard_router import router as dashboard_router
 from app.modules.admin.monitoring_router import router as monitoring_router
+from app.modules.admin.offboarding_router import router as offboarding_router
 from app.modules.admin.security_router import router as security_router
 from app.modules.admin.settings_router import router as settings_router
 from app.modules.admin.support_router import router as support_router
@@ -26,3 +27,4 @@ router.include_router(ai_router)
 router.include_router(billing_router)
 router.include_router(support_router)
 router.include_router(security_router)
+router.include_router(offboarding_router)

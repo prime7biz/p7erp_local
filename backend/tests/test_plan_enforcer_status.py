@@ -34,7 +34,7 @@ async def test_subscription_status_enforcement(monkeypatch, status, period_end_d
     sub = SimpleNamespace(status=status, current_period_end=end)
 
     async def fake_plan(_db, _tenant_id):
-        return sub, None
+        return sub, None, None
 
     monkeypatch.setattr(plan_enforcer, "_subscription_plan", fake_plan)
     if blocked:
@@ -43,3 +43,20 @@ async def test_subscription_status_enforcement(monkeypatch, status, period_end_d
         assert exc.value.status_code == 402
     else:
         await plan_enforcer.assert_subscription_active(None, 1)
+
+
+@pytest.mark.asyncio
+async def test_freemium_past_due_not_hard_blocked_when_enforcement_on(monkeypatch):
+    """commercial_freemium_v1 past_due uses grace/freeze, not a global 402 lockout."""
+    monkeypatch.setattr(get_settings(), "plan_enforcement_enabled", True)
+    sub = SimpleNamespace(status="past_due", current_period_end=None, past_due_since=datetime.utcnow())
+
+    async def fake_plan(_db, _tenant_id):
+        return sub, None, None
+
+    class _FakeDb:
+        async def get(self, _model, _id):
+            return SimpleNamespace(feature_flags={"commercial_freemium_v1": True})
+
+    monkeypatch.setattr(plan_enforcer, "_subscription_plan", fake_plan)
+    await plan_enforcer.assert_subscription_active(_FakeDb(), 1)

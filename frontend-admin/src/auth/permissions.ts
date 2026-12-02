@@ -40,13 +40,17 @@ export type AdminCapability = (typeof ADMIN_CAPABILITIES)[number];
 export const ROUTE_REQUIRED_CAPABILITY: Record<string, AdminCapability> = {
   "/": "dashboard",
   "/tenants": "tenants.view",
+  "/tenants/pending": "tenants.manage",
+  "/tenants/offboarding": "tenants.manage",
   "/tenants/new": "tenants.create",
   "/billing/plans": "billing.view",
   "/billing/plans/new": "billing.manage_plans",
+  "/billing/payment-requests": "billing.view",
   "/billing/subscriptions": "billing.view",
   "/billing/invoices": "billing.view",
   "/billing/payments": "billing.view",
   "/billing/revenue": "billing.view",
+  "/billing/funnel": "billing.view",
   "/operations/backups": "operations.backups",
   "/operations/jobs": "operations.background_jobs",
   "/operations/restore": "operations.restore",
@@ -69,6 +73,9 @@ export function capabilityForPath(pathname: string): AdminCapability | null {
   const normalized = pathname.replace(/\/$/, "") || "/";
   if (normalized.startsWith("/billing/plans/") && normalized.endsWith("/edit")) {
     return "billing.manage_plans";
+  }
+  if (normalized.startsWith("/billing/plans/") && normalized.endsWith("/versions")) {
+    return "billing.view";
   }
   if (/^\/support\/announcements\/\d+\/edit$/.test(normalized)) {
     return "support.announcements";

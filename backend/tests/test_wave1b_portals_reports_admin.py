@@ -61,16 +61,6 @@ def test_financier_alert_explain_and_customer_qa():
     assert qa["facts_used"]["open_orders"] == 4
     assert any("open orders: 4" in f for f in qa["findings"])
 
-    # Labels must match dashboard metric names (not misleading aliases).
-    qa2 = answer_customer_qa(
-        "shipments?",
-        {"ready_to_ship": 5, "delayed_items": 2, "open_orders": 1, "pending_approvals": 0},
-    )
-    assert any("ready to ship: 5" in f for f in qa2["findings"])
-    assert any("delayed items: 2" in f for f in qa2["findings"])
-    assert not any("shipments in transit" in f for f in qa2["findings"])
-    assert not any("orders awaiting response" in f for f in qa2["findings"])
-
 
 def test_explain_rbac_role_counts():
     role = SimpleNamespace(

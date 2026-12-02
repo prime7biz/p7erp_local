@@ -60,6 +60,21 @@ export function BankReconciliationPage() {
   const [success, setSuccess] = useState("");
   const [isFinalizing, setIsFinalizing] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [matchProposals, setMatchProposals] = useState<
+    Array<{
+      statement_line_id: number;
+      payment_run_id: number;
+      transaction_date?: string | null;
+      description?: string | null;
+      line_amount: string;
+      run_amount: string;
+      day_gap: number;
+      amount_delta: string;
+    }>
+  >([]);
+  const [selectedProposalKeys, setSelectedProposalKeys] = useState<Set<string>>(new Set());
+  const [proposing, setProposing] = useState(false);
+  const [confirmingMatches, setConfirmingMatches] = useState(false);
   const [lineForm, setLineForm] = useState<BankStatementLineCreate>({
     transaction_date: todayLocalISO(),
     description: "",
@@ -272,17 +287,49 @@ export function BankReconciliationPage() {
     }
   }
 
-  async function autoMatch() {
+  async function proposeMatches() {
     try {
+      setError("");
       setSuccess("");
       if (!selectedReconId) throw new Error("Select a reconciliation first");
-      await api.autoMatchBankStatementLines(selectedReconId, 1);
+      setProposing(true);
+      const res = await api.proposeBankStatementMatches(selectedReconId, 1);
+      setMatchProposals(res.proposals ?? []);
+      setSelectedProposalKeys(new Set((res.proposals ?? []).map((p) => `${p.statement_line_id}:${p.payment_run_id}`)));
+      setSuccess(
+        res.proposals?.length
+          ? `Found ${res.proposals.length} proposed match(es). Review and confirm — nothing is saved yet.`
+          : "No amount/date matches found within tolerance.",
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setProposing(false);
+    }
+  }
+
+  async function confirmSelectedMatches() {
+    try {
+      setError("");
+      setSuccess("");
+      if (!selectedReconId) throw new Error("Select a reconciliation first");
+      const items = matchProposals
+        .filter((p) => selectedProposalKeys.has(`${p.statement_line_id}:${p.payment_run_id}`))
+        .map((p) => ({ statement_line_id: p.statement_line_id, payment_run_id: p.payment_run_id }));
+      if (!items.length) throw new Error("Select at least one proposed match");
+      setConfirmingMatches(true);
+      const res = await api.confirmBankStatementMatches(selectedReconId, items);
+      setMatchProposals([]);
+      setSelectedProposalKeys(new Set());
+      setSuccess(`Confirmed ${res.matched_count} match(es).`);
       await loadReconDetails(selectedReconId);
       if (form.bank_account_id) {
         setRows(await api.listBankReconciliations({ bank_account_id: form.bank_account_id }));
       }
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setConfirmingMatches(false);
     }
   }
 
@@ -470,8 +517,12 @@ export function BankReconciliationPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-text-primary">Statement Lines</h2>
           <div className="flex gap-2">
-            <button className={listPageToolbarButtonClass} onClick={() => void autoMatch()} disabled={!selectedReconId || selectedReconciliation?.is_finalized}>
-              Auto Match
+            <button
+              className={listPageToolbarButtonClass}
+              onClick={() => void proposeMatches()}
+              disabled={!selectedReconId || selectedReconciliation?.is_finalized || proposing}
+            >
+              {proposing ? "Proposing…" : "Propose matches"}
             </button>
             {canFinalize ? (
               <button className={listPageToolbarButtonClass} onClick={() => setShowFinalizeConfirm(true)} disabled={!selectedReconId || selectedReconciliation?.is_finalized || isFinalizing}>
@@ -480,6 +531,62 @@ export function BankReconciliationPage() {
             ) : null}
           </div>
         </div>
+
+        {matchProposals.length > 0 ? (
+          <div className="rounded-lg border border-brand-primary/20 bg-brand-primary/5 p-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+                Proposed matches (review before save)
+              </h3>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className={listPageToolbarButtonClass}
+                  disabled={confirmingMatches || selectedProposalKeys.size === 0}
+                  onClick={() => void confirmSelectedMatches()}
+                >
+                  {confirmingMatches ? "Saving…" : `Confirm selected (${selectedProposalKeys.size})`}
+                </button>
+                <button
+                  type="button"
+                  className={listPageToolbarButtonClass}
+                  onClick={() => {
+                    setMatchProposals([]);
+                    setSelectedProposalKeys(new Set());
+                  }}
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+            <ul className="space-y-1.5 text-xs text-text-secondary">
+              {matchProposals.map((p) => {
+                const key = `${p.statement_line_id}:${p.payment_run_id}`;
+                return (
+                  <li key={key} className="flex items-start gap-2 rounded border border-border bg-surface-raised px-2 py-1.5">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5"
+                      checked={selectedProposalKeys.has(key)}
+                      onChange={(e) => {
+                        setSelectedProposalKeys((prev) => {
+                          const next = new Set(prev);
+                          if (e.target.checked) next.add(key);
+                          else next.delete(key);
+                          return next;
+                        });
+                      }}
+                    />
+                    <span>
+                      Line #{p.statement_line_id} ({p.line_amount}) ↔ Payment run #{p.payment_run_id} ({p.run_amount})
+                      {p.description ? ` · ${p.description}` : ""} · Δ{p.amount_delta} · {p.day_gap}d
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ) : null}
 
         <div className="grid gap-2 sm:grid-cols-2">
           {canFinalize ? (

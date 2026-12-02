@@ -169,7 +169,7 @@ async def build_salary_cost(db: AsyncSession, tenant: Tenant, as_of: date) -> di
         rows = [b.as_row(name) for name, b in buckets.items()]
         return sorted(rows, key=lambda r: Decimal(r["monthly_salary"]), reverse=True)
 
-    return {
+    out = {
         "allowed": True,
         "as_of": as_of.isoformat(),
         "month_start": month_start.isoformat(),
@@ -197,3 +197,33 @@ async def build_salary_cost(db: AsyncSession, tenant: Tenant, as_of: date) -> di
             "count when their period overlaps the month to date. Preview only: nothing is posted."
         ),
     }
+    out["narration"] = narrate_salary_cost(out)
+    return out
+
+
+def narrate_salary_cost(payload: dict[str, Any]) -> dict[str, Any]:
+    """Rules-only brief over salary-cost counts (Wave 1B). Repeats server totals; never invents money."""
+    if not payload.get("allowed"):
+        return {"summary": "Salary cost is hidden for this role.", "findings": [], "source": "rules"}
+    totals = payload.get("totals") or {}
+    findings: list[str] = []
+    without = int(payload.get("headcount_without_salary") or 0)
+    if without:
+        findings.append(f"{without} active employee(s) have no salary assignment yet.")
+    if payload.get("truncated"):
+        findings.append("Headcount list was capped; totals use the first costed employees only.")
+    depts = list(payload.get("by_department") or [])
+    if depts:
+        top = depts[0]
+        findings.append(
+            f"Largest department by monthly bill: {top.get('name') or 'Unassigned'} "
+            f"({top.get('monthly_salary') or '0'})."
+        )
+    bill = totals.get("monthly_salary_bill") or "0"
+    accrued = totals.get("accrued_salary_to_date") or "0"
+    costed = int(payload.get("headcount_costed") or 0)
+    summary = (
+        f"Salary cost as of {payload.get('as_of')}: monthly bill {bill} across {costed} costed employee(s); "
+        f"accrued to date {accrued}."
+    )
+    return {"summary": summary, "findings": findings[:6], "source": "rules"}

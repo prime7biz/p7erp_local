@@ -361,6 +361,14 @@ export const commercialApi = {
   async getLcPerformance(): Promise<LcPerformanceResponse> {
     return request<LcPerformanceResponse>("/api/v1/commercial/lc-performance");
   },
+  /** Read-only Decimal MSC vs PI / order amount check (no LLM). */
+  async getMasterContractDiscrepancyCheck(masterContractId: number): Promise<{
+    found: boolean;
+    facts: Record<string, string | number | null | undefined>;
+    alerts: Array<{ severity: string; code: string; message: string }>;
+  }> {
+    return request(`/api/v1/commercial/master-contracts/${masterContractId}/discrepancy-check`);
+  },
   async getMushak610(year: number, month: number): Promise<Mushak610> {
     return request<Mushak610>(`/api/v1/compliance/bd/mushak/6-10?year=${year}&month=${month}`);
   },

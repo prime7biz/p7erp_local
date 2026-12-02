@@ -96,6 +96,11 @@ export function AiChatThread({
             const visibleToolResults = isAgent ? [] : toolResults.filter((r) => !HIDDEN_TOOL_CARDS.has(r.tool_name));
             const checked = isAgent ? checkedToolLabels(toolResults) : [];
             const blockedCount = isAgent ? blockedToolCount(toolResults) : 0;
+            const fallbackReason =
+              !isUser && typeof meta.fallback_reason === "string" && meta.fallback_reason.trim()
+                ? meta.fallback_reason.trim()
+                : null;
+            const suggestions = !isUser && Array.isArray(meta.suggestions) ? meta.suggestions : [];
             const animateAssistant = !isUser && streamMessageId !== null && message.id === streamMessageId;
             return (
               <div key={message.id} className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
@@ -122,6 +127,40 @@ export function AiChatThread({
                         ? "1 lookup was skipped because your role cannot see that data."
                         : `${blockedCount} lookups were skipped because your role cannot see that data.`}
                     </p>
+                  ) : null}
+                  {fallbackReason ? (
+                    <p className="mt-2 text-[11px] text-amber-800" data-testid="ai-agent-fallback">
+                      {fallbackReason}
+                    </p>
+                  ) : null}
+                  {suggestions.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5" data-testid="ai-chat-suggestions">
+                      <span className="w-full text-[11px] text-text-muted">Suggest:</span>
+                      {suggestions.map((s, idx) => {
+                        const label = typeof s.label === "string" ? s.label : "Open";
+                        const href = typeof s.href === "string" && s.href.startsWith("/app/") ? s.href : null;
+                        if (href) {
+                          return (
+                            <Link
+                              key={`${message.id}-sug-${idx}`}
+                              to={href}
+                              className="rounded border border-border px-1.5 py-0.5 text-[11px] text-brand-primary hover:underline"
+                            >
+                              {label}
+                            </Link>
+                          );
+                        }
+                        return (
+                          <span
+                            key={`${message.id}-sug-${idx}`}
+                            className="rounded border border-border px-1.5 py-0.5 text-[11px] text-text-muted"
+                            title={typeof s.note === "string" ? s.note : undefined}
+                          >
+                            {label}
+                          </span>
+                        );
+                      })}
+                    </div>
                   ) : null}
                   {!isUser && citations.length > 0 ? (
                     <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, type HrPayrollRunResponse } from "@/api/client";
+import { AttendanceOverridePayrollBanner } from "@/components/hr/AttendanceOverridePayrollBanner";
 import { HrPageHeader } from "@/components/hr/HrPageHeader";
 import { HrStatusBadge } from "@/components/hr/HrStatusBadge";
 import { HrDataTable, type HrTableColumn } from "@/components/hr/kit/HrDataTable";
@@ -68,6 +69,7 @@ export function HrPayrollApprovalsPage() {
   return (
     <div className="space-y-4">
       <HrPageHeader title="Payroll Approvals" description="Finalized payroll runs waiting for a manager decision." />
+      <AttendanceOverridePayrollBanner />
       <HrDataTable
         rows={rows}
         rowKey={(r) => r.id}

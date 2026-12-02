@@ -14,6 +14,11 @@ vi.mock("@/api/client", () => ({
     updateVoucherStatus: vi.fn(),
     class1ApproveVoucher: vi.fn(),
     class1RejectVoucher: vi.fn(),
+    checkHrAttendanceOverride: vi.fn(),
+    returnHrAttendanceOverride: vi.fn(),
+    recommendHrAttendanceOverride: vi.fn(),
+    class1ApproveHrAttendanceOverride: vi.fn(),
+    class1RejectHrAttendanceOverride: vi.fn(),
   },
 }));
 

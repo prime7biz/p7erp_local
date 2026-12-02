@@ -67,6 +67,49 @@ async def test_extract_lc_and_shipping_service_normalize(db_session_integration)
     assert ship.suggested_status == "IN_TRANSIT"
 
 
+@pytest.mark.asyncio
+async def test_packing_extract_uses_erp_order_quantity(db_session_integration):
+    """P2-12: optional order_id replaces LLM order_quantity_hint with tenant Order.quantity."""
+    from tests.go_live_fixtures import create_admin_tenant_with_user
+    from tests.merch_fixtures import create_customer, create_garment_style, create_quotation_and_order
+
+    db = db_session_integration
+    tenant, _, _ = await create_admin_tenant_with_user(db)
+    customer = await create_customer(db, tenant)
+    style = await create_garment_style(db, tenant)
+    _, order = await create_quotation_and_order(db, tenant, customer, style)
+    order.quantity = 600
+    await db.flush()
+
+    pack = await extract_shipping_doc_form(
+        db,
+        tenant_id=tenant.id,
+        file_bytes=b"%PDF-1.4",
+        content_type="application/pdf",
+        doc_type="packing_list",
+        order_id=order.id,
+    )
+    hint = pack.fields.get("order_quantity_hint")
+    assert hint is not None
+    assert hint.value == "600"
+    assert getattr(hint, "source", None) == "erp_order"
+    qty_alert = next(a for a in pack.alerts if a.get("code") == "packing_qty_mismatch")
+    assert "600" in qty_alert["message"]
+
+    other_tenant, _, _ = await create_admin_tenant_with_user(db)
+    cross = await extract_shipping_doc_form(
+        db,
+        tenant_id=other_tenant.id,
+        file_bytes=b"%PDF-1.4",
+        content_type="application/pdf",
+        doc_type="packing_list",
+        order_id=order.id,
+    )
+    # Foreign order id must not leak ERP qty — stub LLM hint (480) remains.
+    assert cross.fields["order_quantity_hint"].value == "480"
+    assert getattr(cross.fields["order_quantity_hint"], "source", None) != "erp_order"
+
+
 def test_lc_discrepancy_and_risk_flags_unit():
     alerts = analyze_lc_fields(
         {

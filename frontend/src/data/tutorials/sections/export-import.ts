@@ -283,9 +283,9 @@ Nothing to set up — keep this page open in another tab while you work. The big
       summary:
         "Make your PI to the buyer from one or more orders, or record a supplier's PI against a master contract and PO, then issue, print and track payments.",
       tags: ["proforma", "PI", "export", "import", "buyer", "LC", "TT"],
-      keywords: ["proforma invoice", "PI", "pro forma", "vendor PI", "supplier PI", "export PI", "advance TT", "print PI", "issue PI"],
+      keywords: ["proforma invoice", "PI", "pro forma", "vendor PI", "supplier PI", "export PI", "advance TT", "print PI", "issue PI", "AI extract", "import PI PDF"],
       estimatedMinutes: 8,
-      lastUpdated: "2026-11-06",
+      lastUpdated: "2026-12-02",
       audience: "commercial",
       coverImage: `${S}/commercial-proforma-invoices.jpg`,
       content: `## Overview
@@ -302,8 +302,15 @@ Open **Export & Import → Proforma Invoices** (\`/app/commercial/proforma-invoi
 - EXPORT PI: the order must exist. An order that is already on an **issued** export PI is hidden from the picker (so it is not invoiced twice).
 - IMPORT PI: the **vendor**, the **master contract** and a **purchase order** for that vendor must exist.
 - To pre-fill the shipper bank, add your bank in Finance with account number and SWIFT.
+- Optional: your role may allow **AI PI extract** (\`ai.pi_extract\`). Extraction never auto-saves.
 
 ## Steps
+
+### Optional: fill fields from a PI PDF or image
+
+1. On the create/edit PI form, use **Extract from PI document** (upload PDF/image).
+2. Review each suggested field, then **Apply** only what is correct. Nothing is saved until you click the normal **Save**.
+3. Phone numbers and emails in extracted text are redacted in the response; raw file bytes sent to vision cannot be redacted before upload.
 
 ### A. Make an export PI
 
@@ -510,9 +517,9 @@ Open **Export & Import → Master Contracts** (\`/app/commercial/master-contract
       summary:
         "Open a BTB LC for a supplier under a master contract, keep its status, and record the three accounting steps: opening, documents acceptance and realization.",
       tags: ["BTB", "back to back LC", "import", "supplier", "maturity", "accounting"],
-      keywords: ["BTB LC", "back-to-back", "B2B LC", "import LC", "LC opening", "acceptance", "maturity payment", "import bill", "BTB realization"],
+      keywords: ["BTB LC", "back-to-back", "B2B LC", "import LC", "LC opening", "acceptance", "maturity payment", "import bill", "BTB realization", "Ask AI", "extract LC"],
       estimatedMinutes: 9,
-      lastUpdated: "2026-11-06",
+      lastUpdated: "2026-12-02",
       audience: "commercial",
       coverImage: `${S}/commercial-btb-lcs.jpg`,
       content: `## Overview
@@ -531,17 +538,18 @@ Open **Export & Import → BTB LCs** (\`/app/commercial/btb-lcs\`). The cards sh
 
 ### A. Open a BTB LC
 
-1. Under **Open BTB LC** type **Reference *** (e.g. BTB-2026-001) and choose **Status** (usually **DRAFT** until the bank confirms).
-2. Choose **Master Contract *** — a **Master utilization** bar appears with used / remaining / total.
-3. Choose **Vendor ***. **Vendor PI (IMPORT)** and **Purchase Order** then list only that vendor's records; pick them.
-4. Optionally choose **Export PI (optional)** (your PI to the buyer).
-5. Enter **LC Date**, **Maturity Date**, **Amount**, **Currency**, **FX Rate to Base** and **Base Amount**.
-6. Check the utilization bar. Above 70% it warns **"Red flag: utilization is above 70% and should be blocked by bank policy."**
-7. Click **Open BTB LC**.
+1. Optional: under **Open BTB LC**, use **Extract from BTB / LC document** to suggest reference, amount, currency and dates. Review and **Apply** fields — nothing is saved until **Open BTB LC**.
+2. Type **Reference *** (e.g. BTB-2026-001) and choose **Status** (usually **DRAFT** until the bank confirms).
+3. Choose **Master Contract *** — a **Master utilization** bar appears with used / remaining / total.
+4. Choose **Vendor ***. **Vendor PI (IMPORT)** and **Purchase Order** then list only that vendor's records; pick them.
+5. Optionally choose **Export PI (optional)** (your PI to the buyer).
+6. Enter **LC Date**, **Maturity Date**, **Amount**, **Currency**, **FX Rate to Base** and **Base Amount**.
+7. Check the utilization bar. Above 70% it warns **"Red flag: utilization is above 70% and should be blocked by bank policy."**
+8. Click **Open BTB LC**.
 
 ### B. Keep the status up to date
 
-In the register use the row's **Actions** menu: **Set Draft**, **Set Open**, **Set Amended** (bank changed it) or **Set Closed** (fully paid). Filter by **All status**, **All master contracts** and **All vendors**.
+In the register use the row's **Actions** menu: **Ask AI about this BTB LC** (read-only summary when agent mode is on), **Set Draft**, **Set Open**, **Set Amended** (bank changed it) or **Set Closed** (fully paid). Filter by **All status**, **All master contracts** and **All vendors**.
 
 ### C. Record the accounting (three steps)
 

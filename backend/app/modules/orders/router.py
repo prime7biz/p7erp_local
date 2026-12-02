@@ -872,6 +872,7 @@ async def update_order(
   if not order or order.tenant_id != tenant.id:
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Order not found")
 
+  previous_status = order.status
   patch_fields = body.model_dump(exclude_unset=True)
   blocked = list_order_commercial_patch_violations(order.status, patch_fields)
   if blocked:
@@ -981,6 +982,26 @@ async def update_order(
     resource=f"order:{order.id}",
     details=f"Updated order {order.order_code} status={order.status}",
   )
+  new_status = (order.status or "").strip().upper()
+  prev_status = (previous_status or "").strip().upper()
+  if body.status is not None and new_status in {"NEW", "CONFIRMED"} and prev_status not in {"NEW", "CONFIRMED", "IN_PROGRESS"}:
+    from app.modules.integrations.outbound_webhooks import emit_outbound_event
+
+    await db.commit()
+    await emit_outbound_event(
+      db,
+      tenant_id=tenant.id,
+      feature_flags=tenant.feature_flags,
+      event_type="order.confirmed",
+      payload={
+        "order_id": order.id,
+        "order_code": order.order_code,
+        "status": new_status,
+        "previous_status": prev_status,
+        "customer_id": order.customer_id,
+      },
+      commit=True,
+    )
   return _to_order_response(order, tenant=tenant)
 
 
@@ -1211,6 +1232,26 @@ async def update_order_status(
     resource=f"order:{order.id}",
     details=f"Order {order.order_code} {previous_status} → {order.status}",
   )
+  new_status = (order.status or "").strip().upper()
+  prev_status = (previous_status or "").strip().upper()
+  if new_status in {"NEW", "CONFIRMED"} and prev_status not in {"NEW", "CONFIRMED", "IN_PROGRESS"}:
+    from app.modules.integrations.outbound_webhooks import emit_outbound_event
+
+    await db.commit()
+    await emit_outbound_event(
+      db,
+      tenant_id=tenant.id,
+      feature_flags=tenant.feature_flags,
+      event_type="order.confirmed",
+      payload={
+        "order_id": order.id,
+        "order_code": order.order_code,
+        "status": new_status,
+        "previous_status": prev_status,
+        "customer_id": order.customer_id,
+      },
+      commit=True,
+    )
   return _to_order_response(order, tenant=tenant)
 
 

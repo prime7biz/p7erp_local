@@ -30,6 +30,8 @@ import { useLatestRequest } from "@/hooks/useLatestRequest";
 import { sumMoneyBy } from "@/lib/money";
 import { logApiError } from "@/utils/logApiError";
 import { useAuth } from "@/context/AuthContext";
+import { useAiChatContext } from "@/context/AiChatContext";
+import { screenContextForRecord } from "@/lib/screenContext";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
 import { DataTablePagination } from "@/components/app/DataTablePagination";
 import { DataGrid, type GridColumn } from "@/components/app/data-grid/DataGrid";
@@ -53,12 +55,15 @@ import { getInventoryItemsCached, getVendorsCached, getWarehousesCached } from "
 import { LocalSearchSelect } from "@/components/app/LocalSearchSelect";
 import { RemoteSearchSelect } from "@/components/app/RemoteSearchSelect";
 import { fetchInventoryItemPage, fetchVendorPage, hydrateInventoryItem, hydrateVendor } from "@/lib/remoteSelectFetchers";
+import { fetchBuyPreview, type BuyPreviewResponse } from "@/api/materialControl";
 
 export function PurchaseOrdersPage() {
   const navigate = useNavigate();
   const { me } = useAuth();
+  const { askAboutRecord } = useAiChatContext();
   const supplierPortalOn = me?.feature_flags?.supplier_portal_enabled === true;
   const poGridOn = me?.feature_flags?.po_color_size_matrix_enabled === true;
+  const materialInboundV2 = me?.feature_flags?.material_inbound_v2 === true;
   const [searchParams] = useSearchParams();
   const orderIdFilter = Number(searchParams.get("order_id") || 0) || undefined;
   const [orders, setOrders] = useState<PurchaseOrderResponse[]>([]);
@@ -84,6 +89,7 @@ export function PurchaseOrdersPage() {
   useUnsavedChangesGuard(formDirty);
   const [line, setLine] = useState<PurchaseOrderItemCreate>({ item_id: 0, warehouse_id: null, quantity: "0", unit_price: "0" });
   const [lineHint, setLineHint] = useState("");
+  const [buyPreview, setBuyPreview] = useState<BuyPreviewResponse | null>(null);
   const [openActionsId, setOpenActionsId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const { pageSize, setPageSize } = useListPagination();
@@ -398,6 +404,18 @@ export function PurchaseOrdersPage() {
           const st = (r.status || "").toUpperCase();
           const items: RowActionItem[] = [
             { key: "print", label: "Print", href: `/app/inventory/purchase-orders/${r.id}/print` },
+            {
+              key: "ask-ai",
+              label: "Ask AI about this PO",
+              onClick: () => {
+                const ctx = screenContextForRecord("purchase_order", r.id);
+                if (!ctx) return;
+                void askAboutRecord(
+                  `Summarize purchase order ${r.po_code}: status, supplier, and what I should check next.`,
+                  ctx,
+                );
+              },
+            },
             { key: "trace", label: "Receipt progress & vendor bill", onClick: () => void openPoTrace(r) },
             { key: "grn", label: "Goods receiving (this PO)", href: `/app/inventory/goods-receiving?po=${r.id}` },
           ];
@@ -445,7 +463,7 @@ export function PurchaseOrdersPage() {
         },
       },
     ],
-    [itemName, vendorName, openActionsId, openPoTrace, patchPoStatus, requestPoStatus, load],
+    [itemName, vendorName, openActionsId, openPoTrace, patchPoStatus, requestPoStatus, load, askAboutRecord],
   );
 
   const selectedVendor = useMemo(
@@ -783,6 +801,60 @@ export function PurchaseOrdersPage() {
             </div>
           </div>
         )}
+        {materialInboundV2 && form.items.length > 0 ? (
+          <div className="rounded border border-border bg-surface-subtle px-3 py-2 text-xs text-text-secondary">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-text-primary">Reuse before buy (stock already on hand)</span>
+              <button
+                type="button"
+                className="rounded border border-border px-2 py-0.5 text-[11px] hover:bg-surface-raised"
+                onClick={() => {
+                  const itemIds = form.items.map((ln) => ln.item_id).filter((id) => id > 0);
+                  void fetchBuyPreview({
+                    item_ids: itemIds,
+                    btb_lc_id: form.btb_lc_id ?? null,
+                    source_order_id: orderIdFilter ?? null,
+                  })
+                    .then(setBuyPreview)
+                    .catch((e) => {
+                      logApiError("PurchaseOrdersPage.buyPreview", e);
+                      setBuyPreview(null);
+                    });
+                }}
+              >
+                Check stock
+              </button>
+            </div>
+            {buyPreview ? (
+              <ul className="mt-2 list-disc space-y-1 pl-4">
+                {Array.isArray(buyPreview.reuse_before_buy) && buyPreview.reuse_before_buy.length === 0 ? (
+                  <li>No reusable FIFO layers found for these items.</li>
+                ) : null}
+                {Array.isArray(buyPreview.reuse_before_buy)
+                  ? buyPreview.reuse_before_buy.map((row, idx) => {
+                      const layers = (row as { layers?: Array<{ qty_remaining?: string }> }).layers;
+                      const itemId = (row as { item_id?: number }).item_id;
+                      const qtyHint = layers?.[0]?.qty_remaining;
+                      return (
+                        <li key={`${itemId ?? idx}`}>
+                          Item #{itemId}
+                          {qtyHint ? ` — oldest layer qty ${qtyHint}` : ""}
+                          {layers?.length ? ` (${layers.length} layer(s))` : ""}
+                        </li>
+                      );
+                    })
+                  : null}
+                {(buyPreview.warnings || []).map((w, i) => (
+                  <li key={`w-${i}`} className="text-status-warning-foreground">
+                    {typeof w === "string" ? w : w.message || w.code || "Warning"}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-1 text-text-muted">Optional: check if existing stock can cover this buy before you create the PO.</p>
+            )}
+          </div>
+        ) : null}
         {selectedVendor?.default_currency && (
           <div className="text-xs text-status-info-foreground bg-status-info-subtle border border-status-info/20 rounded px-2 py-1">
             Vendor default currency applied: {selectedVendor.default_currency}
@@ -807,7 +879,15 @@ export function PurchaseOrdersPage() {
           description={
             statusFilter.trim()
               ? "Clear the status filter or try another value."
-              : "Create a purchase order using the form above."
+              : "Create your first purchase order using the form above, or open Help for a step-by-step guide."
+          }
+          action={
+            <Link
+              to="/app/tutorials/inv-po-deep"
+              className="rounded-lg border border-border-strong px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-surface-subtle"
+            >
+              Help: Purchase orders
+            </Link>
           }
         />
       ) : (

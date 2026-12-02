@@ -34,7 +34,7 @@ export function VendorScorecardPage() {
     <div className="space-y-4 p-4 md:p-6">
       <AppPageHeader
         title="Vendor Quality Scorecard"
-        description="GRN inspection counts, rejection rates, and alerts for vendors over 5% rejection"
+        description="QC rejection rates plus on-time delivery (PO expected date vs first received GRN). Promise = expected date on the PO as stored today."
       />
       {error ? (
         <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>
@@ -67,25 +67,33 @@ export function VendorScorecardPage() {
           <thead className="border-b bg-gray-50 text-xs text-gray-500">
             <tr>
               <th className="px-3 py-2">Vendor</th>
+              <th className="px-3 py-2">Band</th>
+              <th className="px-3 py-2 text-right">OTD %</th>
+              <th className="px-3 py-2 text-right">OTD POs</th>
               <th className="px-3 py-2 text-right">Inspections</th>
               <th className="px-3 py-2 text-right">Received</th>
               <th className="px-3 py-2 text-right">Rejected</th>
               <th className="px-3 py-2 text-right">Accepted</th>
               <th className="px-3 py-2 text-right">Rejection %</th>
-              <th className="px-3 py-2">Alert</th>
+              <th className="px-3 py-2">QC alert</th>
             </tr>
           </thead>
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-3 py-6 text-center text-gray-500">
-                  No completed QC inspections in this window.
+                <td colSpan={10} className="px-3 py-6 text-center text-gray-500">
+                  No QC inspections or scored POs in this window.
                 </td>
               </tr>
             ) : (
               rows.map((r) => (
                 <tr key={r.vendor_id} className="border-b border-gray-100">
                   <td className="px-3 py-2 font-medium">{r.vendor_name ?? `#${r.vendor_id}`}</td>
+                  <td className="px-3 py-2 text-xs text-gray-700">{r.score_band ?? "—"}</td>
+                  <td className="px-3 py-2 text-right">
+                    {r.otd_rate_pct == null ? "—" : `${r.otd_rate_pct}%`}
+                  </td>
+                  <td className="px-3 py-2 text-right">{r.otd_po_count ?? 0}</td>
                   <td className="px-3 py-2 text-right">{r.inspection_count}</td>
                   <td className="px-3 py-2 text-right">{r.received_qty}</td>
                   <td className="px-3 py-2 text-right">{r.rejected_qty}</td>

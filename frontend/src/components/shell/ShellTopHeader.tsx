@@ -22,6 +22,7 @@ import { PageHelpButton } from "@/components/shell/PageHelpButton";
 import { ShortcutSheet } from "@/components/shell/ShortcutSheet";
 import { getCreateActions } from "@/components/shell/createActions";
 import type { FlatNavRoute } from "@/components/shell/flattenMenuRoutes";
+import { LanguageSwitcher } from "@/i18n/LanguageSwitcher";
 function getNameInitial(name?: string | null) {
   if (!name) return "U";
   return name.trim().charAt(0).toUpperCase();
@@ -203,6 +204,7 @@ export function ShellTopHeader({
             )}
           </div>
           <StakeholderPortalsMenu />
+          <LanguageSwitcher className="hidden sm:inline-flex" />
           <PageHelpButton />
           <button
             type="button"

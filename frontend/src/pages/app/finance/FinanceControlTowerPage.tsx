@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import type { ControlCard, SeverityFilter } from "@/api/financeControl";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
@@ -59,6 +59,14 @@ export function FinanceControlTowerPage() {
       <AppPageHeader
         title="Finance Control Tower"
         description="Things that need attention in the books. Each card counts records that break a finance check; click a card to see them. Nothing here changes any record."
+        actions={
+          <Link
+            to="/app/ai/agents"
+            className="inline-flex items-center rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-primary hover:bg-surface-subtle"
+          >
+            Open AI Agents
+          </Link>
+        }
       />
 
       {!enabled ? (

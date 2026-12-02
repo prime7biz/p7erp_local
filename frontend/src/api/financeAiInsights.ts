@@ -21,7 +21,8 @@ export type CommentaryReport =
   | "ratio_analysis"
   | "budget_analytics"
   | "expense_analysis"
-  | "control_tower";
+  | "control_tower"
+  | "mgmt_performance";
 
 export type CommentaryComparison = "none" | "previous_period" | "previous_year";
 

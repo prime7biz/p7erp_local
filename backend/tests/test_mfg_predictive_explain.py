@@ -154,3 +154,106 @@ def test_finding_prompt_never_writes_p50_style_names():
     ok, _ = px.validated_text(json.dumps({"summary": "ORDER_A may slip.", "findings": [
         {"text": "ORDER_A is likely 2 days late; worst case 2030-03-12.", "fact_ids": ["delay_days"]}]}), subject)
     assert ok["findings"][0]["text"] == "ORD-77 is likely 2 days late; worst case 2030-03-12."
+
+
+def test_scheduler_tna_floor_subject_builders_are_numeric_safe():
+    job = {
+        "order_code": "ORD-SCHED-1",
+        "status": "PLACED",
+        "priority_rank": 3,
+        "overtime_would_recover_minutes": "120",
+        "reason_codes": ["CHANGEOVER_OK"],
+        "alternatives": [{"line_id": 2}, {"line_id": 3}],
+        "need_by": "2030-04-01",
+        "placement": {
+            "line_code": "L-A",
+            "start_date": "2030-03-01",
+            "end_date": "2030-03-10",
+            "working_days": 8,
+            "lateness_days": 2,
+            "changeover_rank": 1,
+            "score": {"idle_gap_days": 1},
+        },
+    }
+    sched = px.scheduler_job_subject(job)
+    assert "ORD-SCHED-1" in sched.rules_text and "ORDER_A" in px.build_prompt(sched)
+    assert "ORD-SCHED-1" not in px.build_prompt(sched)
+    ok, err = px.validated_text(
+        json.dumps({
+            "summary": "ORDER_A finishes 2 days late on LINE_A.",
+            "findings": [{"text": "ORDER_A needs 8 working days; 2 alternative lines.", "fact_ids": ["working_days", "alternative_lines"]}],
+        }),
+        sched,
+    )
+    assert err is None and ok is not None
+    assert "ORD-SCHED-1" in ok["summary"] and "L-A" in ok["summary"]
+
+    tna = px.tna_slip_subject(
+        "ORD-TNA-1",
+        [{"title": "Fit sample", "planned_date": "2030-01-01", "is_mandatory": True, "days_late": 5}],
+    )
+    assert tna.rules_text.startswith("Order ORD-TNA-1")
+    assert any(f.id == "slip_count" and str(f.value) == "1" for f in tna.facts)
+
+    floor = px.floor_bottleneck_subject(
+        "L-FLOOR",
+        [{"kind": "LINE_IDLE", "severity": "high", "days_affected": 4, "payload": {"kind_label": "Line idle", "facts": []}}],
+    )
+    assert "L-FLOOR" in floor.rules_text
+    assert any(f.id == "open_findings" for f in floor.facts)
+
+
+@pytest.mark.asyncio
+async def test_explain_tna_and_floor_subjects(db_session_integration, monkeypatch):
+    from app.models.merch import OrderFollowupAction
+    from app.models.mfg_predictive import MfgPredictiveFinding
+
+    db = db_session_integration
+    freeze_today(monkeypatch)
+    _use(monkeypatch, FakeLLM(None))
+    tenant, user, fx, order = await _setup(db)
+    db.add(
+        OrderFollowupAction(
+            tenant_id=tenant.id,
+            order_id=order.id,
+            sequence_no=1,
+            phase="PRE_PROD",
+            title="Lab dip overdue",
+            planned_date=TODAY - timedelta(days=3),
+            status="pending",
+            is_active=True,
+            is_mandatory=True,
+        )
+    )
+    db.add(
+        MfgPredictiveFinding(
+            tenant_id=tenant.id,
+            finding_key=f"LINE_IDLE:line:{fx.line.id}",
+            kind="LINE_IDLE",
+            severity="high",
+            priority=2,
+            line_id=fx.line.id,
+            status="OPEN",
+            first_detected_on=TODAY,
+            last_detected_on=TODAY,
+            payload={"kind_label": "Line idle", "days_affected": 3, "facts": []},
+        )
+    )
+    await db.commit()
+    async with client_for(db, tenant, user) as c:
+        tna = await c.post(URL, json={"subject": "tna", "record_id": order.id})
+        assert tna.status_code == 200, tna.text
+        tna_body = tna.json()
+        assert tna_body["source"] == "rules"
+        assert order.order_code in tna_body["text"]
+        assert any(f["id"] == "slip_count" and f["value"] == "1" for f in tna_body["facts"])
+
+        floor = await c.post(URL, json={"subject": "floor", "record_id": fx.line.id})
+        assert floor.status_code == 200, floor.text
+        floor_body = floor.json()
+        assert floor_body["source"] == "rules"
+        assert fx.line.line_code in floor_body["text"]
+        assert any(f["id"] == "open_findings" and f["value"] == "1" for f in floor_body["facts"])
+
+        missing_line = await c.post(URL, json={"subject": "floor", "record_id": 999999999})
+        assert missing_line.status_code == 404

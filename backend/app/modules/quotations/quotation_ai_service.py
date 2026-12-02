@@ -246,7 +246,9 @@ async def ai_extract_document(
 ) -> QuotationAiExtractWrapResponse:
     """Extract quotation-relevant header fields from an uploaded document (same multimodal path as inquiry)."""
     t0 = time.perf_counter()
-    base = await extract_service.extract_inquiry_form(db, tenant_id, file_bytes, content_type)
+    from app.modules.ai_extract.entity_pipeline import extract_entity_document
+
+    base = await extract_entity_document(db, tenant_id, "quotation", file_bytes, content_type)
     fields = {}
     for k, ef in base.fields.items():
         fields[k] = ef.model_copy(update={"source": "uploaded_document"})

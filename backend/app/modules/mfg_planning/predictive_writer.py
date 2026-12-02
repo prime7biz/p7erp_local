@@ -109,6 +109,25 @@ async def upsert_snapshots(db: AsyncSession, tenant_id: int, forecasts: list[dic
         set_={k: getattr(stmt.excluded, k) for k in keep},
     )
     await db.execute(stmt)
+    # P1-1: best-effort mirror into generic ai_prediction_log (flag OFF = no-op).
+    # Must not fail snapshot upsert; nested savepoint inside mirror helper.
+    try:
+        from app.models import Tenant
+        from app.modules.ai_tool.prediction_log import mirror_mfg_delivery_forecasts
+        from app.modules.mfg_intelligence.delivery_forecast_service import MODEL_VERSION as MFG_MODEL_VERSION
+
+        tenant = await db.get(Tenant, tenant_id)
+        flags = tenant.feature_flags if tenant is not None else None
+        await mirror_mfg_delivery_forecasts(
+            db,
+            tenant_id=tenant_id,
+            forecasts=forecasts,
+            today=today,
+            model_version=MFG_MODEL_VERSION,
+            feature_flags=flags,
+        )
+    except Exception:
+        logger.exception("ai_prediction_log_mirror_outer_failed tenant=%s", tenant_id)
     return len(rows)
 
 

@@ -19,6 +19,7 @@ import { AiAnomalyInsightsPanel } from "@/pages/app/ai/components/AiAnomalyInsig
 import { AiForecastRequestPanel } from "@/pages/app/ai/components/AiForecastRequestPanel";
 import { AiForecastRunsPanel } from "@/pages/app/ai/components/AiForecastRunsPanel";
 import { AiKnowledgeAskPanel } from "@/pages/app/ai/components/AiKnowledgeAskPanel";
+import { AiKnowledgeUploadPanel } from "@/pages/app/ai/components/AiKnowledgeUploadPanel";
 import { AiPromptInput } from "@/pages/app/ai/components/AiPromptInput";
 import { AiQuickActions } from "@/pages/app/ai/components/AiQuickActions";
 import { AiReportRunsPanel } from "@/pages/app/ai/components/AiReportRunsPanel";
@@ -26,8 +27,11 @@ import { AiSessionList } from "@/pages/app/ai/components/AiSessionList";
 import { AiStateNotice } from "@/pages/app/ai/components/AiStateNotice";
 import { useAiChat } from "@/pages/app/ai/hooks/useAiChat";
 import { useAiSessions } from "@/pages/app/ai/hooks/useAiSessions";
+import { useAuth } from "@/context/AuthContext";
 
 export function AiAssistantPage() {
+  const { me } = useAuth();
+  const knowledgeUploadOn = me?.feature_flags?.ai_tenant_knowledge_upload_v1 === true;
   const formatAiError = (err: unknown, fallback: string): string => {
     if (err instanceof ApiError) {
       if (err.status === 429) return `Rate limit reached. Please wait a few seconds and retry. ${err.requestId ? `(trace: ${err.requestId})` : ""}`.trim();
@@ -244,6 +248,53 @@ export function AiAssistantPage() {
     }
   };
 
+  const runKnowledgeUpload = async (input: {
+    title: string;
+    body: string;
+    doc_type: string;
+  }): Promise<boolean> => {
+    setChatError("");
+    try {
+      await api.aiUploadKnowledgeDocument(input);
+      const rows = await api.aiListKnowledgeDocuments({ limit: 40 });
+      setKnowledgeDocs(rows);
+      return true;
+    } catch (err) {
+      setChatError(formatAiError(err, "Failed to upload knowledge document"));
+      return false;
+    }
+  };
+
+  const runKnowledgeUploadFile = async (input: {
+    file: File;
+    title: string;
+    doc_type: string;
+  }): Promise<boolean> => {
+    setChatError("");
+    try {
+      await api.aiUploadKnowledgeFile(input);
+      const rows = await api.aiListKnowledgeDocuments({ limit: 40 });
+      setKnowledgeDocs(rows);
+      return true;
+    } catch (err) {
+      setChatError(formatAiError(err, "Failed to upload knowledge file"));
+      return false;
+    }
+  };
+
+  const runKnowledgeDeactivate = async (documentId: number): Promise<boolean> => {
+    setChatError("");
+    try {
+      await api.aiDeactivateKnowledgeDocument(documentId);
+      const rows = await api.aiListKnowledgeDocuments({ limit: 40 });
+      setKnowledgeDocs(rows);
+      return true;
+    } catch (err) {
+      setChatError(formatAiError(err, "Failed to remove knowledge document"));
+      return false;
+    }
+  };
+
   const runActionPropose = async (prompt: string) => {
     setChatError("");
     setSessionsError("");
@@ -359,6 +410,15 @@ export function AiAssistantPage() {
                 loadingDocuments={knowledgeDocsLoading}
                 onAsk={runKnowledgeAsk}
               />
+              {knowledgeUploadOn ? (
+                <AiKnowledgeUploadPanel
+                  disabled={sending}
+                  tenantDocuments={knowledgeDocs.filter((d) => d.tenant_id != null && d.owner_scope === "tenant")}
+                  onUpload={runKnowledgeUpload}
+                  onUploadFile={runKnowledgeUploadFile}
+                  onDeactivate={runKnowledgeDeactivate}
+                />
+              ) : null}
               <AiForecastRequestPanel onGenerate={runForecast} disabled={sending} />
               <AiReportRunsPanel reports={reportRuns} loading={reportRunsLoading} />
               <AiForecastRunsPanel runs={forecastRuns} loading={forecastRunsLoading} />

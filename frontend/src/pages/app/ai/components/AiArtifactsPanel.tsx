@@ -54,7 +54,8 @@ export function AiArtifactsPanel() {
         </button>
       </div>
       <p className="mb-2 text-[11px] text-text-muted">
-        Review MCP-generated drafts (vouchers, receipts, inquiries) before they post to ERP.
+        Review MCP-generated drafts (vouchers, receipts, inquiries). Commit is still a simulation preview —
+        nothing is posted to live ERP vouchers or stock yet.
       </p>
       {error ? <p className="mb-2 text-xs text-red-600">{error}</p> : null}
       {loading && items.length === 0 ? (

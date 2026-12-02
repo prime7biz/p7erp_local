@@ -1,6 +1,7 @@
 """Merch Critical Alert rules: evaluate conditions and return raw alert payloads for upsert."""
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from typing import Any
@@ -28,9 +29,12 @@ from app.models import (
     BtbLc,
     BtbLcAccounting,
 )
+from app.models.commercial import ProformaInvoice
 from app.models.merch import ConsumptionPlanItem
 from app.models.costing import Item, ItemCategory, ItemUnit
 
+
+logger = logging.getLogger(__name__)
 
 ACTIVE_ORDER_STATUSES = ("NEW", "IN_PROGRESS", "CONFIRMED")
 QUOTATION_PENDING_DAYS = 7
@@ -42,10 +46,15 @@ TRADE_RULE_KEYS = frozenset({
     "trade_case_stuck",
     "master_contract_btb_utilization_risk",
     "btb_lc_maturity_due_or_overdue",
+    "master_contract_expiry_soon",
 })
 FOLLOWUP_CRITICAL_DAYS = 7
 WASTAGE_THRESHOLD_PCT = 15.0
 TRIM_WASTAGE_THRESHOLD_PCT = 10.0
+MASTER_CONTRACT_EXPIRY_DAYS = 14
+PI_PENDING_DAYS = 7
+MATERIAL_COST_OVERRUN_PCT = 5.0
+MATERIAL_COST_SCAN_LIMIT = 50
 
 
 def _to_float(value: str | int | float | Decimal | None) -> float:
@@ -836,6 +845,104 @@ def _utilization_band(percent: float) -> str:
     return "RED_FLAG"
 
 
+async def rule_master_contract_expiry_soon(
+    db: AsyncSession, tenant_id: int, config: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """Active/open Master Contract / Export LC with expiry_date within the horizon (direct MSC, not only via trade case)."""
+    days = int((config or {}).get("master_contract_expiry_days", MASTER_CONTRACT_EXPIRY_DAYS))
+    today = await tenant_today(db, tenant_id)
+    cutoff = today + timedelta(days=days)
+    rows = (
+        await db.execute(
+            select(MasterContract).where(
+                MasterContract.tenant_id == tenant_id,
+                MasterContract.expiry_date.is_not(None),
+                MasterContract.expiry_date <= cutoff,
+                MasterContract.status.notin_(("CLOSED", "CANCELLED", "CANCEL")),
+            )
+        )
+    ).scalars().all()
+    out: list[dict[str, Any]] = []
+    for c in rows:
+        expiry = c.expiry_date
+        if expiry is None:
+            continue
+        days_left = (expiry - today).days
+        severity = "critical" if days_left <= 3 else "high"
+        out.append(
+            {
+                "natural_key": f"master_contract_expiry_soon:master_contract:{c.id}",
+                "title": f"Master contract {c.reference} expires soon",
+                "description": f"MSC/LC expires in {days_left} day(s).",
+                "severity": severity,
+                "reason_text": f"Expiry date {expiry}.",
+                "recommended_action": "Extend the LC/contract or finish shipment and documents before expiry.",
+                "entity_type": "master_contract",
+                "entity_id": c.id,
+                "order_id": None,
+                "evidence_json": _evidence_schema_v1(
+                    "master_contract_expiry_soon",
+                    thresholds={"master_contract_expiry_days": days},
+                    facts={
+                        "master_contract_id": c.id,
+                        "reference": c.reference,
+                        "status": c.status,
+                        "expiry_date": expiry.isoformat(),
+                        "days_until_expiry": days_left,
+                    },
+                ),
+            }
+        )
+    return out
+
+
+async def rule_proforma_invoice_pending_too_long(
+    db: AsyncSession, tenant_id: int, config: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """PI still DRAFT (not issued/confirmed) older than threshold days."""
+    days = int((config or {}).get("pi_pending_days", PI_PENDING_DAYS))
+    today = await tenant_today(db, tenant_id)
+    cutoff = today - timedelta(days=days)
+    rows = (
+        await db.execute(
+            select(ProformaInvoice).where(
+                ProformaInvoice.tenant_id == tenant_id,
+                ProformaInvoice.status.in_(("DRAFT",)),
+            )
+        )
+    ).scalars().all()
+    out: list[dict[str, Any]] = []
+    for pi in rows:
+        ref_date = pi.invoice_date or (pi.created_at.date() if pi.created_at else None)
+        if ref_date is None or ref_date > cutoff:
+            continue
+        out.append(
+            {
+                "natural_key": f"proforma_invoice_pending_too_long:proforma_invoice:{pi.id}",
+                "title": f"Proforma invoice {pi.reference} still draft",
+                "description": f"PI has stayed DRAFT for more than {days} day(s).",
+                "severity": "medium",
+                "reason_text": f"Reference date {ref_date}, threshold {days} days.",
+                "recommended_action": "Issue or cancel the PI; link to MSC/orders if ready.",
+                "entity_type": "proforma_invoice",
+                "entity_id": pi.id,
+                "order_id": None,
+                "evidence_json": _evidence_schema_v1(
+                    "proforma_invoice_pending_too_long",
+                    thresholds={"pi_pending_days": days},
+                    facts={
+                        "proforma_invoice_id": pi.id,
+                        "reference": pi.reference,
+                        "status": pi.status,
+                        "reference_date": ref_date.isoformat(),
+                        "cutoff_date": cutoff.isoformat(),
+                    },
+                ),
+            }
+        )
+    return out
+
+
 async def rule_master_contract_btb_utilization_risk(
     db: AsyncSession, tenant_id: int, config: dict[str, Any] | None
 ) -> list[dict[str, Any]]:
@@ -982,6 +1089,215 @@ async def rule_btb_lc_maturity_due_or_overdue(
     return out
 
 
+async def rule_order_material_cost_overrun(
+    db: AsyncSession, tenant_id: int, config: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """P1-8: active orders whose material actual vs quoted/BOM exceeds threshold_pct (default 5)."""
+    from app.modules.merch.costing_variance_service import build_order_cost_variance
+
+    threshold = float((config or {}).get("threshold_pct", MATERIAL_COST_OVERRUN_PCT))
+    limit = int((config or {}).get("scan_limit", MATERIAL_COST_SCAN_LIMIT))
+    limit = max(1, min(limit, 100))
+    orders = list(
+        (
+            await db.execute(
+                select(Order)
+                .where(
+                    Order.tenant_id == tenant_id,
+                    Order.status.in_(ACTIVE_ORDER_STATUSES),
+                )
+                .order_by(Order.id.desc())
+                .limit(limit)
+            )
+        ).scalars().all()
+    )
+    out: list[dict[str, Any]] = []
+    for order in orders:
+        payload = await build_order_cost_variance(db, tenant_id=tenant_id, order_id=int(order.id))
+        if not payload:
+            continue
+        totals = payload.get("totals") or {}
+        variance_pct = totals.get("variance_pct")
+        if variance_pct is None:
+            continue
+        try:
+            pct = float(variance_pct)
+        except (TypeError, ValueError):
+            continue
+        # Only overruns (actual above tentative), not underspend.
+        if pct < threshold:
+            continue
+        tentative = totals.get("tentative_cost")
+        actual = totals.get("actual_cost")
+        severity = "high" if pct >= 15 else "medium"
+        out.append(
+            {
+                "natural_key": f"order_material_cost_overrun:order:{order.id}",
+                "title": f"Material cost overrun: order {order.order_code}",
+                "description": (
+                    f"Material actual vs quote/BOM is {pct:+.1f}% "
+                    f"(tentative {tentative}, actual {actual})."
+                ),
+                "severity": severity,
+                "reason_text": f"Cost variance {pct:+.1f}% exceeds {threshold:g}% threshold.",
+                "recommended_action": "Review PO/GRN prices vs quote; adjust BOM or recover variance before shipment.",
+                "entity_type": "order",
+                "entity_id": int(order.id),
+                "order_id": int(order.id),
+                "evidence_json": _evidence_schema_v1(
+                    "order_material_cost_overrun",
+                    thresholds={"threshold_pct": threshold},
+                    facts={
+                        "order_id": int(order.id),
+                        "order_code": order.order_code,
+                        "variance_pct": round(pct, 2),
+                        "tentative_cost": tentative,
+                        "actual_cost": actual,
+                        "status": totals.get("status"),
+                    },
+                ),
+            }
+        )
+    return out
+
+
+BTB_COVERAGE_HORIZON_DAYS = 60
+BTB_COVERAGE_MAX_ALERTS = 50
+
+
+async def rule_btb_maturity_cash_shortfall(
+    db: AsyncSession, tenant_id: int, config: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """P1-2: BTB maturities that fall in a week where projected net cash goes below zero.
+
+    Reuses the audited MFG cash-requirement forecast (Decimal, FX-unknown rows excluded). Returns [] unless
+    ``btb_cash_coverage_v1`` AND ``manufacturing_intelligence_v1`` + ``mfg_financial_readiness_v1`` are strictly true.
+    Evidence carries no cash amounts (merch viewers see alerts); amounts stay on the finance-gated
+    ``/mfg-intelligence/cash-requirement`` endpoint. Read-only; never writes vouchers or bank rows.
+    """
+    from app.common.business_date import today_local
+    from app.common.tenant_feature_keys import (
+        is_btb_cash_coverage_v1_enabled,
+        is_manufacturing_intelligence_v1_enabled,
+    )
+    from app.models import Tenant
+    from app.modules.mfg_intelligence.cash_requirement_service import MAX_HORIZON_DAYS, build_cash_requirement
+    from app.modules.mfg_intelligence.flags import financial_readiness_on, integrated_planning_on, planning_math_v2_on
+
+    tenant = await db.get(Tenant, tenant_id)
+    if tenant is None or tenant.id != tenant_id:
+        return []
+    flags = tenant.feature_flags
+    if not (
+        is_btb_cash_coverage_v1_enabled(flags)
+        and is_manufacturing_intelligence_v1_enabled(flags)
+        and financial_readiness_on(tenant)
+    ):
+        return []
+    # Cheap pre-check (superset of the forecast's BTB rows): no candidate BTB LC means no maturity rows,
+    # so skip the full forecast. Limits DoS on tenants with no BTB and on repeated manual scans.
+    from sqlalchemy import func, select
+    from app.models.commercial import BtbLc
+    from app.modules.mfg_intelligence.cash_requirement_service import BTB_EXCLUDED_STATUSES
+
+    has_candidate = (
+        await db.execute(
+            select(BtbLc.id)
+            .where(
+                BtbLc.tenant_id == tenant_id,
+                func.upper(func.trim(BtbLc.status)).notin_(BTB_EXCLUDED_STATUSES),
+            )
+            .limit(1)
+        )
+    ).first()
+    if has_candidate is None:
+        return []
+
+    # Defensive parse: config_json is user-editable. Reject bools and non-integers; clamp the range.
+    raw_horizon = (config or {}).get("horizon_days", BTB_COVERAGE_HORIZON_DAYS)
+    if isinstance(raw_horizon, bool):
+        raw_horizon = BTB_COVERAGE_HORIZON_DAYS
+    try:
+        horizon = int(raw_horizon)
+    except (TypeError, ValueError):
+        horizon = BTB_COVERAGE_HORIZON_DAYS
+    horizon = max(7, min(horizon, MAX_HORIZON_DAYS))
+    today = today_local(tenant)
+    # Savepoint only: a failure rolls back this forecast alone. A full session rollback would discard the
+    # alert scan's outer work and the tenant binding for the rest of the scan.
+    try:
+        async with db.begin_nested():
+            payload = await build_cash_requirement(
+                db,
+                tenant,
+                date_from=today,
+                horizon_days=horizon,
+                today=today,
+                planning_math_v2=planning_math_v2_on(tenant),
+                integrated_planning=integrated_planning_on(tenant),
+            )
+    except Exception:
+        logger.exception("btb_cash_coverage_forecast_failed tenant=%s", tenant_id)
+        return []
+    weeks = payload.get("weeks") or []
+    below = {int(w["week_index"]) for w in weeks if w.get("below_zero")}
+    if not below:
+        return []
+    out: list[dict[str, Any]] = []
+    for row in payload.get("rows") or []:
+        if row.get("direction") != "OUT" or row.get("category") != "BTB_MATURITY":
+            continue
+        week_index = row.get("week_index")
+        # Skip FX-unknown rows (no base amount) and undated rows: cannot judge coverage.
+        if week_index is None or row.get("amount") is None or int(week_index) not in below:
+            continue
+        source_type = str(row.get("source_type") or "btb_lc")
+        source_id = row.get("source_id")
+        if source_id is None:
+            continue
+        due = row.get("due_date")
+        due_s = due.isoformat() if hasattr(due, "isoformat") else (str(due) if due else None)
+        ref = str(row.get("reference") or f"#{source_id}")
+        is_estimated = row.get("confidence") == "ESTIMATED"
+        out.append(
+            {
+                "natural_key": f"btb_maturity_cash_shortfall:{source_type}:{int(source_id)}",
+                "title": f"BTB maturity may not be covered by cash: {ref}",
+                "description": (
+                    f"Projected net cash goes below zero in the week this BTB payment is due ({due_s or 'date unknown'})."
+                    + (" The due date is estimated." if is_estimated else "")
+                ),
+                "severity": "medium" if is_estimated else "high",
+                "reason_text": (
+                    "Forecast week closing cash is negative with this BTB maturity in the week. "
+                    "See Finance / Manufacturing cash requirement for amounts."
+                ),
+                "recommended_action": (
+                    "Arrange funding or collections before the maturity date; review the cash requirement forecast."
+                ),
+                "entity_type": "btb_lc",
+                "entity_id": int(source_id) if source_type == "btb_lc" else None,
+                "order_id": None,
+                "evidence_json": _evidence_schema_v1(
+                    "btb_maturity_cash_shortfall",
+                    thresholds={"horizon_days": horizon},
+                    facts={
+                        "reference": ref,
+                        "source_type": source_type,
+                        "source_id": int(source_id),
+                        "due_date": due_s,
+                        "week_index": int(week_index),
+                        "date_confidence": row.get("confidence"),
+                        "forecast_complete": bool(payload.get("forecast_complete")),
+                    },
+                ),
+            }
+        )
+        if len(out) >= BTB_COVERAGE_MAX_ALERTS:
+            break
+    return out
+
+
 async def rule_production_cm_overrun(
     db: AsyncSession, tenant_id: int, config: dict[str, Any] | None
 ) -> list[dict[str, Any]]:
@@ -1063,6 +1379,83 @@ MFG_PREDICTIVE_RULES: dict[str, tuple[str, str, str, str]] = {
 }
 
 
+START_READINESS_MAX_ALERTS = 50
+
+
+async def rule_material_short_before_line_start(
+    db: AsyncSession, tenant_id: int, config: dict[str, Any] | None
+) -> list[dict[str, Any]]:
+    """P1-5: a line plan starting within the window whose material pool does not cover its requirement.
+
+    Returns [] unless ``start_readiness_alerts_enabled`` is strictly true. One alert per (line plan, item).
+    Evidence carries no quantities (merch viewers see alerts); quantities stay on the inventory-gated
+    ``GET /inventory/start-readiness``. Read-only; never changes POs, reservations or plans.
+    """
+    from app.common.business_date import today_local
+    from app.common.tenant_feature_keys import is_start_readiness_alerts_enabled
+    from app.models import Tenant
+    from app.modules.inventory.start_readiness_service import (
+        DEFAULT_WINDOW_DAYS,
+        STATUS_AT_RISK,
+        assess_start_readiness,
+        clamp_window_days,
+        urgency_severity,
+    )
+
+    tenant = await db.get(Tenant, tenant_id)
+    if tenant is None or tenant.id != tenant_id:
+        return []
+    if not is_start_readiness_alerts_enabled(tenant.feature_flags):
+        return []
+    window = clamp_window_days((config or {}).get("window_days", DEFAULT_WINDOW_DAYS))
+    today = today_local(tenant)
+    # No local try/except: the scan engine runs each rule in its own savepoint and marks a failed rule as
+    # failed in the scan log. Swallowing the error here would show a broken assessment as "no shortages".
+    results = await assess_start_readiness(db, tenant_id, window_days=window, today=today)
+
+    out: list[dict[str, Any]] = []
+    for line in results:
+        if line.status != STATUS_AT_RISK:
+            continue
+        for short in line.short_items:
+            if len(out) >= START_READINESS_MAX_ALERTS:
+                return out
+            out.append(
+                {
+                    "natural_key": f"mat_short:{line.config_id}:{short.item_id}",
+                    "title": f"Material short before line start: {short.item_code} for {line.order_code}",
+                    "description": (
+                        f"{short.item_code} is not covered before {line.line_code} starts on "
+                        f"{line.start_date.isoformat()} ({line.days_to_start} day(s) away)."
+                    ),
+                    "severity": urgency_severity(line.days_to_start),
+                    "reason_text": "Stock and POs expected before the line start do not cover the planned requirement.",
+                    "recommended_action": "Expedite the PO, check the receiving date, or re-sequence the line plan.",
+                    "entity_type": "order",
+                    "entity_id": line.order_id,
+                    "order_id": line.order_id,
+                    "evidence_json": _evidence_schema_v1(
+                        "material_short_before_line_start",
+                        thresholds={"window_days": window},
+                        facts={
+                            "line_config_id": line.config_id,
+                            "line_code": line.line_code,
+                            "order_code": line.order_code,
+                            "item_code": short.item_code,
+                            "item_name": short.item_name,
+                            "start_date": line.start_date.isoformat(),
+                            "days_to_start": line.days_to_start,
+                            "po_before_start": short.po_before_start,
+                            "earliest_po_after_start": (
+                                short.earliest_po_after_start.isoformat() if short.earliest_po_after_start else None
+                            ),
+                        },
+                    ),
+                }
+            )
+    return out
+
+
 RULE_REGISTRY: dict[str, callable] = {
     "followup_overdue": rule_followup_overdue,
     "tna_action_overdue": rule_tna_action_overdue,
@@ -1077,8 +1470,13 @@ RULE_REGISTRY: dict[str, callable] = {
     "trade_shipment_delayed": rule_trade_shipment_delayed,
     "trade_case_stuck": rule_trade_case_stuck,
     "master_contract_btb_utilization_risk": rule_master_contract_btb_utilization_risk,
+    "master_contract_expiry_soon": rule_master_contract_expiry_soon,
     "btb_lc_maturity_due_or_overdue": rule_btb_lc_maturity_due_or_overdue,
+    "proforma_invoice_pending_too_long": rule_proforma_invoice_pending_too_long,
     "production_cm_overrun": rule_production_cm_overrun,
+    "order_material_cost_overrun": rule_order_material_cost_overrun,
+    "btb_maturity_cash_shortfall": rule_btb_maturity_cash_shortfall,
+    "material_short_before_line_start": rule_material_short_before_line_start,
     **{key: _mfg_predictive_rule(spec[0]) for key, spec in MFG_PREDICTIVE_RULES.items()},
 }
 
@@ -1096,8 +1494,28 @@ DEFAULT_DEFINITIONS: list[dict[str, Any]] = [
     {"rule_key": "trade_shipment_delayed", "name": "Trade shipment delayed", "severity_default": "high", "entity_type": "shipment"},
     {"rule_key": "trade_case_stuck", "name": "Trade case stuck in stage", "severity_default": "medium", "entity_type": "trade_case"},
     {"rule_key": "master_contract_btb_utilization_risk", "name": "Master contract BTB utilization risk", "severity_default": "high", "entity_type": "master_contract"},
+    {"rule_key": "master_contract_expiry_soon", "name": "Master contract / Export LC expiry soon", "severity_default": "high", "entity_type": "master_contract"},
     {"rule_key": "btb_lc_maturity_due_or_overdue", "name": "BTB LC maturity due/overdue", "severity_default": "high", "entity_type": "btb_lc"},
+    {"rule_key": "proforma_invoice_pending_too_long", "name": "Proforma invoice still draft", "severity_default": "medium", "entity_type": "proforma_invoice"},
     {"rule_key": "production_cm_overrun", "name": "Production CM overrun vs quote", "severity_default": "high", "entity_type": "order"},
+    {
+        "rule_key": "order_material_cost_overrun",
+        "name": "Order material cost overrun vs quote",
+        "severity_default": "high",
+        "entity_type": "order",
+    },
+    {
+        "rule_key": "btb_maturity_cash_shortfall",
+        "name": "BTB maturity not covered by projected cash",
+        "severity_default": "high",
+        "entity_type": "btb_lc",
+    },
+    {
+        "rule_key": "material_short_before_line_start",
+        "name": "Material short before line start",
+        "severity_default": "high",
+        "entity_type": "order",
+    },
     *(
         {"rule_key": key, "name": name, "severity_default": severity, "entity_type": entity}
         for key, (_kind, name, severity, entity) in MFG_PREDICTIVE_RULES.items()

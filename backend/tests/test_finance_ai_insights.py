@@ -35,7 +35,12 @@ from tests.finance_statement_fixtures import seed_noise_tenant, seed_world
 
 D = Decimal
 URL = "/api/v1/finance/statements/commentary"
-REPORT_FLAGS = {"finance_statements_v2": True, "finance_budget_analytics_v2": True, "finance_control_tower_v2": True}
+REPORT_FLAGS = {
+    "finance_statements_v2": True,
+    "finance_budget_analytics_v2": True,
+    "finance_control_tower_v2": True,
+    "mgmt_performance_v1": True,
+}
 AI_FLAG = {"finance_ai_insights_v2": True, **REPORT_FLAGS}
 ENFORCE = {"rbac_enforcement": "enforce"}
 PL_2026 = {"report": "profit_loss", "from_date": "2026-01-01", "to_date": "2026-12-31"}
@@ -111,6 +116,7 @@ async def test_source_report_flag_off_is_404(db_session_integration, monkeypatch
         ("finance_statements_v2", ("trial_balance", "balance_sheet", "profit_loss", "cash_flow_monthly", "funds_flow_monthly", "ratio_analysis")),
         ("finance_budget_analytics_v2", ("budget_analytics", "expense_analysis")),
         ("finance_control_tower_v2", ("control_tower",)),
+        ("mgmt_performance_v1", ("mgmt_performance",)),
     )
     for flag, reports in cases:
         for off in (False, "true"):

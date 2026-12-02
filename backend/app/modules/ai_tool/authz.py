@@ -61,13 +61,31 @@ async def can_use_ai_module(db: AsyncSession, user: User) -> bool:
 
 
 def is_fail_closed_tool_key(permission_key: str) -> bool:
-    return any(permission_key.startswith(prefix) for prefix in FAIL_CLOSED_TOOL_PREFIXES)
+    """Finance/HR/payroll prefixes stay fail-closed; all ``*.write`` keys also need an explicit grant.
+
+    Wave 3 MCP closeout: without this, ``ai.tools.merch.write`` / ``ai.tools.inventory.write``
+    would fall through to ``ai.read`` / ``ai.chat`` and let read-only AI users call write tools.
+    """
+    key = (permission_key or "").strip()
+    if not key:
+        return False
+    if any(key.startswith(prefix) for prefix in FAIL_CLOSED_TOOL_PREFIXES):
+        return True
+    return key.endswith(".write")
+
+
+def _fail_closed_module_prefix(permission_key: str) -> str:
+    """Derive ``ai.tools.<module>.`` from a key like ``ai.tools.merch.write`` (safe for any .write key)."""
+    parts = (permission_key or "").split(".")
+    if len(parts) >= 2:
+        return ".".join(parts[:-1]) + "."
+    return permission_key
 
 
 def _fail_closed_granted(permissions: dict, permission_key: str) -> bool:
     if _permission_truthy(permissions.get(permission_key)):
         return True
-    prefix = next(p for p in FAIL_CLOSED_TOOL_PREFIXES if permission_key.startswith(p))
+    prefix = _fail_closed_module_prefix(permission_key)
     for wildcard in (f"{prefix}*", "ai.*", "*"):
         if permissions.get(wildcard) is True:
             return True

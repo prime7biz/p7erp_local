@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CheckCircle2, RefreshCw, RotateCcw, XCircle } from "lucide-react";
 import type { AiGovernanceProposal } from "@/api/client";
 import type { GovernanceStatusFilter } from "@/pages/app/ai/hooks/useAiAutomation";
@@ -15,6 +15,8 @@ interface Props {
   onApprove: (id: number) => void | Promise<void>;
   onReject: (id: number, reason: string) => void | Promise<void>;
   onRollback: (id: number) => void | Promise<void>;
+  /** Deep-link highlight from unified Approvals (`?highlight=<proposalId>`). */
+  highlightId?: number | null;
 }
 
 export function AiGovernanceInbox({
@@ -27,9 +29,16 @@ export function AiGovernanceInbox({
   onApprove,
   onReject,
   onRollback,
+  highlightId = null,
 }: Props) {
   const [rejectingId, setRejectingId] = useState<number | null>(null);
   const [rejectReason, setRejectReason] = useState("");
+
+  useEffect(() => {
+    if (highlightId == null) return;
+    const el = document.getElementById(`governance-proposal-${highlightId}`);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [highlightId, rows]);
 
   return (
     <div className="rounded-xl border border-border bg-surface-raised">
@@ -72,7 +81,11 @@ export function AiGovernanceInbox({
       ) : (
         <ul className="divide-y divide-border">
           {rows.map((p) => (
-            <li key={p.id} className="px-4 py-3">
+            <li
+              key={p.id}
+              id={`governance-proposal-${p.id}`}
+              className={`px-4 py-3 ${highlightId === p.id ? "bg-status-info-subtle/40" : ""}`}
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-[11px] text-text-muted">#{p.id}</span>
                 <span className="text-sm font-semibold text-text-primary">{p.rule_code}</span>

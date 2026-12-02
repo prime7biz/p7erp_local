@@ -465,6 +465,8 @@ A **purchase order (PO)** is your written promise to buy material from a supplie
 7. Click **Create Purchase Order**. The PO appears in the list as **DRAFT**.
 8. **Approve** — a manager opens **Actions → Approve** on the row (or ticks several rows and clicks **Approve** above the table).
 9. **Print** — **Actions → Print** opens a printable PO to send to the supplier.
+10. **Ask AI about this PO** — in **Actions**, opens the AI assistant with this PO as screen context (needs **AI assistant agent mode**). Read-only: it never changes the PO.
+11. When **material inbound v2** is on, the new-PO form can show a **buy preview** of expected receipt impact before you create the PO (still confirm-first — Create is the only save).
 
 ## What happens next
 
@@ -495,9 +497,9 @@ In **Actions → Receipt progress & vendor bill**, the **Colour / size breakdown
 - **Approve is missing in Actions.** → Only **DRAFT** POs can be approved. Older or demo POs marked **CONFIRMED** show only Print, Receipt progress and Goods receiving.
 - **"Purchase order cannot move from … to …".** → That status change is not allowed (for example re-opening a CLOSED PO). Create a new PO instead.`,
       tags: ["purchase order", "PO", "procurement", "vendor", "colour size breakdown", "quick create", "pre-close"],
-      keywords: ["create PO", "new PO", "raise PO", "work order to supplier", "approve PO", "close PO", "cancel PO", "BTB LC", "alternate unit", "roll", "color size matrix", "purchase order print"],
+      keywords: ["create PO", "new PO", "raise PO", "work order to supplier", "approve PO", "close PO", "cancel PO", "BTB LC", "alternate unit", "roll", "color size matrix", "purchase order print", "Ask AI", "buy preview"],
       estimatedMinutes: 8,
-      lastUpdated: "2026-11-06",
+      lastUpdated: "2026-12-02",
       featured: true,
       coverImage: `${S}/inventory-purchase-orders.jpg`,
       videos: [
@@ -529,7 +531,7 @@ In **Actions → Receipt progress & vendor bill**, the **Colour / size breakdown
             },
             {
               title: "Approve and follow up",
-              body: "**Actions → Approve**, **Print**, **Goods receiving (this PO)** or **Receipt progress & vendor bill**.",
+              body: "**Actions → Approve**, **Print**, **Ask AI about this PO**, **Goods receiving (this PO)** or **Receipt progress & vendor bill**.",
               imageSrc: `${S}/inv-po-actions-menu.jpg`,
               imageAlt: "Actions menu on a purchase order row",
             },
@@ -579,13 +581,14 @@ Who uses it: the **store keeper** at the receiving bay; **QC** when inspection i
 ## Steps
 
 1. **Open the GRN from the PO** — on **Purchase Orders** use **Actions → Goods receiving (this PO)**. A blue bar says *"Filtered to purchase order #…"* and the form has the PO selected. (Or open Goods Receiving and pick the PO in **Select PO**.)
-2. Leave the first list on **PO receipt**. (Use **Non-PO receipt** only for goods without a PO — see *Common problems*.)
-3. **Vendor (optional / non-PO)** is taken from the PO. Fill **Default warehouse ID (optional)** only if PO lines have no warehouse.
-4. Copy the paperwork: **Supplier challan no.**, **Supplier invoice no.**, **Vehicle info** and the received date. Add **Notes** if needed.
-5. Click **Create GRN (header)**. A new **DRAFT** GRN appears in the list. Its lines are copied from the PO with the **pending** quantity of each line.
-6. Click **Lines** on the row to check **Item**, **WH**, **Received**, **Accepted**, **Rejected**, **Reject reason** and **Pending**.
-7. When the count matches, open **Actions → Receive to stock**. The status becomes **RECEIVED**, stock goes up, and the PO moves to **PARTIALLY_RECEIVED** or **FULLY_RECEIVED**.
-8. After receiving, **Actions** offers **Print (layout)**, **Issue acknowledgement** (a receipt record for the supplier), **Create vendor bill draft (Finance)** and **GL postings**.
+2. Optional: use **Extract from shipping document** (BL / AWB / packing list) above the form. Review suggested fields, then **Apply** into challan / invoice / vehicle / notes / date — never auto-saves or receives stock.
+3. Leave the first list on **PO receipt**. (Use **Non-PO receipt** only for goods without a PO — see *Common problems*.)
+4. **Vendor (optional / non-PO)** is taken from the PO. Fill **Default warehouse ID (optional)** only if PO lines have no warehouse.
+5. Copy the paperwork: **Supplier challan no.**, **Supplier invoice no.**, **Vehicle info** and the received date. Add **Notes** if needed.
+6. Click **Create GRN (header)**. A new **DRAFT** GRN appears in the list. Its lines are copied from the PO with the **pending** quantity of each line.
+7. Click **Lines** on the row to check **Item**, **WH**, **Received**, **Accepted**, **Rejected**, **Reject reason** and **Pending**.
+8. When the count matches, open **Actions → Receive to stock**. The status becomes **RECEIVED**, stock goes up, and the PO moves to **PARTIALLY_RECEIVED** or **FULLY_RECEIVED**.
+9. After receiving, **Actions** offers **Print (layout)**, **Issue acknowledgement** (a receipt record for the supplier), **Create vendor bill draft (Finance)** and **GL postings**.
 
 ## What happens next
 
@@ -597,6 +600,7 @@ Who uses it: the **store keeper** at the receiving bay; **QC** when inspection i
 
 - Filter the list with **Status filter** (for example \`DRAFT\`) to find GRNs still waiting to be received.
 - **Clear PO filter** in the blue bar shows all GRNs again.
+- Shipping-doc extract only fills the **header** form. You still create the GRN and click **Receive to stock** yourself.
 
 ## Common problems
 
@@ -608,10 +612,10 @@ Who uses it: the **store keeper** at the receiving bay; **QC** when inspection i
 - **"Cannot receive against cancelled or closed PO".** → Re-open is not possible; create a new PO for the remaining goods.
 - **"Each line needs a warehouse_id or default_warehouse_id on GRN".** → Give the PO line a warehouse, or type the **Default warehouse ID**.
 - **Received too much by mistake.** → Correct it with a negative **Stock Adjustment** (reason \`COUNT\` or \`OTHER\`) and tell accounts.`,
-      tags: ["GRN", "goods receiving", "receiving", "stock in", "PO", "vendor bill", "QC"],
-      keywords: ["goods receipt note", "MRR", "material receiving report", "receive goods", "inward", "store receive", "supplier challan", "non-PO receipt", "over receipt", "quarantine", "acknowledgement"],
+      tags: ["GRN", "goods receiving", "receiving", "stock in", "PO", "vendor bill", "QC", "AI extract"],
+      keywords: ["goods receipt note", "MRR", "material receiving report", "receive goods", "inward", "store receive", "supplier challan", "non-PO receipt", "over receipt", "quarantine", "acknowledgement", "shipping document extract", "BL", "AWB"],
       estimatedMinutes: 8,
-      lastUpdated: "2026-11-06",
+      lastUpdated: "2026-12-02",
       featured: true,
       coverImage: `${S}/inventory-goods-receiving.jpg`,
       videos: [
@@ -630,7 +634,7 @@ Who uses it: the **store keeper** at the receiving bay; **QC** when inspection i
           steps: [
             {
               title: "Start from the PO",
-              body: "**Actions → Goods receiving (this PO)**, then copy challan, invoice and vehicle.",
+              body: "**Actions → Goods receiving (this PO)**, then copy challan, invoice and vehicle (or apply shipping-doc extract).",
               imageSrc: `${S}/inv-grn-from-po.jpg`,
               imageAlt: "Goods Receiving form filtered to one purchase order with supplier challan and invoice filled",
               href: "/app/inventory/purchase-orders",
@@ -1354,6 +1358,7 @@ The **Planning & manufacturing** group helps you buy the right quantity at the r
 - **ABC Analysis** (\`/app/inventory/abc-analysis\`) — groups items by consumption value: **A** ≈ 70%, **B** ≈ 20%, **C** ≈ 10%. Set **Period (months)**, then **Run ABC**. **Export CSV** downloads a file for the selected class. Count A items more often.
 - **EOQ** (\`/app/inventory/eoq\`) — suggests the most economical order quantity per item.
 - **Stock Aging** (\`/app/inventory/stock-aging\`) — value of batches by age bucket (0–30 … 365+ days); highlights slow-moving stock over 180 days.
+- **Dead-stock actions** (on the same Stock Aging page, when your administrator has turned it on) — lists old batches with no recent issue and suggests a next step: review (180+ days) or plan to use or transfer (90–179 days). Batches an open order still needs are left out. It only suggests; nothing is written, moved or written off.
 
 **Optional (feature switch in brackets)**
 

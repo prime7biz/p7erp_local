@@ -275,6 +275,30 @@ async def confirm_and_execute_action(
     return run, None, message
 
 
+async def cancel_proposed_action(
+    db: AsyncSession,
+    *,
+    tenant_id: int,
+    user: User,
+    action_run_id: int,
+) -> tuple[Any, str | None]:
+    """P2-2: owner dismisses a PROPOSED draft (no ERP write)."""
+    run = await repository.get_action_run(db, tenant_id=tenant_id, action_run_id=action_run_id)
+    if not run:
+        return None, "Action run not found"
+    if run.user_id != user.id:
+        return run, "You cannot cancel another user's action run"
+    if run.status != "PROPOSED":
+        return run, f"Action run status is {run.status}; cannot cancel now"
+    run.status = "CANCELLED"
+    run.confirmation_token = None
+    run.confirmation_token_hash = None
+    run.confirmation_token_last4 = None
+    run.error_text = "Cancelled from unified approvals inbox"
+    await db.flush()
+    return run, None
+
+
 async def _execute_action(db: AsyncSession, *, tenant_id: int, run: Any) -> dict[str, Any]:
     """Run a confirmed action. ValueError messages are shown to the user; other errors are logged."""
     if run.action_key == "draft_reminder_followup":

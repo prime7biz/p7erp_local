@@ -85,7 +85,10 @@ async def test_material_control_actions_and_style_sheet_when_flag_on(db_session_
         async with await _api_client(db, tenant, user) as ac:
             actions = await ac.get("/api/v1/material-control/actions")
             assert actions.status_code == 200, actions.text
-            assert "items" in actions.json()
+            body = actions.json()
+            assert "items" in body
+            assert body.get("narration") is not None
+            assert body["narration"].get("source") == "rules"
 
             styles = await ac.get("/api/v1/material-control/styles")
             assert styles.status_code == 200, styles.text

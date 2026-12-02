@@ -163,6 +163,21 @@ export function useBomPage() {
     }
   }, []);
 
+  const reviseFromFrozen = useCallback(async (bomId: number) => {
+    setLoading(true);
+    setError("");
+    try {
+      const d = await api.reviseOrderBomFromFrozen(bomId);
+      setDetail(d);
+      setSuccess(`Created draft revision v${d.bom.version_no} from frozen BOM.`);
+    } catch (e) {
+      logApiError("useBomPage.reviseFromFrozen", e);
+      setError(e instanceof Error ? e.message : "Revise from frozen failed");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   const bulkPos = useCallback(async (bomId: number, lineIds?: number[]) => {
     setLoading(true);
     setError("");
@@ -199,6 +214,7 @@ export function useBomPage() {
     approve,
     reject,
     freeze,
+    reviseFromFrozen,
     bulkPos,
   };
 }

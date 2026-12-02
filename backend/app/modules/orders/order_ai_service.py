@@ -254,7 +254,9 @@ async def ai_extract_document(
     order_id: int | None,
 ) -> OrderAiExtractWrapResponse:
     t0 = time.perf_counter()
-    base = await extract_service.extract_order_form(db, tenant_id, file_bytes, content_type)
+    from app.modules.ai_extract.entity_pipeline import extract_entity_document
+
+    base = await extract_entity_document(db, tenant_id, "order", file_bytes, content_type)
     fields = {}
     for k, ef in base.fields.items():
         fields[k] = ef.model_copy(update={"source": "uploaded_document"})

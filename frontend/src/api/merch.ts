@@ -57,6 +57,10 @@ import type {
   MerchAlertsListResponse,
   MerchAlertsSummaryResponse,
   MerchControlTowerSummaryResponse,
+  CommercialDriftExplainResponse,
+  OrderRiskDetailResponse,
+  OrderRiskListResponse,
+  TnaHeatmapResponse,
   MerchCriticalAlertsResponse,
   MerchPipelineFullResponse,
   MerchReportsCatalogResponse,
@@ -98,6 +102,10 @@ import type {
   StyleSummaryResponse,
   StyleTimelineEvent,
   StyleUpdate,
+  TechPackCreateBody,
+  TechPackDetail,
+  TechPackListItem,
+  TechPackUpdateBody,
   TnaGenerateRequest,
   UnifiedTnaActionResponse,
   UnifiedTnaSummaryResponse,
@@ -508,6 +516,42 @@ export const merchApi = {
   async getOrderDrivenBomDetail(bomId: number): Promise<OrderDrivenBomDetailResponse> {
     return request<OrderDrivenBomDetailResponse>(`/api/v1/merch/order-boms/${bomId}/detail`);
   },
+  async getSimilarStyleBomSuggestions(
+    bomId: number,
+    limit = 5,
+  ): Promise<{
+    found: boolean;
+    bom_id: number;
+    style_id: number | null;
+    department: string | null;
+    summary: string;
+    suggestions: Array<{
+      bom_id: number;
+      bom_code?: string | null;
+      style_id: number | null;
+      style_code?: string | null;
+      style_name?: string | null;
+      department?: string | null;
+      version_no?: number | null;
+      status?: string | null;
+      line_count: number;
+      lines: Array<{
+        source_line_id: number;
+        item_id: number | null;
+        item_code?: string | null;
+        item_name?: string | null;
+        description?: string | null;
+        uom?: string | null;
+        category?: string | null;
+        bom_net_consumption_per_unit: number;
+        wastage_pct: number;
+        process_loss_pct: number;
+        bom_expected_unit_price: number;
+      }>;
+    }>;
+  }> {
+    return request(`/api/v1/merch/order-boms/${bomId}/similar-style-suggestions?limit=${limit}`);
+  },
   async patchOrderDrivenBomLine(
     bomId: number,
     lineId: number,
@@ -541,6 +585,39 @@ export const merchApi = {
   },
   async freezeOrderDrivenBom(bomId: number): Promise<OrderDrivenBomDetailResponse> {
     return request<OrderDrivenBomDetailResponse>(`/api/v1/merch/order-boms/${bomId}/freeze`, { method: "POST" });
+  },
+  async reviseOrderBomFromFrozen(bomId: number): Promise<OrderDrivenBomDetailResponse> {
+    return request<OrderDrivenBomDetailResponse>(`/api/v1/merch/order-boms/${bomId}/revise-from-frozen`, {
+      method: "POST",
+    });
+  },
+  async listTechPacks(params?: { style_id?: number; order_id?: number }): Promise<TechPackListItem[]> {
+    const q = new URLSearchParams();
+    if (params?.style_id != null) q.set("style_id", String(params.style_id));
+    if (params?.order_id != null) q.set("order_id", String(params.order_id));
+    const suffix = q.toString() ? `?${q}` : "";
+    return request<TechPackListItem[]>(`/api/v1/merch/tech-packs${suffix}`);
+  },
+  async getTechPack(id: number): Promise<TechPackDetail> {
+    return request<TechPackDetail>(`/api/v1/merch/tech-packs/${id}`);
+  },
+  async createTechPack(body: TechPackCreateBody): Promise<TechPackDetail> {
+    return request<TechPackDetail>("/api/v1/merch/tech-packs", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  },
+  async updateTechPack(id: number, body: TechPackUpdateBody): Promise<TechPackDetail> {
+    return request<TechPackDetail>(`/api/v1/merch/tech-packs/${id}`, {
+      method: "PUT",
+      body: JSON.stringify(body),
+    });
+  },
+  async reviseTechPack(id: number): Promise<TechPackDetail> {
+    return request<TechPackDetail>(`/api/v1/merch/tech-packs/${id}/revise`, { method: "POST" });
+  },
+  async downloadTechPackPdf(id: number): Promise<Blob> {
+    return requestBlob(`/api/v1/merch/tech-packs/${id}/export.pdf`);
   },
   async createPurchaseOrderFromOrderBomLine(
     lineId: number,
@@ -832,6 +909,19 @@ export const merchApi = {
   },
   async getMerchControlTowerSummary(): Promise<MerchControlTowerSummaryResponse> {
     return request<MerchControlTowerSummaryResponse>("/api/v1/merch/control-tower/summary");
+  },
+  async getMerchCommercialDriftExplain(worded = false): Promise<CommercialDriftExplainResponse> {
+    const q = worded ? "?worded=true" : "";
+    return request<CommercialDriftExplainResponse>(`/api/v1/merch/control-tower/commercial-drift${q}`);
+  },
+  async getOrderRiskList(limit = 20): Promise<OrderRiskListResponse> {
+    return request<OrderRiskListResponse>(`/api/v1/merch/order-risk?limit=${encodeURIComponent(String(limit))}`);
+  },
+  async getOrderRiskDetail(orderId: number): Promise<OrderRiskDetailResponse> {
+    return request<OrderRiskDetailResponse>(`/api/v1/merch/order-risk/${encodeURIComponent(String(orderId))}`);
+  },
+  async getTnaHeatmap(weeks = 8): Promise<TnaHeatmapResponse> {
+    return request<TnaHeatmapResponse>(`/api/v1/merch/tna-heatmap?weeks=${encodeURIComponent(String(weeks))}`);
   },
   async listMerchSamples(params?: {
     status?: string;

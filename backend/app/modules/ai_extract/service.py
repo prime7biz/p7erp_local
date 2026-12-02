@@ -6,7 +6,7 @@ import html
 import os
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import Customer, Vendor
@@ -51,9 +51,11 @@ from app.modules.ai_extract.schemas import (
     InquiryItemExtracted,
     LcExtractionResponse,
     OrderExtractionResponse,
+    PiExtractionResponse,
     ShippingDocExtractionResponse,
     VendorExtractionResponse,
 )
+from app.modules.ai_tool.llm_provider.prompt_sanitizer import redact_pii_for_external_provider
 
 def _get_provider() -> BaseExtractionProvider:
     s = get_settings()
@@ -721,6 +723,48 @@ async def _match_shipment_for_shipping(
     return None, None, None
 
 
+_PI_DATE_KEYS = frozenset({"invoice_date"})
+_PI_AMOUNT_KEYS = frozenset({"amount"})
+
+
+def _normalize_pi_map(raw: dict[str, Any]) -> dict[str, ExtractedField]:
+    confidences: dict[str, float] = {k: float(v) for k, v in (raw.get("_confidences") or {}).items()}
+    fields_out: dict[str, ExtractedField] = {}
+    for key, val in raw.items():
+        if key.startswith("_"):
+            continue
+        base_conf = confidences.get(key, 0.7)
+        src = str(val) if val is not None else None
+        if key in _PI_DATE_KEYS:
+            nd = normalize_date(str(val) if val else None)
+            fields_out[key] = _to_extracted_field(nd, base_conf * (1.0 if nd else 0.35), src)
+            continue
+        if key in _PI_AMOUNT_KEYS:
+            ns = normalize_numeric_string(val)
+            fields_out[key] = _to_extracted_field(ns, base_conf * (1.0 if ns else 0.3), src)
+            continue
+        if key == "currency":
+            s = sanitize_text(str(val) if val else None, 10)
+            fields_out[key] = _to_extracted_field(s.upper() if s else None, base_conf, src)
+            continue
+        if key in {"notes", "documents_to_provide", "buyer_address", "consignee_address", "notify_party_address", "beneficiary_address"}:
+            s = sanitize_text(str(val) if val else None, 8000)
+            fields_out[key] = _to_extracted_field(s, base_conf, src)
+            continue
+        s = sanitize_text(str(val) if val else None, 512)
+        fields_out[key] = _to_extracted_field(s, base_conf, src)
+    # Map incoterms → terms_of_shipping when shipping term empty
+    if (not fields_out.get("terms_of_shipping") or not fields_out["terms_of_shipping"].value) and fields_out.get(
+        "incoterms"
+    ):
+        inc = fields_out["incoterms"]
+        if inc.value:
+            fields_out["terms_of_shipping"] = _to_extracted_field(
+                str(inc.value), float(inc.confidence), inc.source_text
+            )
+    return fields_out
+
+
 async def extract_lc_form(
     db: AsyncSession,
     tenant_id: int,
@@ -749,6 +793,80 @@ async def extract_lc_form(
     )
 
 
+def _redact_pi_response_text(
+    fields: dict[str, ExtractedField],
+    unmapped: list[str],
+) -> tuple[dict[str, ExtractedField], list[str]]:
+    """Best-effort PII redaction on PI extract text metadata returned to the client.
+
+    Raw PDF/image bytes sent to multimodal vision cannot be regex-redacted before upload;
+    access stays behind ``ai.pi_extract``. This only cleans extracted string values,
+    ``source_text``, and unmapped snippets after the provider returns.
+    """
+    cleaned: dict[str, ExtractedField] = {}
+    for key, field in fields.items():
+        value = field.value
+        if isinstance(value, str):
+            value = redact_pii_for_external_provider(value)
+        source_text = field.source_text
+        if source_text:
+            source_text = redact_pii_for_external_provider(source_text)
+        cleaned[key] = ExtractedField(
+            value=value,
+            confidence=field.confidence,
+            source_text=source_text,
+            source=field.source,
+        )
+    cleaned_unmapped = [redact_pii_for_external_provider(x) for x in unmapped if x]
+    return cleaned, cleaned_unmapped
+
+
+async def extract_pi_form(
+    db: AsyncSession,
+    tenant_id: int,
+    file_bytes: bytes,
+    content_type: str,
+) -> PiExtractionResponse:
+    del db
+    del tenant_id
+    provider = _get_provider()
+    raw = await provider.extract_pi_fields(file_bytes, content_type)
+    unmapped = [html.escape(x, quote=False) for x in (raw.get("_unmapped_text") or [])]
+    warnings = list(raw.get("_warnings") or [])
+    fields = _normalize_pi_map(raw)
+    fields, unmapped = _redact_pi_response_text(fields, unmapped)
+    success = any(f.value is not None and str(f.value).strip() for f in fields.values())
+    return PiExtractionResponse(
+        success=success or bool(warnings),
+        document_type="pi_info",
+        fields=fields,
+        unmapped_text=unmapped,
+        warnings=warnings,
+        alerts=[],
+    )
+
+
+async def _order_quantity_hint_for_packing(
+    db: AsyncSession, tenant_id: int, order_id: int | None
+) -> ExtractedField | None:
+    """Tenant-owned Order.quantity for packing-list extract cross-check (P2-12). Missing order → None."""
+    if order_id is None or order_id < 1:
+        return None
+    from app.models.merch import Order
+
+    order = (
+        await db.execute(select(Order).where(Order.tenant_id == tenant_id, Order.id == int(order_id)))
+    ).scalar_one_or_none()
+    if order is None or order.quantity is None:
+        return None
+    return _to_extracted_field(
+        str(int(order.quantity)),
+        1.0,
+        f"order:{order.id}.quantity",
+        source="erp_order",
+    )
+
+
 async def extract_shipping_doc_form(
     db: AsyncSession,
     tenant_id: int,
@@ -756,6 +874,7 @@ async def extract_shipping_doc_form(
     content_type: str,
     *,
     doc_type: str | None = None,
+    order_id: int | None = None,
 ) -> ShippingDocExtractionResponse:
     provider = _get_provider()
     preferred = (doc_type or "").strip().lower() or None
@@ -769,6 +888,10 @@ async def extract_shipping_doc_form(
     document_type = infer_shipping_document_type(raw, preferred)
     alerts: list[dict[str, str]] = []
     if document_type == "packing_list_info":
+        # ERP order qty wins over any model-invented hint (extract is suggestions only).
+        erp_qty = await _order_quantity_hint_for_packing(db, tenant_id, order_id)
+        if erp_qty is not None:
+            fields["order_quantity_hint"] = erp_qty
         alerts = analyze_packing_list_fields(fields)
     if alerts:
         warnings.extend(a["message"] for a in alerts if a.get("message"))

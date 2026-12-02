@@ -80,6 +80,8 @@ class CustomerAiSummaryResponse(BaseModel):
     risk_indicators: list[str] = Field(default_factory=list)
     profile_grade: str = Field(default="unknown", max_length=32)
     suggestion_batch_id: int | None = None
+    # Which Customer 360 sections were allowed into the buyer-risk / summary context (Wave 1A).
+    context_gates: dict[str, bool] = Field(default_factory=dict)
 
 
 class CustomerAiNextActionItem(BaseModel):

@@ -10,6 +10,8 @@ async def create_sales_inquiry(
     customer_id: int,
     items: list[dict],
     raw_notes: str,
+    style_id: int | None = None,
+    style_ref: str | None = None,
 ) -> dict:
     inquiry_code = f"SI-{datetime.utcnow().strftime('%Y%m%d')}-{uuid4().hex[:6].upper()}"
     return {
@@ -20,6 +22,8 @@ async def create_sales_inquiry(
         "inquiry_code": inquiry_code,
         "tenant_id": tenant_id,
         "customer_id": customer_id,
+        "style_id": style_id,
+        "style_ref": style_ref,
         "items_count": len(items),
         "raw_notes": raw_notes,
         "message": "[SIMULATION] Sales inquiry draft generated. No ERP transaction was created.",

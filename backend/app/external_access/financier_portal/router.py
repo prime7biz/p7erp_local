@@ -34,6 +34,8 @@ from app.external_access.financier_portal import selectors as sel
 from app.external_access.financier_portal import facility_selectors as fsel
 from app.external_access.financier_portal.dashboard_insights_service import build_financier_dashboard_party_insights
 from app.external_access.financier_portal.schemas import (
+    FinancierAlertExplainIn,
+    FinancierAlertExplainOut,
     FinancierAlertItem,
     FinancierAlertsResponse,
     FinancierContractWhatIfBody,
@@ -255,6 +257,20 @@ async def financier_alerts(
     return FinancierAlertsResponse(
         items=[FinancierAlertItem(**x) for x in raw],
     )
+
+
+@router.post("/alerts/explain", response_model=FinancierAlertExplainOut)
+async def financier_alert_explain(
+    body: FinancierAlertExplainIn,
+    principal: Annotated[ExternalPrincipal, Depends(require_financier_scope(SCOPE_TENANT_SUMMARY))],
+    db: AsyncSession = Depends(get_db),
+):
+    """Rules-only plain-language explain for one alert the portal already showed (Wave 1B)."""
+    from app.external_access.financier_portal.alert_explain import explain_financier_alert
+
+    await _roles_ok(db, principal)
+    out = explain_financier_alert(body.model_dump())
+    return FinancierAlertExplainOut(**out)
 
 
 @router.get("/orders/{order_id}", response_model=FinancierOrderDetail)

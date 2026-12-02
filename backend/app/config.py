@@ -144,10 +144,15 @@ class Settings(BaseSettings):
     # ":free" models are skipped unless ai_agent_allow_free_model is true (weak tool calling, 429s).
     ai_agent_model: str = ""
     ai_agent_allow_free_model: bool = False
-    ai_agent_max_steps: int = 6
+    ai_agent_max_steps: int = 8
     # Keep well under the 60s Nginx proxy timeout; the legacy fallback still needs a few seconds.
-    ai_agent_timeout_seconds: int = 35
+    # Cap at 45 so a slow agent still leaves room for keyword-path composition.
+    ai_agent_timeout_seconds: int = 45
     ai_agent_max_concurrent: int = 4
+    # P0-5 cost telemetry: optional per-model prices in USD per 1M tokens, as JSON, e.g.
+    # {"google/gemini-2.5-flash": {"input_per_1m": 0.30, "output_per_1m": 2.50}}.
+    # Empty or invalid = every model uses the legacy flat estimate (never blocks a request).
+    ai_model_prices_json: str = ""
     # 0 = unlimited; otherwise max Gemini API calls per calendar month (process-wide, persisted in media/)
     ai_monthly_budget_limit: int = 0
     # Tier-1 local routing model (Docker service name by default)
@@ -285,6 +290,10 @@ class Settings(BaseSettings):
     # Dashboard "AI summary" card: reuse the LLM answer per tenant for this many seconds
     # (Redis when available, else in-process). 0 = call the LLM on every dashboard load.
     dashboard_ai_summary_ttl_seconds: int = 1800
+
+    # P2-11 / I6: reuse an identical legacy chat LLM rewrite (tenant + draft hash) for this many seconds
+    # when ai_chat_response_cache_v1 is ON. 0 = never cache. Redis when available, else in-process.
+    ai_chat_response_cache_ttl_seconds: int = 120
 
     # Live currency rates (open.er-api.com): reuse a fetched rate table for this many seconds
     # (Redis when available, else in-process). 0 = fetch on every lookup.

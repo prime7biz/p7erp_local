@@ -51,6 +51,9 @@ AGENT_PERMISSION = {
     "bom_shortfall": "merch.access",
     "finance_exceptions": "finance.access",
     "mfg_bottleneck": "production.planning.read",
+    "material_watchlist": "inventory.access",
+    "qc_reject_unclaimed": "inventory.access",
+    "commercial_drift": "merch.access",
 }
 NOTIFIED_HIDE_DAYS = 3
 DISMISSED_HIDE_DAYS = 7
@@ -303,6 +306,10 @@ def _key_prefix(agent: str) -> str:
         "bom_shortfall": "bom_shortfall:",
         "finance_exceptions": "finance_exception:",
         "mfg_bottleneck": "mfg_",
+        # Wave 2 detectors — keys are "{agent}:..."
+        "material_watchlist": "material_watchlist:",
+        "qc_reject_unclaimed": "qc_reject_unclaimed:",
+        "commercial_drift": "commercial_drift:",
     }[agent]
 
 
@@ -374,10 +381,14 @@ async def owner_brief(
     db: AsyncSession = Depends(get_db),
     use_ai: bool = True,
 ):
+    from app.common.business_date import today_local
+    from app.modules.governed_ai.owner_brief_precompute import read_precomputed_owner_brief
+
     _agents_guard(user, tenant)
     tid, uid = tenant.id, user.id
     payload = await _brief_payload(db, tenant, user)
     narrative, source = payload["rules_text"], "rules"
+    precomputed = await read_precomputed_owner_brief(tid, today_local(tenant))
     if use_ai:
         try:
             from app.common.gemini_client import generate_text_for_tenant
@@ -403,11 +414,18 @@ async def owner_brief(
         action="OWNER_BRIEF_GENERATED",
         resource="governed_ai.owner_brief",
         details=narrative[:300],
-        details_json={"source": source},
+        details_json={"source": source, "had_precompute": bool(precomputed)},
         decision="allow",
     )
     await db.commit()
-    return {**payload, "narrative": narrative, "source": source, "generated_at": datetime.utcnow().isoformat() + "Z"}
+    return {
+        **payload,
+        "narrative": narrative,
+        "source": source,
+        "precomputed": bool(precomputed),
+        "precomputed_rules_text": (precomputed or {}).get("rules_text") if precomputed else None,
+        "generated_at": datetime.utcnow().isoformat() + "Z",
+    }
 
 
 class SendBriefBody(BaseModel):

@@ -11,6 +11,9 @@ Cleanup script currently targets:
 - `ai_action_runs`
 - `ai_anomaly_events`
 
+**Deferred (document only — purge script not yet extended):**
+- `ai_prediction_log` (P1-1; flag `ai_prediction_log_v1`). Add to cleanup when retention job is next updated.
+
 ## Safety Controls
 - `--dry-run`: preview only, no deletes.
 - `--tenant-id`: optional tenant-scoped cleanup.

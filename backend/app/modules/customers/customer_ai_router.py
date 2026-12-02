@@ -124,7 +124,7 @@ async def customer_ai_summary(
 ):
     customer_service.ensure_user_tenant(user, tenant)
     await require_customer_ai_capability(db, user, "summary")
-    return await ca_svc.ai_summary(db, tenant_id=tenant.id, user_id=user.id, body=body)
+    return await ca_svc.ai_summary(db, tenant=tenant, user=user, body=body)
 
 
 @router.post("/next-actions", response_model=CustomerAiNextActionsResponse)
@@ -138,7 +138,7 @@ async def customer_ai_next_actions(
 ):
     customer_service.ensure_user_tenant(user, tenant)
     await require_customer_ai_capability(db, user, "next_actions")
-    return await ca_svc.ai_next_actions(db, tenant_id=tenant.id, user_id=user.id, body=body)
+    return await ca_svc.ai_next_actions(db, tenant=tenant, user=user, body=body)
 
 
 @router.get("/nl-search", response_model=CustomerAiNlSearchResponse)

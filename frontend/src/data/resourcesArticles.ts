@@ -1377,6 +1377,180 @@ Prime7 ERP compares issues with each order's BOM through consumption control. Ov
 [See garment costing and consumption software](/garment-costing-software)
 `,
   },
+  {
+    slug: "anonymized-knit-factory-lc-control-case-study",
+    title: "Case study: Knit factory LC shipped vs realised",
+    excerpt:
+      "Anonymized composite of a mid-size Bangladesh knit exporter: before Prime7, LC values lived in spreadsheets; after go-live they used LC Performance, master contracts and BTB headroom in one commercial spine.",
+    date: "December 2, 2026",
+    readTime: "6 min read",
+    category: "Case Study",
+    keywords:
+      "export LC ERP case study, BTB utilization Bangladesh, garment factory LC performance, Prime7 ERP knit factory",
+    author: ORGANIZATION_AUTHOR,
+    authorRole: "Product and implementation team",
+    updated: "December 2, 2026",
+    content: `
+## Honest framing
+
+This is an **anonymized composite** drawn from typical Prime7 go-lives with knit exporters. It is not a named customer endorsement. When a factory gives written permission, we replace this page with their logo, quote and exact metrics. Until then, treat the numbers as **illustrative ranges**, not audited claims.
+
+## Starting point
+
+The commercial team tracked export LCs and sales contracts in shared spreadsheets. BTB LCs were opened in another file. Finance saw receipts in the books but could not answer, in one screen: how much of each LC was shipped, how much cash was realised, and how much BTB was already opened against the same export LC. Month-end meant reconciling three sources and arguing about expiry dates.
+
+## What they switched on
+
+- Master contracts / export LCs as the commercial spine, with orders and PIs linked.
+- **LC Performance** for shipped, realised, left to ship, and BTB opened, with expiry and over-ship warnings.
+- BTB LC records against the export LC (company process stayed bank-facing; the ERP held utilization).
+- Optional financier portal later, after the bank asked for a read-only order book view.
+
+## Outcomes (illustrative)
+
+- Time to answer “what is left to ship on this LC?” fell from **hours of spreadsheet work** to **under a minute** on the LC Performance screen.
+- Expiry and BTB-above-threshold warnings reduced surprise over-opens in planning meetings.
+- Commercial and finance used the same contract reference instead of parallel Excel codes.
+
+Exact percentages vary by factory; we only publish named percentages after customer approval.
+
+## What did not change overnight
+
+Structured PLM-style tech-pack authoring was not the go-live focus. Styles, BOM and TNA covered merchandising; Centric-class PLM was never claimed. Integrations stayed honest: REST API and portals, not native retail EDI.
+
+## Lessons for other exporters
+
+1. Put the export LC / master contract at the centre before you polish floor screens.
+2. Train commercial and finance together on LC Performance so “shipped” and “realised” mean the same thing.
+3. Keep amendment discipline: record why amount or expiry changed (product history for LC amendments is on the engineering roadmap — see our modernization notes).
+
+## See also
+
+[LC performance in Features](/features)
+
+[Integrations and boundaries](/integrations)
+
+[Pricing and company switches](/pricing)
+
+[Book a demo](/book-demo)
+`,
+  },
+  {
+    slug: "anonymized-buying-house-cycle-time-case-study",
+    title: "Case study: Buying house inquiry-to-order speed",
+    excerpt:
+      "Anonymized composite of a sourcing office / buying house: inquiry and quotation lived in email; after Prime7, the same chain reached confirmed orders and follow-up actions with clearer buyer visibility.",
+    date: "December 2, 2026",
+    readTime: "6 min read",
+    category: "Case Study",
+    keywords:
+      "buying house ERP case study, inquiry to order cycle time, merchandising ERP Bangladesh, Prime7 ERP buying house",
+    author: ORGANIZATION_AUTHOR,
+    authorRole: "Product and implementation team",
+    updated: "December 2, 2026",
+    content: `
+## Honest framing
+
+This page is an **anonymized composite** of buying-house and sourcing-office rollouts. It is not a named testimonial. Named logos and quotes appear on the landing page only after written approval in our social-proof file.
+
+## Starting point
+
+Merchandisers received buyer inquiries by email and WhatsApp. Cost sheets lived in Excel. When a quotation was accepted, someone re-typed the order into another workbook. Follow-up dates for samples and bulk were tracked in calendars that did not talk to the factory.
+
+## What they switched on
+
+- Inquiry → quotation → order chain in one tenant.
+- Optional Inquiry Workbench (company switch) for guided create/edit when the team was ready.
+- Order follow-up / TNA-style actions so sample and bulk dates sat on the order.
+- Recommended Setup preset **Buying House / Merchandising** in Configuration so the right switches were reviewed together instead of hunting flag names.
+
+## Outcomes (illustrative)
+
+- Fewer lost inquiries because every lead had a system id and status.
+- Quotation-to-order handoff stopped depending on a single person's inbox.
+- New merchandisers learned the path from **Getting Started** and in-app tutorials instead of shadowing for weeks.
+
+Cycle-time improvements depend on buyer behaviour; we do not invent a single “% faster” claim without a customer’s signed case study.
+
+## What stayed out of scope
+
+Shopify, wholesale showroom EDI and brand PLM authoring were non-goals. The team needed merchandising depth and clear order status for factories they work with — not a US brand DTC stack.
+
+## Lessons for other buying houses
+
+1. Start with the inquiry–quotation–order spine before advanced AI switches.
+2. Use company presets so demos match what the tenant will actually see.
+3. Publish a short internal SOP that mirrors the public Getting Started guide.
+
+## See also
+
+[Getting started](/getting-started)
+
+[Buying house ERP overview](/buying-house-erp)
+
+[Changelog](/changelog)
+
+[Book a demo](/book-demo)
+`,
+  },
+  {
+    slug: "anonymized-factory-floor-payroll-case-study",
+    title: "Case study: Floor scan linked to BD payroll close",
+    excerpt:
+      "Anonymized composite of a multi-line garment factory: piece-rate and attendance data were fragmented; with Prime7, bundle scan, QC and BD-oriented payroll ran in one tenant with clearer month-end close.",
+    date: "December 2, 2026",
+    readTime: "6 min read",
+    category: "Case Study",
+    keywords:
+      "garment factory payroll ERP, shop floor barcode scan, Bangladesh RMG payroll, Prime7 ERP case study",
+    author: ORGANIZATION_AUTHOR,
+    authorRole: "Product and implementation team",
+    updated: "December 2, 2026",
+    content: `
+## Honest framing
+
+This is an **anonymized composite** for factories that care about floor output and Bangladesh payroll. It is not a paid review and not a named endorsement. Replace with a customer-approved story when permission arrives.
+
+## Starting point
+
+Cutting printed paper tickets. Sewing recorded output in line registers. Payroll used a separate spreadsheet for overtime and allowances. Attendance came from devices into yet another file. Month-end close meant arguing about missing scans and hand-written OT.
+
+## What they switched on
+
+- Bundle barcodes and the scan station for operation-level scans (Bangla UI available where needed).
+- Hourly production and QC on the same order spine.
+- Attendance device push paths where hardware allowed (including ZKTeco-style \`/iclock\` when configured).
+- HR wage schedules and payroll runs oriented to Bangladesh RMG practice, with approvals visible to managers.
+
+## Outcomes (illustrative)
+
+- Fewer “missing ticket” disputes because scans tied to bundle and order.
+- Payroll prep started from system attendance and approved OT instead of re-keying.
+- Managers used a single approvals hub for finance and HR items instead of chasing email threads.
+
+We do not publish day-count reductions for payroll close without a signed customer metric.
+
+## Security note shown in demos
+
+Posted vouchers are not edited in place; corrections use reversals. That message lands well with finance when floor and payroll start feeding the same company books. Details stay on the public Security and Trust Center pages.
+
+## Lessons for other factories
+
+1. Stabilise scan discipline on one or two lines before factory-wide rollout.
+2. Turn on BD HR features with an HR lead in the room — wage schedules need circular numbers typed carefully.
+3. Keep the Celery worker healthy in production if you rely on background jobs and outbound webhooks later.
+
+## See also
+
+[Security](/security)
+
+[Integrations (scan, iclock, webhooks)](/integrations)
+
+[Features](/features)
+
+[Book a demo](/book-demo)
+`,
+  },
 ];
 
 export function articleWordCount(article: ResourceArticle): number {

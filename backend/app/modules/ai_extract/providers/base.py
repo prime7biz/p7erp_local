@@ -27,6 +27,10 @@ class BaseExtractionProvider(ABC):
     async def extract_lc_fields(self, file_bytes: bytes, content_type: str) -> dict[str, Any]:
         """Return raw LC / master-contract field dict plus _unmapped_text, _warnings, _confidences."""
 
+    async def extract_pi_fields(self, file_bytes: bytes, content_type: str) -> dict[str, Any]:
+        """Return raw proforma invoice field dict plus _unmapped_text, _warnings, _confidences."""
+        raise NotImplementedError
+
     @abstractmethod
     async def extract_shipping_doc_fields(self, file_bytes: bytes, content_type: str) -> dict[str, Any]:
         """Return raw shipping-doc field dict plus _unmapped_text, _warnings, _confidences."""

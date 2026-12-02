@@ -1306,7 +1306,8 @@ export const tutorialHelpIndex: TutorialHelpEntry[] = [
     "title": "Manual attendance: record IN now, OUT later",
     "summary": "When the fingerprint or face machine is down, type the employee number (or scan the ID card) and the IN time, then add the OUT later from the Missing OUT list.",
     "relatedAppRoutes": [
-      "/app/hr/attendance/manual"
+      "/app/hr/attendance/manual",
+      "/app/hr/attendance?tab=month-end-override"
     ]
   },
   {

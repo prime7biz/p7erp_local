@@ -24,9 +24,18 @@ class ActionQueueItem(BaseModel):
     as_of_date: date | None = None
 
 
+class ActionQueueNarration(BaseModel):
+    """Rules-only brief for the action queue (Wave 1B)."""
+
+    summary: str = ""
+    findings: list[str] = Field(default_factory=list)
+    source: Literal["rules"] = "rules"
+
+
 class ActionQueueResponse(BaseModel):
     items: list[ActionQueueItem] = Field(default_factory=list)
     truncated: bool = False
+    narration: ActionQueueNarration | None = None
 
 
 class StyleControlOrderRow(BaseModel):

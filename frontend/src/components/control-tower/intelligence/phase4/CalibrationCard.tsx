@@ -1,4 +1,8 @@
+import { useEffect, useState } from "react";
+import { api } from "@/api/client";
+import { useAuth } from "@/context/AuthContext";
 import { useMfgCalibration } from "@/hooks/useMfgPredictive";
+import { logApiError } from "@/utils/logApiError";
 
 import { formatDate, formatDecimal, formatPercent } from "../formatDecimal";
 import { Chip, PanelCard, Stat } from "../IntelligenceUi";
@@ -12,11 +16,37 @@ function share(v: string | null): string {
   return p == null ? "—" : formatPercent(p, 0);
 }
 
+type PredictionAccuracy = Awaited<ReturnType<typeof api.aiGetPredictionAccuracy>>;
+
 /** How well past forecasts matched what really shipped. Shown only; nothing is recalibrated automatically. */
 export function CalibrationCard() {
+  const { me } = useAuth();
+  const predictionLogOn = me?.feature_flags?.ai_prediction_log_v1 === true;
   const res = useMfgCalibration(true);
+  const [predAcc, setPredAcc] = useState<PredictionAccuracy | null>(null);
   const c = res.data;
   const insufficient = c != null && c.status !== "OK";
+
+  useEffect(() => {
+    if (!predictionLogOn) {
+      setPredAcc(null);
+      return;
+    }
+    let cancelled = false;
+    void api
+      .aiGetPredictionAccuracy({ capability: "mfg_delivery_forecast" })
+      .then((row) => {
+        if (!cancelled) setPredAcc(row);
+      })
+      .catch((err) => {
+        logApiError("CalibrationCard.predictionAccuracy", err);
+        if (!cancelled) setPredAcc(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [predictionLogOn]);
+
   return (
     <PanelCard
       testId="mfg-calibration"
@@ -31,6 +61,21 @@ export function CalibrationCard() {
             <Chip tone={c.calibrated ? "good" : "warn"}>{c.calibrated ? "Calibrated" : "Uncalibrated"}</Chip>
             <Chip>Model {c.model_version}</Chip>
           </div>
+          {predAcc?.enabled ? (
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4" data-testid="prediction-log-mae">
+              <Stat label="Logged forecasts" value={predAcc.prediction_count} />
+              <Stat label="With outcomes" value={predAcc.outcome_count} />
+              <Stat
+                label="MAE (days)"
+                value={predAcc.mae_days == null ? "—" : formatDecimal(String(predAcc.mae_days), 2)}
+                hint="Average |actual − predicted| days from the prediction log (p50, else target)."
+              />
+              <Stat
+                label="On-time rate"
+                value={predAcc.on_time_pct == null ? "—" : `${formatDecimal(String(predAcc.on_time_pct), 1)}%`}
+              />
+            </div>
+          ) : null}
           {insufficient ? (
             <NoticeBox tone="warn">
               Not enough finished orders yet: <strong>{c.n}</strong> of the <strong>{c.min_outcomes}</strong> needed have been compared. Until then

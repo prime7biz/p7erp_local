@@ -294,6 +294,15 @@ const TenantSettingsPage = lazy(() =>
 const ConfigurationPage = lazy(() =>
   import("@/pages/settings/ConfigurationPage").then((m) => ({ default: m.ConfigurationPage })),
 );
+const PermissionMatrixPage = lazy(() =>
+  import("@/pages/settings/PermissionMatrixPage").then((m) => ({ default: m.PermissionMatrixPage })),
+);
+const OutboundWebhooksPage = lazy(() =>
+  import("@/pages/settings/OutboundWebhooksPage").then((m) => ({ default: m.OutboundWebhooksPage })),
+);
+const TechPackPage = lazy(() =>
+  import("@/pages/app/merchandising/TechPackPage").then((m) => ({ default: m.TechPackPage })),
+);
 const BackupRestorePage = lazy(() =>
   import("@/pages/settings/BackupRestorePage").then((m) => ({ default: m.BackupRestorePage })),
 );
@@ -535,6 +544,9 @@ const GroupSummaryPage = lazy(() =>
 );
 const ArApAgingReportPage = lazy(() =>
   import("@/pages/app/ArApAgingReportPage").then((m) => ({ default: m.ArApAgingReportPage })),
+);
+const BuyerArScorecardPage = lazy(() =>
+  import("@/pages/app/BuyerArScorecardPage").then((m) => ({ default: m.BuyerArScorecardPage })),
 );
 const PartyLedgersPage = lazy(() =>
   import("@/pages/app/finance/party-ledger/PartyLedgersPage").then((m) => ({ default: m.PartyLedgersPage })),
@@ -861,6 +873,7 @@ export function AppProtectedRouter() {
           <Route path="orders/:id" element={<OrderDetailPage />} />
           <Route path="merchandising/styles" element={<StylesPage />} />
           <Route path="merchandising/styles/:id" element={<StyleDetailPage />} />
+          <Route path="merchandising/tech-packs" element={<TechPackPage />} />
           <Route path="bom" element={<BomBuilderPage />} />
           <Route path="bom/orders" element={<ConsumptionPlansPage />} />
           <Route path="merchandising/control-tower" element={<MerchControlTowerPage />} />
@@ -1137,6 +1150,7 @@ export function AppProtectedRouter() {
           <Route path="accounts/reports/trial-balance" element={<FinanceLegacyRoute from="accounts/reports/trial-balance" Page={TrialBalancePage} />} />
           <Route path="accounts/reports/financial-statements" element={<FinanceLegacyRoute from="accounts/reports/financial-statements" Page={FinancialStatementsPage} />} />
           <Route path="accounts/reports/ar-ap-aging" element={<FinanceLegacyRoute from="accounts/reports/ar-ap-aging" Page={ArApAgingReportPage} />} />
+          <Route path="accounts/reports/buyer-ar-scorecard" element={<FinanceLegacyRoute from="accounts/reports/buyer-ar-scorecard" Page={BuyerArScorecardPage} />} />
           <Route path="finance/party-ledgers" element={<FinanceLegacyRoute from="finance/party-ledgers" Page={PartyLedgersPage} />} />
           <Route path="finance/party-ledgers/new" element={<PartyLedgerCreatePage />} />
           <Route path="finance/party-ledgers/:id" element={<PartyLedgerDetailPage />} />
@@ -1240,6 +1254,10 @@ export function AppProtectedRouter() {
           <Route path="hr/attendance/regularizations" element={<HrLegacyRedirect from="hr/attendance/regularizations" />} />
           <Route path="hr/attendance/overtime-rules" element={<HrLegacyRedirect from="hr/attendance/overtime-rules" />} />
           <Route path="hr/attendance/overtime" element={<HrLegacyRedirect from="hr/attendance/overtime" />} />
+          <Route
+            path="hr/attendance/month-end-override"
+            element={<HrLegacyRedirect from="hr/attendance/month-end-override" />}
+          />
           <Route path="hr/attendance/summary" element={<HrLegacyRedirect from="hr/attendance/summary" />} />
           <Route path="hr/gate-passes" element={<HrLegacyRedirect from="hr/gate-passes" />} />
           <Route path="hr/gate-scan" element={<HrLegacyRedirect from="hr/gate-scan" />} />
@@ -1281,6 +1299,7 @@ export function AppProtectedRouter() {
           <Route path="hr/manpower/settings" element={<HrLegacyRedirect from="hr/manpower/settings" />} />
           <Route path="hr/manpower/exceptions" element={<HrLegacyRedirect from="hr/manpower/exceptions" />} />
           <Route path="hr/manpower/floor" element={<HrLegacyRedirect from="hr/manpower/floor" />} />
+          <Route path="hr/manpower/crew-gap" element={<HrLegacyRedirect from="hr/manpower/crew-gap" />} />
           <Route path="hr/manpower/organogram" element={<HrLegacyRedirect from="hr/manpower/organogram" />} />
           <Route
             path="hr/manpower/daily-attendance"
@@ -1297,6 +1316,8 @@ export function AppProtectedRouter() {
             <Route path="config" element={<ConfigurationPage />} />
             <Route path="users" element={<UsersPage />} />
             <Route path="roles" element={<RolesPage />} />
+            <Route path="my-permissions" element={<PermissionMatrixPage />} />
+            <Route path="outbound-webhooks" element={<OutboundWebhooksPage />} />
             <Route path="audit" element={<AuditPage />} />
             <Route path="currency" element={<CurrencyManagementPage />} />
             <Route path="backup" element={<BackupRestorePage />} />

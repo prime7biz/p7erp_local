@@ -153,6 +153,40 @@ _unmapped_text: array of short snippets you could not map,
 _warnings: array of short notes.
 Do not invent internal order numbers or system IDs. Never output tenant_id, order_code, or database IDs."""
 
+_PI_PROMPT = """You extract Proforma Invoice (PI) / commercial invoice header data for a garment ERP (P7) from the attached image or PDF.
+Return ONLY a single JSON object (no markdown fences) with these keys where applicable (null if unknown):
+reference, invoice_date (YYYY-MM-DD), amount (string number), currency (3-letter),
+buyer_name, buyer_address, consignee_name, consignee_address,
+notify_party_name, notify_party_address, beneficiary_name, beneficiary_address,
+terms_of_shipping, terms_of_payment, shipping_country, destination_port_or_airport,
+shipment_port, documents_to_provide (comma-separated string), incoterms, notes,
+_confidences: object mapping each filled field name to 0.0-1.0,
+_unmapped_text: array of short snippets you could not map,
+_warnings: array of short notes.
+Do not invent internal IDs, order codes, or database keys. Leave unknown fields null.
+Never invent bank account numbers; leave bank fields null if not clearly printed."""
+
+
+def _soft_stub_pi_raw() -> dict[str, Any]:
+    return {
+        "reference": None,
+        "invoice_date": None,
+        "amount": None,
+        "currency": "USD",
+        "buyer_name": None,
+        "buyer_address": None,
+        "terms_of_shipping": None,
+        "terms_of_payment": None,
+        "incoterms": None,
+        "notes": None,
+        "_confidences": {"currency": 0.4},
+        "_unmapped_text": [],
+        "_warnings": [
+            "AI multimodal extraction unavailable. Soft stub returned — enter PI fields manually or retry when Gemini/OpenRouter is configured.",
+        ],
+    }
+
+
 _LC_PROMPT = """You extract Letter of Credit / master export LC / sales contract data for a garment ERP (P7) from the attached image or PDF.
 Return ONLY a single JSON object (no markdown fences) with these keys where applicable (null if unknown):
 reference (LC / contract reference), lc_number, issuing_bank, contract_type (EXPORT_LC or SALES_CONTRACT),
@@ -171,7 +205,8 @@ Return ONLY a single JSON object (no markdown fences) with these keys where appl
 reference, carrier, shipping_line, booking_ref, bl_awb, bl_number, awb_number, vessel_name,
 airline, flight_number, etd (YYYY-MM-DD), eta (YYYY-MM-DD),
 origin_port, dest_port, port_of_loading, port_of_discharge, destination, container_number,
-freight_terms (PREPAID or COLLECT), notify_party, consignee, shipper, weight_kg, charges, notes,
+freight_terms (PREPAID or COLLECT), notify_party, consignee, shipper, weight_kg,
+charges (freight or total charges as string number), duty_amount (string number if shown), notes,
 _confidences: object mapping each filled field name to 0.0-1.0,
 _unmapped_text: array of short snippets you could not map,
 _warnings: array of short notes.
@@ -479,6 +514,17 @@ class GeminiExtractionProvider(BaseExtractionProvider):
         except Exception:
             pass
         return _soft_stub_lc_raw()
+
+    async def extract_pi_fields(self, file_bytes: bytes, content_type: str) -> dict[str, Any]:
+        ct = (content_type or "application/octet-stream").lower().split(";")[0].strip()
+        try:
+            text = await _tiered_multimodal(_PI_PROMPT, file_bytes, ct)
+            parsed = _parse_json_object(text or "") if text else None
+            if isinstance(parsed, dict) and parsed:
+                return parsed
+        except Exception:
+            pass
+        return _soft_stub_pi_raw()
 
     async def extract_shipping_doc_fields(self, file_bytes: bytes, content_type: str) -> dict[str, Any]:
         ct = (content_type or "application/octet-stream").lower().split(";")[0].strip()

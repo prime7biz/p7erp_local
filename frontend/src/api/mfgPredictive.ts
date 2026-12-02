@@ -349,7 +349,7 @@ export interface RecommendationDecisionResponse {
   recommendation: Record<string, unknown>;
 }
 
-export type ExplainSubject = "order" | "finding";
+export type ExplainSubject = "order" | "finding" | "scheduler" | "tna" | "floor";
 
 /** Backend POST /predictive/explain. `source` "ai" = approved AI provider wording (numbers checked), "rules" = fixed text. */
 export interface PredictionExplainResponse {
@@ -394,7 +394,11 @@ export const mfgPredictiveApi = {
     });
   },
   /** 404 unless mfg_predictive_ai_text_v1 is on. Falls back to rule text when the AI provider fails. */
-  explainPrediction(body: { subject: ExplainSubject; record_id: number }): Promise<PredictionExplainResponse> {
+  explainPrediction(body: {
+    subject: ExplainSubject;
+    record_id: number;
+    job_id?: string | null;
+  }): Promise<PredictionExplainResponse> {
     return request<PredictionExplainResponse>(`${BASE}/predictive/explain`, { method: "POST", body: JSON.stringify(body) });
   },
 };

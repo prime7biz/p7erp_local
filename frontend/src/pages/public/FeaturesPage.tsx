@@ -60,6 +60,7 @@ const modules = [
       "Lot/batch traceability from yarn to shipment",
       "Stock adjustments with approval workflows",
       "Multi-warehouse transfer management",
+      "Optional Material Control hub — rolls/shade allocation, style control sheet, landed cost (company switch, off by default)",
     ],
   },
   {
@@ -94,11 +95,11 @@ const modules = [
     color: "bg-primary/10 text-primary",
     description: "End-to-end LC management designed for export/import workflows.",
     features: [
-      "Master LC management with full document set",
+      "Master LC / sales contract with document set",
       "Back-to-back LC for raw material import",
-      "Amendment management with version history",
+      "BTB utilization caps and discrepancy checks",
+      "LC performance tracking against shipments",
       "Shipment workflow from booking to BL release",
-      "Utilization tracking against LC values",
     ],
   },
   {
@@ -129,12 +130,12 @@ const modules = [
     icon: Brain,
     title: "AI & Analytics",
     color: "bg-status-info-subtle text-status-info-foreground",
-    description: "AI-powered insights that help you make smarter decisions across your business.",
+    description: "Governed AI that reads your ERP data, with a person confirming every action.",
     features: [
-      "Demand forecasting based on historical data",
-      "Anomaly detection in costs and inventory",
-      "Smart recommendations for reorder quantities",
-      "Style-level profitability analysis",
+      "In-app AI assistant for search and Q&A on your data",
+      "Document extraction into forms (review before save)",
+      "Exception alerts with human confirmation",
+      "Optional predictive delivery risk (switched on per company)",
     ],
   },
   {
@@ -159,10 +160,11 @@ const moduleImages: Record<number, { src: string; alt: string }> = {
 };
 
 const featureFaqs = [
-  { q: "What modules are included in Prime7 ERP?", a: "Prime7 includes Merchandising, Order & Commercial, Inventory, Production & WIP, Financial Accounting, HR & Payroll, Quality Management, and AI Analytics — all integrated in one platform." },
-  { q: "Does Prime7 ERP include AI features?", a: "Yes. Prime7 uses AI for demand forecasting, inventory optimization, cost prediction, and smart recommendations across modules." },
+  { q: "What modules are included in Prime7 ERP?", a: "Prime7 includes Merchandising, Order & Commercial, Inventory, Production & WIP, Financial Accounting, HR & Payroll, Quality Management, and AI assistance — integrated in one platform. Some advanced packs (Material Control hub, Manufacturing Intelligence, portals) are switched on per company after go-live review." },
+  { q: "Does Prime7 ERP include AI features?", a: "Yes. Prime7 includes a governed AI assistant, document-to-form extraction, and exception alerts that need a human confirm. Optional predictive intelligence packs are enabled per company after review — they are not always-on by default." },
   { q: "Can Prime7 ERP handle multiple warehouses?", a: "Yes. Prime7 ERP supports multi-warehouse management with real-time stock tracking, lot traceability, and inter-warehouse transfers." },
   { q: "Does Prime7 ERP support approval workflows?", a: "Yes. Prime7 ERP has configurable multi-level approval workflows for purchase orders, vouchers, production orders, and other documents with amount-based routing and segregation of duties." },
+  { q: "Is Prime7 a full apparel PLM?", a: "Prime7 is a merchandising and order-execution ERP with styles, colorways, size scales, dual style/order BOM workflow, samples, inquiry tech files, and TNA. Structured buyer tech-pack authoring and CAD nesting links are on the near-term roadmap — we do not claim Centric-class PLM depth today." },
 ];
 
 function ModuleVisual({ mod, index }: { mod: typeof modules[0]; index: number }) {
@@ -296,6 +298,66 @@ export function FeaturesPage() {
           </section>
         </div>
       ))}
+
+      {/* PLM & tech pack scope — honest boundary for analysts */}
+      <section className="py-16 lg:py-24 bg-surface-subtle">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-3xl md:text-4xl font-semibold text-text-primary mb-4 text-center">
+            PLM &amp; tech pack scope
+          </h2>
+          <p className="text-lg text-text-secondary text-center mb-10 leading-relaxed">
+            Prime7 is a merchandising and order-execution ERP for factories and buying houses — not a
+            Centric-class design PLM. Here is what is native today versus what is on the roadmap.
+          </p>
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="rounded-xl border border-border bg-surface-raised p-6">
+              <h3 className="font-semibold text-text-primary mb-3">Native today</h3>
+              <ul className="space-y-2 text-sm text-text-secondary">
+                {[
+                  "Styles with colorways, components, and size scales",
+                  "Style BOM and order BOM with submit / approve / freeze / revise-from-frozen",
+                  "Samples (proto / fit / PP / TOP) with tasks and comments",
+                  "Inquiry tech file attachments",
+                  "Optional structured Tech Pack MVP (POM, construction notes, PDF) — company switch",
+                  "TNA / follow-up calendars with milestone gates",
+                  "Quotation costing (including optional dozen-first mode)",
+                ].map((line) => (
+                  <li key={line} className="flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-primary mt-0.5 flex-shrink-0" />
+                    {line}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="rounded-xl border border-border bg-surface-raised p-6">
+              <h3 className="font-semibold text-text-primary mb-3">Near-term roadmap</h3>
+              <ul className="space-y-2 text-sm text-text-secondary">
+                {[
+                  "Richer tech-pack artwork workflows and collaborative buyer markup",
+                  "CAD nesting file import (Gerber / Lectra links)",
+                  "Lab-dip science domain beyond TNA milestones",
+                ].map((line) => (
+                  <li key={line} className="flex items-start gap-2">
+                    <span className="mt-1 h-1.5 w-1.5 rounded-full bg-text-muted flex-shrink-0" />
+                    {line}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-4 text-xs text-text-muted">
+                See also{" "}
+                <Link to="/integrations" className="text-primary hover:underline">
+                  Integrations &amp; API
+                </Link>{" "}
+                and the{" "}
+                <Link to="/changelog" className="text-primary hover:underline">
+                  changelog
+                </Link>
+                .
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Integration Highlights */}
       <section className="relative overflow-hidden py-16 lg:py-24 bg-gradient-to-br from-primary/5 to-white">

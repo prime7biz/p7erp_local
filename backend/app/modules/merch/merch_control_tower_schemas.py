@@ -1,8 +1,9 @@
-"""Response models for GET /merch/control-tower/summary."""
+"""Response models for GET /merch/control-tower/summary and commercial-drift explain."""
 
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -51,3 +52,29 @@ class MerchControlTowerSummaryOut(BaseModel):
         description="Open orders with delivery_date within 14 days (or overdue) not yet shipped — OTD risk",
     )
     otd_overdue: int = Field(0, description="Open orders with delivery_date before today still not shipped")
+
+
+class CommercialDriftDiscrepancyOut(BaseModel):
+    code: str
+    message: str
+
+
+class CommercialDriftItemOut(BaseModel):
+    order_id: int
+    order_code: str
+    quotation_id: int | None = None
+    quotation_code: str | None = None
+    codes: list[str] = Field(default_factory=list)
+    discrepancies: list[CommercialDriftDiscrepancyOut] = Field(default_factory=list)
+
+
+class CommercialDriftExplainOut(BaseModel):
+    """Deterministic (rules) or optional AI-worded commercial drift explain — read-only."""
+
+    generated_at: datetime
+    scan_cap: int = 250
+    order_count: int = 0
+    discrepancy_count: int = 0
+    items: list[CommercialDriftItemOut] = Field(default_factory=list)
+    explain: str = ""
+    source: Literal["rules", "ai"] = "rules"

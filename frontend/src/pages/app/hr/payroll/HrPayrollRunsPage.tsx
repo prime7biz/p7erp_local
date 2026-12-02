@@ -9,6 +9,7 @@ import {
   type HrPayrollRunCreate,
   type HrPayrollRunResponse,
 } from "@/api/client";
+import { AttendanceOverridePayrollBanner } from "@/components/hr/AttendanceOverridePayrollBanner";
 import { HrPageHeader } from "@/components/hr/HrPageHeader";
 import { HrStatusBadge } from "@/components/hr/HrStatusBadge";
 import { HrDataTable, type HrTableColumn } from "@/components/hr/kit/HrDataTable";
@@ -327,6 +328,7 @@ export function HrPayrollRunsPage() {
         description="Create a run for an open period, auto-calculate from structure assignments (optional), then finalize, approve, post to GL, and generate payslips."
         breadcrumbs={[{ label: "HR", href: PREFIX }, { label: "Runs" }]}
       />
+      <AttendanceOverridePayrollBanner periods={allPeriods} />
       <div className="flex justify-end">
         <button
           type="button"

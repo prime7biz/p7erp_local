@@ -79,6 +79,18 @@ export function SalaryCostBanner() {
           Up to {data.as_of} (day {data.days_elapsed} of {data.days_in_month})
         </span>
       </div>
+      {data.narration?.summary ? (
+        <div className="mt-2 rounded border border-border-subtle bg-surface-subtle px-3 py-2 text-xs text-text-secondary">
+          <p>{data.narration.summary}</p>
+          {data.narration.findings && data.narration.findings.length > 0 ? (
+            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              {data.narration.findings.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-4">
         <div className="md:col-span-1">

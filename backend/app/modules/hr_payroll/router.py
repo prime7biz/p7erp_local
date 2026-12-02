@@ -235,7 +235,8 @@ def _structure_line_out(row: PayrollStructureLine) -> PayrollStructureLineOut:
     )
 
 
-def _period_out(row: PayrollPeriod) -> PayrollPeriodOut:
+def _period_out(row: PayrollPeriod, *, override_banner: dict | None = None) -> PayrollPeriodOut:
+    banner = override_banner or {}
     return PayrollPeriodOut(
         id=row.id,
         tenant_id=row.tenant_id,
@@ -249,10 +250,14 @@ def _period_out(row: PayrollPeriod) -> PayrollPeriodOut:
         finalized_at=row.finalized_at.isoformat() if row.finalized_at else None,
         created_at=row.created_at.isoformat(),
         updated_at=row.updated_at.isoformat(),
+        attendance_override_active=bool(banner.get("attendance_override_active", False)),
+        attendance_override_sheet_id=banner.get("attendance_override_sheet_id"),
+        attendance_override_class1_status=banner.get("attendance_override_class1_status"),
     )
 
 
-def _run_out(row: PayrollRun) -> PayrollRunOut:
+def _run_out(row: PayrollRun, *, override_banner: dict | None = None) -> PayrollRunOut:
+    banner = override_banner or {}
     return PayrollRunOut(
         id=row.id,
         tenant_id=row.tenant_id,
@@ -268,7 +273,18 @@ def _run_out(row: PayrollRun) -> PayrollRunOut:
         created_by=row.created_by,
         created_at=row.created_at.isoformat(),
         updated_at=row.updated_at.isoformat(),
+        attendance_override_active=bool(banner.get("attendance_override_active", False)),
+        attendance_override_sheet_id=banner.get("attendance_override_sheet_id"),
+        attendance_override_class1_status=banner.get("attendance_override_class1_status"),
     )
+
+
+async def _override_banners_for_periods(
+    db: AsyncSession, tenant: Tenant, period_ids: list[int]
+) -> dict[int, dict]:
+    from app.modules.hr_attendance.override_service import batch_override_banners
+
+    return await batch_override_banners(db, tenant=tenant, period_ids=period_ids)
 
 
 def _run_line_out(row: PayrollRunLine) -> PayrollRunLineOut:
@@ -897,7 +913,8 @@ async def list_periods(
             .limit(limit)
         )
     ).scalars().all()
-    return [_period_out(x) for x in rows]
+    banners = await _override_banners_for_periods(db, tenant, [x.id for x in rows])
+    return [_period_out(x, override_banner=banners.get(x.id)) for x in rows]
 
 
 @router.post("/periods", response_model=PayrollPeriodOut, status_code=status.HTTP_201_CREATED)
@@ -933,14 +950,27 @@ async def finalize_period(
 ):
     _ensure_tenant(user, tenant)
     await _require_manager_or_admin(db, user, tenant.id)
-    row = await _period_or_404(db, tenant.id, period_id)
+    from app.modules.hr_attendance.override_service import seal_override_on_period_finalize
+    from sqlalchemy import select as sa_select
+
+    row = (
+        await db.execute(
+            sa_select(PayrollPeriod)
+            .where(PayrollPeriod.id == period_id, PayrollPeriod.tenant_id == tenant.id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Payroll period not found")
+    await seal_override_on_period_finalize(db, tenant_id=tenant.id, period_id=row.id)
     row.status = "FINALIZED"
     row.is_locked = True
     row.finalized_by = user.id
     row.finalized_at = datetime.utcnow()
     await db.commit()
     await db.refresh(row)
-    return _period_out(row)
+    banners = await _override_banners_for_periods(db, tenant, [row.id])
+    return _period_out(row, override_banner=banners.get(row.id))
 
 
 @router.get("/runs", response_model=list[PayrollRunOut])
@@ -960,7 +990,8 @@ async def list_runs(
     if status_filter:
         stmt = stmt.where(PayrollRun.status == status_filter.strip().upper())
     rows = (await db.execute(stmt.order_by(PayrollRun.id.desc()).offset(offset).limit(limit))).scalars().all()
-    return [_run_out(x) for x in rows]
+    banners = await _override_banners_for_periods(db, tenant, list({x.period_id for x in rows}))
+    return [_run_out(x, override_banner=banners.get(x.period_id)) for x in rows]
 
 
 @router.post("/runs", response_model=PayrollRunOut, status_code=status.HTTP_201_CREATED)
@@ -1123,18 +1154,27 @@ async def finalize_run(
     if not lines:
         raise HTTPException(status_code=400, detail="Cannot finalize run without payroll lines")
     from app.modules.hr_attendance.manual_router import count_open_entries
+    from app.modules.hr_attendance.override_service import (
+        assert_run_attendance_override_current,
+        get_sheet_by_period,
+        is_effective_override_for_payroll,
+    )
 
     period = await _period_or_404(db, tenant.id, run.period_id)
-    open_days = await count_open_entries(db, tenant.id, period.start_date, period.end_date)
-    if open_days:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"{open_days} attendance day(s) in this period have an IN without an OUT. Close them in "
-                "HR > Attendance > Missing OUT (or approve a regularization) before finalizing payroll."
-            ),
-        )
+    override_sheet = await get_sheet_by_period(db, tenant.id, period.id)
+    skip_open_days = is_effective_override_for_payroll(tenant.feature_flags, override_sheet)
+    if not skip_open_days:
+        open_days = await count_open_entries(db, tenant.id, period.start_date, period.end_date)
+        if open_days:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"{open_days} attendance day(s) in this period have an IN without an OUT. Close them in "
+                    "HR > Attendance > Missing OUT (or approve a regularization) before finalizing payroll."
+                ),
+            )
     await compensation_service.assert_run_salaries_current(db, tenant.id, run, period)
+    await assert_run_attendance_override_current(db, tenant=tenant, run=run, period=period)
     zero = Decimal("0")
     run.gross_total = quantize_money(sum((api_money_to_decimal(x.gross_pay) for x in lines), zero))
     run.deduction_total = quantize_money(sum((api_money_to_decimal(x.deductions) for x in lines), zero))
@@ -1144,7 +1184,8 @@ async def finalize_run(
     run.finalized_at = datetime.utcnow()
     await db.commit()
     await db.refresh(run)
-    return _run_out(run)
+    banners = await _override_banners_for_periods(db, tenant, [run.period_id])
+    return _run_out(run, override_banner=banners.get(run.period_id))
 
 
 @router.post("/runs/{run_id}/approve", response_model=PayrollRunOut)
@@ -1161,10 +1202,14 @@ async def approve_run(
     if run.status not in {"FINALIZED", "CHECKED"}:
         raise HTTPException(status_code=400, detail="Only finalized run can be approved")
     _assert_not_maker(tenant, run, user)
+    from app.modules.hr_attendance.override_service import assert_run_attendance_override_current
+
+    period = await _period_or_404(db, tenant.id, run.period_id)
     if run.status == "CHECKED":
         # A checked run skips finalize, so the stale-salary check runs here instead.
-        period = await _period_or_404(db, tenant.id, run.period_id)
         await compensation_service.assert_run_salaries_current(db, tenant.id, run, period)
+    # Always re-check override state (flag may have flipped after finalize).
+    await assert_run_attendance_override_current(db, tenant=tenant, run=run, period=period)
     run.status = "APPROVED"
     db.add(
         PayrollApproval(
@@ -1177,7 +1222,8 @@ async def approve_run(
     )
     await db.commit()
     await db.refresh(run)
-    return _run_out(run)
+    banners = await _override_banners_for_periods(db, tenant, [run.period_id])
+    return _run_out(run, override_banner=banners.get(run.period_id))
 
 
 @router.post("/runs/{run_id}/reject", response_model=PayrollRunOut)
@@ -1556,8 +1602,11 @@ async def decide_approval(
     if decision == "APPROVED":
         _assert_not_maker(tenant, run, user)
         if (run.status or "").upper() == "CHECKED":
+            from app.modules.hr_attendance.override_service import assert_run_attendance_override_current
+
             period = await _period_or_404(db, tenant.id, run.period_id)
             await compensation_service.assert_run_salaries_current(db, tenant.id, run, period)
+            await assert_run_attendance_override_current(db, tenant=tenant, run=run, period=period)
     if decision == "REJECTED":
         from app.modules.hr_payroll.register_service import invalidate_snapshots
 
@@ -1945,6 +1994,8 @@ async def auto_calculate_preview(
     )
     await _require_payroll_manage(db, user, tenant.id)
     preview = await payroll_service.preview_auto_calculate(db, tenant=tenant, run_id=run_id)
+    banners = await _override_banners_for_periods(db, tenant, [preview.period_id])
+    banner = banners.get(preview.period_id) or {}
     return PayrollAutoCalculatePreviewOut(
         run_id=preview.run_id,
         period_id=preview.period_id,
@@ -1955,6 +2006,9 @@ async def auto_calculate_preview(
         warnings=preview.warnings,
         lop_applied=preview.lop_applied,
         ot_from_salary=preview.ot_from_salary,
+        attendance_override_active=bool(banner.get("attendance_override_active", False)),
+        attendance_override_sheet_id=banner.get("attendance_override_sheet_id"),
+        attendance_override_class1_status=banner.get("attendance_override_class1_status"),
         employees=[
             PayrollEmployeeCalcPreviewOut(
                 employee_id=e.employee_id,

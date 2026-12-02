@@ -13,7 +13,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.safe_http import UnsafeUrlError, fetch_public_url
-from app.models import Customer, User
+from app.models import Customer, Tenant, User
 from app.models.ai_tool import AiAuditLog
 from app.modules.ai_extract import service as extract_service
 from app.modules.ai_extract.schemas import CustomerExtractionResponse
@@ -21,6 +21,7 @@ from app.modules.ai_tool.audit import log_ai_event
 from app.modules.ai_tool.llm_provider import get_llm_provider
 from app.modules.customers import customer_ai_batches as ai_batches
 from app.modules.customers import customer_ai_prompts as prompts
+from app.modules.customers import customer_360_service
 from app.modules.customers import service as customer_service
 from app.modules.customers.customer_ai_context import get_customer_ai_request_id
 from app.modules.master_data_ai.audit_labels import customer_ai_event_label
@@ -53,6 +54,93 @@ from app.modules.customers.customer_ai_schemas import (
     _LlmNlFiltersOut,
     _LlmSummaryOut,
 )
+
+_AI_360_SECTIONS = ("summary", "merch", "commercial", "finance")
+
+
+def _sanitize_360_for_ai(sections: dict[str, Any]) -> tuple[dict[str, Any], dict[str, bool]]:
+    """Keep only allowed Customer 360 blocks; never send denied finance/commercial payloads."""
+    gates: dict[str, bool] = {}
+    out: dict[str, Any] = {}
+    for key in _AI_360_SECTIONS:
+        block = sections.get(key)
+        if not isinstance(block, dict):
+            gates[key] = False
+            continue
+        allowed = bool(block.get("allowed"))
+        gates[key] = allowed
+        if allowed:
+            out[key] = block
+        else:
+            out[key] = {"allowed": False}
+    return out, gates
+
+
+def _deterministic_buyer_risk(context_360: dict[str, Any], gates: dict[str, bool]) -> list[str]:
+    """Rule-based buyer-risk bullets from gated 360 only (no invented money)."""
+    risks: list[str] = []
+    summary = context_360.get("summary") if gates.get("summary") else None
+    if isinstance(summary, dict):
+        health = summary.get("health") if isinstance(summary.get("health"), dict) else {}
+        completeness = health.get("profile_completeness")
+        if isinstance(completeness, (int, float)) and completeness < 50:
+            risks.append(f"Profile completeness is low ({int(completeness)}).")
+        if health.get("is_active") is False:
+            risks.append("Customer status is inactive.")
+        dup = health.get("duplicate_risk_score")
+        if isinstance(dup, (int, float)) and dup >= 0.5:
+            risks.append("Possible duplicate customer master record.")
+        recv = health.get("outstanding_receivable_count")
+        if gates.get("finance") and isinstance(recv, int) and recv > 0:
+            risks.append(f"{recv} open receivable bill(s) on health snapshot.")
+        counts = summary.get("counts") if isinstance(summary.get("counts"), dict) else {}
+        if int(counts.get("orders") or 0) == 0 and int(counts.get("inquiries") or 0) > 0:
+            risks.append("Inquiries exist but no orders yet.")
+
+    merch = context_360.get("merch") if gates.get("merch") else None
+    if isinstance(merch, dict):
+        orders = merch.get("orders") if isinstance(merch.get("orders"), list) else []
+        openish = [o for o in orders if str(o.get("status") or "").upper() in {"NEW", "CONFIRMED", "IN_PROGRESS"}]
+        if len(openish) >= 3:
+            risks.append(f"{len(openish)} open merch orders in the recent list.")
+
+    commercial = context_360.get("commercial") if gates.get("commercial") else None
+    if isinstance(commercial, dict):
+        pis = commercial.get("proforma_invoices") if isinstance(commercial.get("proforma_invoices"), list) else []
+        if len(pis) >= 5:
+            risks.append(f"{len(pis)} recent proforma invoices linked to this buyer.")
+
+    finance = context_360.get("finance") if gates.get("finance") else None
+    if isinstance(finance, dict):
+        ar = finance.get("ar_aging_rows")
+        if isinstance(ar, list) and len(ar) > 0:
+            risks.append(f"{len(ar)} receivable row(s) visible in Customer 360 finance.")
+        pl = finance.get("party_ledger") if isinstance(finance.get("party_ledger"), dict) else None
+        if pl and int(pl.get("open_bills_count") or 0) > 0:
+            risks.append(f"{int(pl['open_bills_count'])} open party-ledger bill(s).")
+
+    return risks[:5]
+
+
+async def _load_gated_360_context(
+    db: AsyncSession,
+    *,
+    tenant: Tenant,
+    user: User,
+    customer_id: int,
+) -> tuple[dict[str, Any], dict[str, bool], bool]:
+    """Returns (sanitized context, gates, finance_allowed)."""
+    payload = await customer_360_service.get_customer_360(
+        db,
+        tenant=tenant,
+        user=user,
+        customer_id=customer_id,
+        sections=list(_AI_360_SECTIONS),
+        limit=8,
+    )
+    sections = payload.sections if payload is not None else {}
+    context, gates = _sanitize_360_for_ai(sections if isinstance(sections, dict) else {})
+    return context, gates, bool(gates.get("finance"))
 
 
 async def _audit(
@@ -548,11 +636,13 @@ async def ai_dedupe(
 async def ai_summary(
     db: AsyncSession,
     *,
-    tenant_id: int,
-    user_id: int | None,
+    tenant: Tenant,
+    user: User,
     body: CustomerAiSummaryRequest,
 ) -> CustomerAiSummaryResponse:
     t0 = time.perf_counter()
+    tenant_id = tenant.id
+    user_id = user.id
     r = await db.execute(
         select(Customer).where(Customer.id == body.customer_id, Customer.tenant_id == tenant_id)
     )
@@ -564,12 +654,29 @@ async def ai_summary(
             risk_indicators=[],
             profile_grade="unknown",
             suggestion_batch_id=None,
+            context_gates={},
         )
-    health = await customer_service.get_health(db, tenant_id=tenant_id, customer_id=body.customer_id)
+    context_360, gates, finance_allowed = await _load_gated_360_context(
+        db, tenant=tenant, user=user, customer_id=body.customer_id
+    )
+    health = await customer_service.get_health(
+        db,
+        tenant_id=tenant_id,
+        customer_id=body.customer_id,
+        include_receivables=finance_allowed,
+    )
     profile = customer_service.customer_to_response(c).model_dump()
+    # Credit limit is finance-sensitive for buyer-risk; omit when finance gate is closed.
+    if not finance_allowed:
+        profile = {**profile, "credit_limit": None}
     hjson = health.model_dump() if health else {}
+    rule_risks = _deterministic_buyer_risk(context_360, gates)
     prov = get_llm_provider()
-    prompt = f"{prompts.summary_user_prompt(profile_json=json.dumps(profile, default=str), health_json=json.dumps(hjson, default=str))}"
+    prompt = prompts.summary_user_prompt(
+        profile_json=json.dumps(profile, default=str),
+        health_json=json.dumps(hjson, default=str),
+        context_360_json=json.dumps(context_360, default=str),
+    )
     rid = get_customer_ai_request_id()
     parsed, err, prov_name = await invoke_structured_llm(
         prov,
@@ -583,6 +690,15 @@ async def ai_summary(
     summary_text = (parsed.summary_text or "") if parsed else ""
     key_facts = list(parsed.key_facts or []) if parsed else []
     risk_indicators = list(parsed.risk_indicators or []) if parsed else []
+    if not risk_indicators:
+        risk_indicators = list(rule_risks)
+    elif rule_risks:
+        # Keep LLM wording first; append uncovered rule risks (bounded).
+        merged = list(risk_indicators)
+        for tip in rule_risks:
+            if tip not in merged and len(merged) < 5:
+                merged.append(tip)
+        risk_indicators = merged
     profile_grade = (parsed.profile_grade or "fair")[:32] if parsed else "unknown"
     excerpt_src = summary_text if parsed else (err or "unavailable")
     excerpt = excerpt_src if len(excerpt_src) <= 800 else excerpt_src[:797] + "..."
@@ -600,6 +716,7 @@ async def ai_summary(
             "key_facts_count": len(key_facts),
             "risk_indicators_count": len(risk_indicators),
             "parse_error": bool(err),
+            "context_gates": gates,
         },
     )
     await _audit(
@@ -612,6 +729,7 @@ async def ai_summary(
             "error": (err[:500] if err else None),
             "suggestion_batch_id": batch_id,
             "key_facts_count": len(key_facts),
+            "context_gates": gates,
         },
         model_used=prov_name,
         latency_ms=ms,
@@ -620,11 +738,14 @@ async def ai_summary(
     )
     if not parsed:
         return CustomerAiSummaryResponse(
-            summary_text="AI summary unavailable.",
+            summary_text="Buyer-risk narrative unavailable from AI; showing rule-based indicators."
+            if rule_risks
+            else "AI summary unavailable.",
             key_facts=[err or "parse_error"],
-            risk_indicators=[],
+            risk_indicators=rule_risks,
             profile_grade="unknown",
             suggestion_batch_id=batch_id,
+            context_gates=gates,
         )
     return CustomerAiSummaryResponse(
         summary_text=summary_text,
@@ -632,28 +753,44 @@ async def ai_summary(
         risk_indicators=risk_indicators,
         profile_grade=profile_grade,
         suggestion_batch_id=batch_id,
+        context_gates=gates,
     )
 
 
 async def ai_next_actions(
     db: AsyncSession,
     *,
-    tenant_id: int,
-    user_id: int | None,
+    tenant: Tenant,
+    user: User,
     body: CustomerAiNextActionsRequest,
 ) -> CustomerAiNextActionsResponse:
     t0 = time.perf_counter()
+    tenant_id = tenant.id
+    user_id = user.id
     r = await db.execute(
         select(Customer).where(Customer.id == body.customer_id, Customer.tenant_id == tenant_id)
     )
     c = r.scalar_one_or_none()
     if not c:
         return CustomerAiNextActionsResponse(actions=[], suggestion_batch_id=None)
-    health = await customer_service.get_health(db, tenant_id=tenant_id, customer_id=body.customer_id)
+    context_360, gates, finance_allowed = await _load_gated_360_context(
+        db, tenant=tenant, user=user, customer_id=body.customer_id
+    )
+    health = await customer_service.get_health(
+        db,
+        tenant_id=tenant_id,
+        customer_id=body.customer_id,
+        include_receivables=finance_allowed,
+    )
     profile = customer_service.customer_to_response(c).model_dump()
+    if not finance_allowed:
+        profile = {**profile, "credit_limit": None}
     hjson = health.model_dump() if health else {}
     prov = get_llm_provider()
-    prompt = f"{prompts.NEXT_ACTIONS_SYSTEM}\n\n{prompts.next_actions_user_prompt(profile_json=json.dumps(profile, default=str), health_json=json.dumps(hjson, default=str))}"
+    prompt = (
+        f"{prompts.NEXT_ACTIONS_SYSTEM}\n\n"
+        f"{prompts.next_actions_user_prompt(profile_json=json.dumps(profile, default=str), health_json=json.dumps(hjson, default=str), context_360_json=json.dumps(context_360, default=str))}"
+    )
     rid = get_customer_ai_request_id()
     parsed, err, prov_name = await invoke_structured_llm(
         prov,

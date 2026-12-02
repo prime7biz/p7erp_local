@@ -9,6 +9,7 @@ from app.common.auth import get_current_user
 from app.common.permissions import (
     PERMISSION_AI_HR_EXTRACT,
     PERMISSION_AI_LC_EXTRACT,
+    PERMISSION_AI_PI_EXTRACT,
     PERMISSION_AI_SHIPPING_EXTRACT,
     PERMISSION_HR_OCR_USE,
     assert_soft_permission_allowed,
@@ -27,16 +28,17 @@ from app.modules.ai_extract.schemas import (
     HrDocExtractionResponse,
     InquiryExtractionResponse,
     LcExtractionResponse,
+    PiExtractionResponse,
     ShippingDocExtractionResponse,
 )
+from app.modules.ai_extract.entity_pipeline import extract_entity_document
 from app.modules.ai_extract.service import (
-    extract_customer_form,
     extract_hr_birth_certificate_form,
     extract_hr_cv_form,
     extract_hr_medical_form,
     extract_hr_national_id_form,
-    extract_inquiry_form,
     extract_lc_form,
+    extract_pi_form,
     extract_shipping_doc_form,
 )
 router = APIRouter(prefix="/ai-extract", tags=["ai-extract"])
@@ -114,7 +116,7 @@ async def extract_customer(
     _ensure_user_tenant(user, tenant)
     data = await _read_upload_limited(file)
     _validate_upload(file.content_type, data)
-    return await extract_customer_form(db, tenant.id, data, file.content_type or "")
+    return await extract_entity_document(db, tenant.id, "customer", data, file.content_type or "")
 
 
 @router.post("/inquiry-form", response_model=InquiryExtractionResponse)
@@ -129,7 +131,7 @@ async def extract_inquiry(
     _ensure_user_tenant(user, tenant)
     data = await _read_upload_limited(file)
     _validate_upload(file.content_type, data)
-    return await extract_inquiry_form(db, tenant.id, data, file.content_type or "")
+    return await extract_entity_document(db, tenant.id, "inquiry", data, file.content_type or "")
 
 
 @router.post("/lc", response_model=LcExtractionResponse)
@@ -151,6 +153,25 @@ async def extract_lc(
     return await extract_lc_form(db, tenant.id, data, file.content_type or "")
 
 
+@router.post("/pi", response_model=PiExtractionResponse)
+async def extract_pi(
+    *,
+    file: UploadFile = File(...),
+    tenant: Tenant = Depends(require_tenant),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+    _: None = heavy_limit,
+):
+    """Extract Proforma Invoice fields from an uploaded document (no persistence)."""
+    _ensure_user_tenant(user, tenant)
+    await assert_soft_permission_allowed(
+        db, user, tenant.id, permission_key=PERMISSION_AI_PI_EXTRACT
+    )
+    data = await _read_upload_limited(file)
+    _validate_upload(file.content_type, data)
+    return await extract_pi_form(db, tenant.id, data, file.content_type or "")
+
+
 @router.post("/shipping-doc", response_model=ShippingDocExtractionResponse)
 async def extract_shipping_doc(
     *,
@@ -158,6 +179,11 @@ async def extract_shipping_doc(
     type: str | None = Query(
         default=None,
         description="Optional document type hint: bl | awb | packing_list",
+    ),
+    order_id: int | None = Query(
+        default=None,
+        ge=1,
+        description="Optional tenant Order id — injects ERP qty for packing-list discrepancy checks",
     ),
     tenant: Tenant = Depends(require_tenant),
     user: User = Depends(get_current_user),
@@ -172,7 +198,12 @@ async def extract_shipping_doc(
     data = await _read_upload_limited(file)
     _validate_upload(file.content_type, data)
     return await extract_shipping_doc_form(
-        db, tenant.id, data, file.content_type or "", doc_type=type
+        db,
+        tenant.id,
+        data,
+        file.content_type or "",
+        doc_type=type,
+        order_id=order_id,
     )
 
 

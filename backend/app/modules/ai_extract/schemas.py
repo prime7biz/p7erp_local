@@ -98,6 +98,17 @@ class LcExtractionResponse(BaseModel):
     suggest_create_master_contract: bool = True
 
 
+class PiExtractionResponse(BaseModel):
+    """Proforma invoice document extraction (no DB writes)."""
+
+    success: bool
+    document_type: str = "pi_info"
+    fields: dict[str, ExtractedField] = Field(default_factory=dict)
+    unmapped_text: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    alerts: list[dict[str, str]] = Field(default_factory=list)
+
+
 class ShippingDocExtractionResponse(BaseModel):
     """BL / AWB / packing list / booking note extraction (no DB writes)."""
 

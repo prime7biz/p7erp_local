@@ -362,7 +362,12 @@ export function HrAiInsightsPage() {
               </button>
             </div>
             {payrollAnomalies && (
-              <div className="text-sm text-text-secondary">
+              <div className="space-y-2 text-sm text-text-secondary">
+                {typeof (payrollAnomalies.narration as { summary?: string } | undefined)?.summary === "string" ? (
+                  <p className="rounded border border-border-subtle bg-surface-subtle px-3 py-2 text-xs">
+                    {(payrollAnomalies.narration as { summary: string }).summary}
+                  </p>
+                ) : null}
                 {anomalyRows.length === 0 ? (
                   <p>No anomalies detected for this run.</p>
                 ) : (

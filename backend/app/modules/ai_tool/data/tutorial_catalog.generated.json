@@ -1,0 +1,5761 @@
+[
+  {
+    "id": "gs-at-a-glance",
+    "title": "Your first day in Prime7 ERP",
+    "summary": "A short map of the whole system: how to get access, what you see after sign-in, and the 8 habits that make daily work easy.",
+    "keywords": [
+      "start",
+      "new user",
+      "how to use",
+      "introduction",
+      "orientation",
+      "basics",
+      "training",
+      "onboarding",
+      "ki vabe",
+      "shuru",
+      "dropdown",
+      "type to filter",
+      "overview",
+      "getting started",
+      "first day",
+      "workflow",
+      "beginner"
+    ],
+    "routes": [
+      "/app",
+      "/app/tutorials",
+      "/app/my-signature",
+      "/app/approvals"
+    ]
+  },
+  {
+    "id": "gs-login",
+    "title": "How to sign in (and reset your password)",
+    "summary": "Sign in with Company Code, Login as, Email and Password; activate an invitation; reset a forgotten password; understand login error messages.",
+    "keywords": [
+      "log in",
+      "signin",
+      "forgot password",
+      "reset password",
+      "tenant admin",
+      "invitation",
+      "activate account",
+      "locked",
+      "invalid credentials",
+      "customer portal login",
+      "financier portal login",
+      "supplier portal",
+      "login",
+      "sign in",
+      "company code",
+      "password",
+      "tenant",
+      "invite"
+    ],
+    "routes": [
+      "/login",
+      "/forgot-password",
+      "/reset-password",
+      "/accept-invite",
+      "/app"
+    ]
+  },
+  {
+    "id": "gs-install-mobile-app",
+    "title": "Install the Prime7 ERP Android app",
+    "summary": "Install Prime7 ERP on an Android phone or tablet from Google Play, the APK download or Chrome. The app updates itself, and your unsaved forms are never reloaded.",
+    "keywords": [
+      "mobile app",
+      "android app",
+      "install app",
+      "apk",
+      "google play",
+      "home screen",
+      "pwa",
+      "update",
+      "offline",
+      "delete account",
+      "mobile",
+      "phone",
+      "install",
+      "android",
+      "app"
+    ],
+    "routes": [
+      "/login"
+    ]
+  },
+  {
+    "id": "gs-session-replaced",
+    "title": "Signed out: \"this account signed in on another device\"",
+    "summary": "Why P7 ERP allows one active device per user, what the sign-out message means, and what to do if you did not sign in elsewhere.",
+    "keywords": [
+      "logged out",
+      "kicked out",
+      "session replaced",
+      "another device",
+      "single session",
+      "session expired",
+      "auto logout",
+      "lost phone",
+      "sign out devices",
+      "login",
+      "session",
+      "security",
+      "signed out",
+      "device"
+    ],
+    "routes": [
+      "/login",
+      "/forgot-password",
+      "/app/settings/users"
+    ]
+  },
+  {
+    "id": "gs-dashboard",
+    "title": "Dashboard: what to check every morning",
+    "summary": "Read the Needs attention tiles, key metrics, date range, pipeline, AI daily brief and quick actions on your home screen.",
+    "keywords": [
+      "home page",
+      "needs attention",
+      "pending approvals",
+      "tna overdue",
+      "critical alerts",
+      "key metrics",
+      "quick actions",
+      "daily brief",
+      "ask a figure",
+      "pin card",
+      "get started checklist",
+      "dashboard",
+      "home",
+      "overview",
+      "attention",
+      "kpi",
+      "ai brief"
+    ],
+    "routes": [
+      "/app"
+    ]
+  },
+  {
+    "id": "gs-sidebar",
+    "title": "Find your way: sidebar, top bar and breadcrumbs",
+    "summary": "Every part of the P7 ERP frame explained: sidebar sections, Favorites, collapse mode, the top bar buttons, breadcrumbs and the status footer.",
+    "keywords": [
+      "left menu",
+      "collapse sidebar",
+      "where is",
+      "find page",
+      "help and tutorials",
+      "footer",
+      "portals menu",
+      "open section",
+      "close section",
+      "navigation",
+      "sidebar",
+      "menu",
+      "top bar",
+      "breadcrumbs",
+      "favorites"
+    ],
+    "routes": [
+      "/app",
+      "/app/tutorials"
+    ]
+  },
+  {
+    "id": "gs-global-search-and-new-menu",
+    "title": "Search (Ctrl+K) and the + New menu",
+    "summary": "Open any page or record in two keystrokes, star favorite pages, and start new documents from the + New menu or keyboard shortcuts.",
+    "keywords": [
+      "find",
+      "quick search",
+      "global search",
+      "keyboard",
+      "hotkey",
+      "new menu",
+      "create new",
+      "star",
+      "f5 payment",
+      "f6 receipt",
+      "search",
+      "command palette",
+      "ctrl+k",
+      "new",
+      "create",
+      "shortcuts",
+      "favorites"
+    ],
+    "routes": [
+      "/app",
+      "/app/inquiries/new",
+      "/app/orders/new",
+      "/app/accounts/vouchers"
+    ]
+  },
+  {
+    "id": "gs-bell-and-ai-assistant",
+    "title": "Notifications bell and the AI assistant",
+    "summary": "See team work waiting and your personal notifications in the bell, and ask the Prime7 AI assistant questions from any page.",
+    "keywords": [
+      "notification",
+      "unread",
+      "mark all read",
+      "ai chat",
+      "prime7 ai",
+      "ask ai",
+      "copilot",
+      "what is waiting",
+      "ctrl+k ask ai",
+      "notifications",
+      "bell",
+      "alerts",
+      "ai",
+      "assistant",
+      "chat",
+      "Ctrl+K"
+    ],
+    "routes": [
+      "/app",
+      "/app/approvals",
+      "/app/ai/assistant"
+    ]
+  },
+  {
+    "id": "gs-profile-and-signature",
+    "title": "Your menu: profile, signature and logout",
+    "summary": "Use the menu under your name to open My Profile, set your designation and signature image, and sign out safely.",
+    "keywords": [
+      "my profile",
+      "my signature",
+      "upload signature",
+      "e-signature",
+      "theme",
+      "dark mode",
+      "night mode",
+      "sign out",
+      "log out",
+      "bengali",
+      "bangla language",
+      "profile",
+      "signature",
+      "designation",
+      "logout",
+      "language",
+      "bangla"
+    ],
+    "routes": [
+      "/app/my-signature",
+      "/app/hr/ess/profile",
+      "/app/settings"
+    ]
+  },
+  {
+    "id": "gs-mobile-use",
+    "title": "Using P7 ERP on a phone",
+    "summary": "Bottom bar tabs, the More menu, quick-create + button, mobile shortcuts and pull-to-refresh for people who work from the floor or the road.",
+    "keywords": [
+      "android",
+      "iphone",
+      "smartphone",
+      "mobile app",
+      "bottom bar",
+      "more menu",
+      "open module",
+      "collapse",
+      "scan barcode",
+      "clock in",
+      "report defect",
+      "pull to refresh",
+      "save pdf",
+      "export csv",
+      "share sheet",
+      "save to files",
+      "dark mode",
+      "simpler mobile layout",
+      "cards",
+      "card view",
+      "mobile_ui_v2",
+      "mobile",
+      "phone",
+      "tablet",
+      "bottom navigation",
+      "quick create",
+      "print",
+      "download"
+    ],
+    "routes": [
+      "/app",
+      "/app/inventory/stock-inventory-summary",
+      "/app/hr/ess/attendance",
+      "/app/production/quality",
+      "/app/orders",
+      "/app/inventory/purchase-orders",
+      "/app/inventory/warehouse-transfers"
+    ]
+  },
+  {
+    "id": "gs-tenant-modes",
+    "title": "What decides the menus you see (company type and features)",
+    "summary": "Company type (manufacturer, buying house, both), feature switches, production units and your role together decide which menus appear.",
+    "keywords": [
+      "company type",
+      "tenant type",
+      "feature switch",
+      "configuration",
+      "hidden menu",
+      "missing menu",
+      "trade module",
+      "knitting",
+      "permissions",
+      "access",
+      "tenant",
+      "manufacturer",
+      "buying house",
+      "both",
+      "feature flags",
+      "menus",
+      "roles"
+    ],
+    "routes": [
+      "/app/settings/tenant",
+      "/app/settings/config",
+      "/app/settings/roles",
+      "/app/production/setup"
+    ]
+  },
+  {
+    "id": "gs-row-actions",
+    "title": "The Actions button on every list row",
+    "summary": "Open, edit, print, approve or delete a record from the single Actions menu at the end of each table row.",
+    "keywords": [
+      "three dots",
+      "row actions",
+      "options menu",
+      "view record",
+      "edit record",
+      "remove",
+      "cancel",
+      "actions",
+      "table",
+      "edit",
+      "delete",
+      "print",
+      "row menu"
+    ],
+    "routes": [
+      "/app/customers",
+      "/app/inquiries",
+      "/app/quotations",
+      "/app/orders",
+      "/app/inventory/purchase-orders"
+    ]
+  },
+  {
+    "id": "gs-list-tools",
+    "title": "List tools: columns, saved views, export, bulk actions and pages",
+    "summary": "Hide columns, switch row density, save filter setups as named views, export to Excel/CSV, act on many rows at once and move between pages.",
+    "keywords": [
+      "filter",
+      "density",
+      "select all",
+      "share view",
+      "download",
+      "xlsx",
+      "per page",
+      "next page",
+      "sort",
+      "table",
+      "list",
+      "export",
+      "excel",
+      "csv",
+      "saved views",
+      "bulk",
+      "columns",
+      "pagination"
+    ],
+    "routes": [
+      "/app/customers",
+      "/app/orders",
+      "/app/inventory/purchase-orders"
+    ]
+  },
+  {
+    "id": "sup-tickets",
+    "title": "Support tickets: overview",
+    "summary": "Where to raise problems with the P7 operations team, how the ticket list works and what each status means.",
+    "keywords": [
+      "helpdesk",
+      "help desk",
+      "complaint",
+      "bug report",
+      "problem",
+      "issue",
+      "contact support",
+      "ticket status",
+      "support",
+      "tickets",
+      "help",
+      "platform support"
+    ],
+    "routes": [
+      "/app/support/tickets",
+      "/app/support/tickets/new"
+    ]
+  },
+  {
+    "id": "sup-create-ticket",
+    "title": "Step-by-step: raise a support ticket",
+    "summary": "Fill Title, Category, Priority and Description so the P7 team can understand and fix your problem quickly.",
+    "keywords": [
+      "raise ticket",
+      "open ticket",
+      "report bug",
+      "report problem",
+      "contact p7",
+      "priority",
+      "urgent",
+      "category",
+      "access request",
+      "support",
+      "ticket",
+      "how-to",
+      "new ticket"
+    ],
+    "routes": [
+      "/app/support/tickets/new",
+      "/app/support/tickets"
+    ]
+  },
+  {
+    "id": "sup-reply-to-ticket",
+    "title": "Read replies and answer a ticket",
+    "summary": "Open a ticket thread, read the Platform team's replies, send more information, and know when a ticket is closed.",
+    "keywords": [
+      "answer ticket",
+      "ticket reply",
+      "support response",
+      "view thread",
+      "closed ticket",
+      "follow up",
+      "support",
+      "ticket",
+      "reply",
+      "thread"
+    ],
+    "routes": [
+      "/app/support/tickets"
+    ]
+  },
+  {
+    "id": "merch-pipeline",
+    "title": "Merchandising map: from buyer inquiry to production",
+    "summary": "One-page map of every Merchandising screen and the order you use them in: inquiry → quotation → order → BOM → TNA → samples → POs.",
+    "keywords": [
+      "module map",
+      "order flow",
+      "sales flow",
+      "merchandiser",
+      "buyer order",
+      "costing",
+      "bill of materials",
+      "time and action",
+      "order execution",
+      "pipeline",
+      "merchandising",
+      "overview",
+      "inquiry",
+      "quotation",
+      "order",
+      "bom",
+      "tna",
+      "workflow"
+    ],
+    "routes": [
+      "/app/customers",
+      "/app/inquiries",
+      "/app/quotations",
+      "/app/orders",
+      "/app/bom",
+      "/app/followup",
+      "/app/merchandising/samples",
+      "/app/merchandising/styles",
+      "/app/merchandising/control-tower",
+      "/app/flow"
+    ]
+  },
+  {
+    "id": "merch-customers",
+    "title": "Customers: add and manage buyers",
+    "summary": "Create a buyer profile once, then reuse it on every inquiry, quotation, order and invoice.",
+    "keywords": [
+      "buyer",
+      "party",
+      "client",
+      "add customer",
+      "new buyer",
+      "customer profile",
+      "brand",
+      "customer",
+      "buyer",
+      "merchandising",
+      "master data"
+    ],
+    "routes": [
+      "/app/customers",
+      "/app/customers/new"
+    ]
+  },
+  {
+    "id": "merch-create-inquiry",
+    "title": "Create or edit an inquiry",
+    "summary": "Record a buyer's request (style, quantity, target price, delivery) as an inquiry, then submit it for pricing.",
+    "keywords": [
+      "enquiry",
+      "RFQ",
+      "request for quotation",
+      "new inquiry",
+      "buyer request",
+      "tech pack",
+      "target price",
+      "inquiry workbench",
+      "inquiry",
+      "create",
+      "merchandising",
+      "draft",
+      "buyer request",
+      "workbench"
+    ],
+    "routes": [
+      "/app/inquiries",
+      "/app/inquiries/new"
+    ]
+  },
+  {
+    "id": "merch-inquiry-detail",
+    "title": "Inquiry detail: submit and convert to a quotation",
+    "summary": "Read an inquiry, submit it, and turn it into a pre-filled Draft quotation with one click.",
+    "keywords": [
+      "enquiry",
+      "convert inquiry",
+      "to quotation",
+      "submit inquiry",
+      "inquiry status",
+      "lost inquiry",
+      "clone inquiry",
+      "inquiry",
+      "detail",
+      "status",
+      "convert",
+      "submit",
+      "workbench"
+    ],
+    "routes": [
+      "/app/inquiries"
+    ]
+  },
+  {
+    "id": "merch-quotation-costing",
+    "title": "Build the quotation costing sheet",
+    "summary": "Enter materials, labour (CM), other costs, margin and commission to reach the FOB and final quoted price.",
+    "keywords": [
+      "costing sheet",
+      "cost sheet",
+      "price quote",
+      "CM",
+      "cut and make",
+      "FOB",
+      "consumption",
+      "margin",
+      "commission",
+      "size ratio",
+      "quotation",
+      "costing",
+      "cost sheet",
+      "fob",
+      "cm",
+      "merchandising"
+    ],
+    "routes": [
+      "/app/quotations",
+      "/app/quotations/new"
+    ]
+  },
+  {
+    "id": "merch-quotation-to-order",
+    "title": "Quotation approval and convert to order",
+    "summary": "Move a quotation through Submit, Approve and Send, then turn it into a sales order when the buyer accepts.",
+    "keywords": [
+      "approve quotation",
+      "send quotation",
+      "convert to order",
+      "sales order",
+      "SO",
+      "confirm order",
+      "buyer accepted",
+      "revise quotation",
+      "new version",
+      "superseded",
+      "quotation",
+      "order",
+      "convert",
+      "approve",
+      "sales",
+      "revision",
+      "version"
+    ],
+    "routes": [
+      "/app/quotations",
+      "/app/orders"
+    ]
+  },
+  {
+    "id": "merch-order-detail",
+    "title": "The order page: pipeline, next action and related records",
+    "summary": "Read an order like a dashboard: pipeline stage, next required action, colour/size grid and links to every linked document.",
+    "keywords": [
+      "sales order",
+      "order status",
+      "order pipeline",
+      "next required action",
+      "ATP",
+      "CTP",
+      "material requirement",
+      "N/A steps",
+      "export order",
+      "local order",
+      "order",
+      "pipeline",
+      "next action",
+      "related records",
+      "merchandising"
+    ],
+    "routes": [
+      "/app/orders",
+      "/app/orders/new"
+    ]
+  },
+  {
+    "id": "merch-order-color-size",
+    "title": "Colour / size breakdown on an order",
+    "summary": "Record pieces per colour and size on the order page; confirmed orders keep their confirmed total.",
+    "keywords": [
+      "size ratio",
+      "colourway",
+      "colorway",
+      "assortment",
+      "size break",
+      "color size",
+      "ratio",
+      "order",
+      "colour",
+      "color",
+      "size",
+      "breakdown",
+      "matrix",
+      "quantity"
+    ],
+    "routes": [
+      "/app/orders",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "merch-commercial-lock",
+    "title": "Commercial lock and change requests",
+    "summary": "Why price, quantity and dates become read-only after approval, and how to change them safely with a change request.",
+    "keywords": [
+      "CR",
+      "amendment",
+      "locked fields",
+      "change delivery date",
+      "change quantity",
+      "change price",
+      "commercial snapshot",
+      "change request",
+      "commercial lock",
+      "approval",
+      "order",
+      "quotation"
+    ],
+    "routes": [
+      "/app/orders",
+      "/app/quotations",
+      "/app/merchandising/control-tower"
+    ]
+  },
+  {
+    "id": "merch-order-bom",
+    "title": "Order BOM: create, approve, freeze and raise POs",
+    "summary": "Turn the order's quotation materials into an approved bill of materials, then generate purchase orders from it.",
+    "keywords": [
+      "bill of materials",
+      "BOM approval",
+      "freeze BOM",
+      "consumption",
+      "wastage",
+      "trims",
+      "fabric",
+      "generate PO",
+      "material planning",
+      "merch.bom.approve",
+      "bom",
+      "order bom",
+      "approve",
+      "freeze",
+      "purchase order",
+      "materials"
+    ],
+    "routes": [
+      "/app/bom",
+      "/app/orders",
+      "/app/inventory/purchase-orders"
+    ]
+  },
+  {
+    "id": "merch-tna-followup",
+    "title": "Follow-up TNA: plan and track order tasks",
+    "summary": "Generate the time-and-action calendar for an order, then mark tasks submitted, rejected or complete as work happens.",
+    "keywords": [
+      "TNA",
+      "time and action",
+      "T&A",
+      "critical path",
+      "follow up",
+      "lab dip",
+      "PP sample",
+      "ex-factory",
+      "milestone",
+      "overdue tasks",
+      "tna",
+      "follow-up",
+      "time and action",
+      "calendar",
+      "merchandising"
+    ],
+    "routes": [
+      "/app/followup",
+      "/app/orders"
+    ]
+  },
+  {
+    "id": "merch-samples",
+    "title": "Sample development: request and approve samples",
+    "summary": "Create proto, fit, PP, size-set and other sample requests, track them to buyer approval, and record cost and tasks.",
+    "keywords": [
+      "proto sample",
+      "fit sample",
+      "PP sample",
+      "pre-production",
+      "size set",
+      "SMS",
+      "lab dip",
+      "sample approval",
+      "sampling",
+      "samples",
+      "sample development",
+      "pp sample",
+      "fit sample",
+      "merchandising"
+    ],
+    "routes": [
+      "/app/merchandising/samples"
+    ]
+  },
+  {
+    "id": "merch-styles",
+    "title": "Garment styles: master data, colours, sizes and style BOM",
+    "summary": "Keep one record per garment style with its picture, colourways, size scales, components and reference BOM.",
+    "keywords": [
+      "style master",
+      "colorway",
+      "colourway",
+      "size scale",
+      "style BOM",
+      "tech pack",
+      "design",
+      "article",
+      "style",
+      "garment style",
+      "colourway",
+      "size scale",
+      "master data"
+    ],
+    "routes": [
+      "/app/merchandising/styles"
+    ]
+  },
+  {
+    "id": "merch-control-tower",
+    "title": "Merchandising Control Tower",
+    "summary": "A one-screen morning check: open inquiries, costing gaps, change requests, BOMs, overdue TNA, samples and delivery risk.",
+    "keywords": [
+      "merch dashboard",
+      "overview",
+      "late orders",
+      "OTD",
+      "on time delivery",
+      "risk",
+      "morning check",
+      "control tower",
+      "dashboard",
+      "merchandising",
+      "kpi"
+    ],
+    "routes": [
+      "/app/merchandising/control-tower"
+    ]
+  },
+  {
+    "id": "merch-critical-alerts",
+    "title": "Critical Alerts: act on late and at-risk work",
+    "summary": "See overdue TNA tasks, LC expiry and other risks, then acknowledge, work on, snooze, escalate or resolve each alert.",
+    "keywords": [
+      "alert center",
+      "notification",
+      "overdue",
+      "escalation",
+      "snooze",
+      "LC expiry",
+      "late task",
+      "warning",
+      "alerts",
+      "critical alerts",
+      "tna overdue",
+      "risk",
+      "merchandising"
+    ],
+    "routes": [
+      "/app/merchandising/alerts"
+    ]
+  },
+  {
+    "id": "merch-order-pipeline-board",
+    "title": "Order Pipeline board and Pipeline Analytics",
+    "summary": "See every inquiry, quotation and order as cards by stage, and the month-wise or quarterly sales picture.",
+    "keywords": [
+      "sales pipeline",
+      "funnel",
+      "kanban",
+      "win rate",
+      "monthly report",
+      "quarterly report",
+      "forecast",
+      "pipeline",
+      "kanban",
+      "analytics",
+      "sales funnel",
+      "merchandising"
+    ],
+    "routes": [
+      "/app/merchandising/pipeline",
+      "/app/merchandising/pipeline-analytics"
+    ]
+  },
+  {
+    "id": "merch-material-analytics",
+    "title": "Consumption plans, consumption recon, wastage and order profitability",
+    "summary": "Compare planned (BOM) material with what was really used, find wastage, and check quoted vs actual margin per order.",
+    "keywords": [
+      "consumption recon",
+      "wastage report",
+      "material variance",
+      "profit margin",
+      "BOM vs actual",
+      "excess consumption",
+      "costing review",
+      "consumption",
+      "wastage",
+      "profitability",
+      "reconciliation",
+      "analytics"
+    ],
+    "routes": [
+      "/app/bom/orders",
+      "/app/merchandising/consumption-reconciliation",
+      "/app/merchandising/wastage-report",
+      "/app/merch/profitability",
+      "/app/merch/order-profitability"
+    ]
+  },
+  {
+    "id": "merch-parties-flow",
+    "title": "Parties and Document Flow",
+    "summary": "Manage buying houses, agents and customer links, and trace each order's inquiry → quotation → order → PI chain.",
+    "keywords": [
+      "intermediary",
+      "agent",
+      "buying house",
+      "commission agent",
+      "document chain",
+      "PI",
+      "proforma",
+      "trace order",
+      "parties",
+      "agents",
+      "buying house",
+      "document flow",
+      "traceability"
+    ],
+    "routes": [
+      "/app/parties",
+      "/app/flow"
+    ]
+  },
+  {
+    "id": "merch-roles-permissions",
+    "title": "Merchandising roles and permissions",
+    "summary": "Which role permission controls each merchandising button (BOM approve, freeze, PO generate, TNA, samples, alerts) and the related company settings.",
+    "keywords": [
+      "RBAC",
+      "access rights",
+      "maker checker",
+      "approve permission",
+      "feature flag",
+      "missing permission",
+      "role settings",
+      "permissions",
+      "roles",
+      "rbac",
+      "settings",
+      "merchandising"
+    ],
+    "routes": [
+      "/app/settings/roles",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "commercial-overview",
+    "title": "Export & Import: module map and the export document chain",
+    "summary": "What every screen under Export & Import is for, and the order an RMG export job moves through them: PI, master LC, BTB LC, shipment, documents and realisation.",
+    "keywords": [
+      "export import",
+      "commercial department",
+      "LC opening",
+      "master LC",
+      "back to back LC",
+      "BTB",
+      "sales contract",
+      "PI",
+      "proforma",
+      "shipment",
+      "export documents",
+      "realisation",
+      "realization",
+      "export proceeds",
+      "trade case",
+      "commercial",
+      "export",
+      "import",
+      "LC",
+      "BTB",
+      "proforma",
+      "trade",
+      "logistics",
+      "realisation"
+    ],
+    "routes": [
+      "/app/commercial",
+      "/app/commercial/export-cases",
+      "/app/commercial/master-contracts",
+      "/app/commercial/proforma-invoices",
+      "/app/commercial/invoices",
+      "/app/commercial/btb-lcs",
+      "/app/commercial/lc-performance",
+      "/app/trade/cases",
+      "/app/trade/dashboard",
+      "/app/logistics"
+    ]
+  },
+  {
+    "id": "commercial-glossary",
+    "title": "Export & Import glossary: LC, BTB, UD, UP, EXP, HS code, Mushak, BL and more",
+    "summary": "Plain-English meaning of the export and import words used on P7 screens, with a link to where each one appears.",
+    "keywords": [
+      "what is LC",
+      "what is BTB",
+      "letter of credit",
+      "back to back",
+      "utilization declaration",
+      "utilization permission",
+      "UP",
+      "EXP form",
+      "HS code",
+      "Mushak 6.1",
+      "Mushak 6.2",
+      "Mushak 6.3",
+      "Mushak 6.10",
+      "Mushak 9.1",
+      "bill of lading",
+      "AWB",
+      "commercial invoice",
+      "packing list",
+      "incoterms",
+      "FOB",
+      "CIF",
+      "TT",
+      "realisation",
+      "maturity",
+      "lien bank",
+      "bond",
+      "glossary",
+      "LC",
+      "BTB",
+      "UD",
+      "Mushak",
+      "BL",
+      "HS code",
+      "beginner"
+    ],
+    "routes": [
+      "/app/commercial",
+      "/app/commercial/master-contracts",
+      "/app/commercial/btb-lcs",
+      "/app/commercial/bd-compliance",
+      "/app/logistics"
+    ]
+  },
+  {
+    "id": "commercial-proforma-invoices",
+    "title": "Proforma invoices: create, issue and print a PI (export or supplier PI)",
+    "summary": "Make your PI to the buyer from one or more orders, or record a supplier's PI against a master contract and PO, then issue, print and track payments.",
+    "keywords": [
+      "proforma invoice",
+      "PI",
+      "pro forma",
+      "vendor PI",
+      "supplier PI",
+      "export PI",
+      "advance TT",
+      "print PI",
+      "issue PI",
+      "AI extract",
+      "import PI PDF",
+      "proforma",
+      "PI",
+      "export",
+      "import",
+      "buyer",
+      "LC",
+      "TT"
+    ],
+    "routes": [
+      "/app/commercial/proforma-invoices",
+      "/app/commercial/proforma-invoices/new"
+    ]
+  },
+  {
+    "id": "commercial-master-contracts",
+    "title": "Master LC / sales contract: record the buyer's LC and watch BTB utilization",
+    "summary": "Record each Master Export LC or Sales Contract, keep its status and expiry, and see how much of it is already used by BTB LCs.",
+    "keywords": [
+      "master contract",
+      "master LC",
+      "export LC",
+      "sales contract",
+      "SC",
+      "contract register",
+      "BTB limit",
+      "LC utilization",
+      "lien",
+      "master LC",
+      "sales contract",
+      "export LC",
+      "BTB",
+      "utilization",
+      "lien bank"
+    ],
+    "routes": [
+      "/app/commercial/master-contracts"
+    ]
+  },
+  {
+    "id": "commercial-btb-lcs",
+    "title": "BTB LCs: open a back-to-back LC and post opening, acceptance and payment",
+    "summary": "Open a BTB LC for a supplier under a master contract, keep its status, and record the three accounting steps: opening, documents acceptance and realization.",
+    "keywords": [
+      "BTB LC",
+      "back-to-back",
+      "B2B LC",
+      "import LC",
+      "LC opening",
+      "acceptance",
+      "maturity payment",
+      "import bill",
+      "BTB realization",
+      "Ask AI",
+      "extract LC",
+      "BTB",
+      "back to back LC",
+      "import",
+      "supplier",
+      "maturity",
+      "accounting"
+    ],
+    "routes": [
+      "/app/commercial/btb-lcs"
+    ]
+  },
+  {
+    "id": "commercial-export-cases",
+    "title": "Export cases: shipping mode, Incoterms and export licence per order",
+    "summary": "Create an export case for an order to keep destination, shipping mode, Incoterms, export licence, customs agent and shipment dates in one place.",
+    "keywords": [
+      "export case",
+      "export file",
+      "export licence",
+      "export license",
+      "customs agent",
+      "C&F agent",
+      "EXP number",
+      "shipping mode",
+      "export case",
+      "export",
+      "incoterms",
+      "customs",
+      "shipment date"
+    ],
+    "routes": [
+      "/app/commercial/export-cases",
+      "/app/commercial/export-cases/new"
+    ]
+  },
+  {
+    "id": "commercial-invoices",
+    "title": "Commercial invoices: invoice shipped goods and record the buyer's payment",
+    "summary": "Create the commercial invoice from a posted delivery challan, issue it to raise a draft AR voucher, and record each buyer payment (realisation) as a draft receipt.",
+    "keywords": [
+      "commercial invoice",
+      "CI",
+      "export invoice",
+      "sales invoice",
+      "AR voucher",
+      "receipt",
+      "realisation",
+      "realization",
+      "export proceeds",
+      "price review",
+      "commercial invoice",
+      "export",
+      "AR",
+      "receivable",
+      "realisation",
+      "payment"
+    ],
+    "routes": [
+      "/app/commercial/invoices",
+      "/app/inventory/delivery-challans"
+    ]
+  },
+  {
+    "id": "commercial-lc-performance",
+    "title": "LC performance: shipped, realised and left to ship for every export LC",
+    "summary": "One table per open master LC / sales contract with LC value, shipped, realised, outstanding, left to ship, BTB opened and expiry warnings.",
+    "keywords": [
+      "LC dashboard",
+      "LC status",
+      "realisation report",
+      "export realisation",
+      "shipped not realised",
+      "LC expiry",
+      "BTB percentage",
+      "outstanding export",
+      "LC performance",
+      "realisation",
+      "export LC",
+      "BTB",
+      "expiry",
+      "dashboard"
+    ],
+    "routes": [
+      "/app/commercial/lc-performance"
+    ]
+  },
+  {
+    "id": "commercial-commission",
+    "title": "Commission: earned from factories/buyers and paid to agents",
+    "summary": "Record each shipment's FOB value; commission in both directions is calculated, grouped into statements and turned into draft vouchers.",
+    "keywords": [
+      "brokerage",
+      "commission invoice",
+      "agent commission",
+      "buying commission",
+      "commission statement",
+      "commission",
+      "buying house",
+      "agent",
+      "TDS",
+      "VDS",
+      "AIT",
+      "statement",
+      "shipment"
+    ],
+    "routes": [
+      "/app/commercial/commission"
+    ]
+  },
+  {
+    "id": "commercial-bd-registers",
+    "title": "Bond & VAT registers: UD utilization, bond register, Mushak 6.1 / 6.2 / 6.3 / 6.10 / 9.1",
+    "summary": "Record each UD and its permitted imports, track imports and consumption in bond, and export monthly purchase and sales VAT registers.",
+    "keywords": [
+      "Mushak 6.1",
+      "Mushak 6.2",
+      "Mushak 6.3",
+      "Mushak 6.10",
+      "Mushak 9.1",
+      "mushak",
+      "tax invoice",
+      "VAT return",
+      "purchase register",
+      "sales register",
+      "bond licence",
+      "UP",
+      "utilization permission",
+      "BEPZA",
+      "HS code",
+      "UD",
+      "utilization declaration",
+      "bond",
+      "bonded warehouse",
+      "Mushak",
+      "VAT",
+      "BGMEA",
+      "BKMEA",
+      "customs"
+    ],
+    "routes": [
+      "/app/commercial/bd-compliance"
+    ]
+  },
+  {
+    "id": "trade-cases",
+    "title": "Trade cases: one folder per export/import job, with stages and documents",
+    "summary": "Create a trade case, link order and PI, upload PI / LC / booking / BL / invoice / packing list files and move the case through its stages up to SETTLED.",
+    "keywords": [
+      "trade case",
+      "export file",
+      "import file",
+      "document checklist",
+      "paperless",
+      "move stage",
+      "required documents",
+      "settle case",
+      "trade case",
+      "export",
+      "import",
+      "documents",
+      "stage",
+      "BL",
+      "COO"
+    ],
+    "routes": [
+      "/app/trade/cases"
+    ]
+  },
+  {
+    "id": "trade-control-tower",
+    "title": "Trade Control Tower: at-risk cases, missing documents and overdue shipments",
+    "summary": "A daily check screen that counts open, shipped and settled trade cases and lists the cases that need action now.",
+    "keywords": [
+      "trade dashboard",
+      "at risk",
+      "overdue shipment",
+      "missing documents",
+      "LC expiry soon",
+      "case stuck",
+      "trade",
+      "control tower",
+      "alerts",
+      "risk",
+      "shipment delay"
+    ],
+    "routes": [
+      "/app/trade/dashboard",
+      "/app/merchandising/alerts"
+    ]
+  },
+  {
+    "id": "logistics-shipments",
+    "title": "Shipments and containers: booking, BL/AWB, ETD and ETA",
+    "summary": "Create a shipment for a trade case, keep carrier, booking, BL/AWB and dates up to date, and add container numbers.",
+    "keywords": [
+      "shipment booking",
+      "forwarder",
+      "vessel",
+      "bill of lading",
+      "air waybill",
+      "container number",
+      "seal",
+      "ETD",
+      "ETA",
+      "shipping",
+      "logistics",
+      "shipment",
+      "BL",
+      "AWB",
+      "ETD",
+      "ETA",
+      "container"
+    ],
+    "routes": [
+      "/app/logistics"
+    ]
+  },
+  {
+    "id": "logistics-packing-cartons",
+    "title": "Packing lists: carton detail by colour and size",
+    "summary": "Create a packing list, enter carton ranges with colour, size and pieces per carton, add containers and finalize; totals, weights, CBM and left-to-pack are calculated.",
+    "keywords": [
+      "packing detail",
+      "solid pack",
+      "assorted pack",
+      "carton marks",
+      "ratio pack",
+      "carton range",
+      "finalize packing list",
+      "container",
+      "packing list",
+      "carton",
+      "CBM",
+      "weight",
+      "assortment",
+      "ratio",
+      "shipment"
+    ],
+    "routes": [
+      "/app/logistics"
+    ]
+  },
+  {
+    "id": "inv-overview",
+    "title": "Inventory module map: from buying to dispatch",
+    "summary": "See every Inventory screen on one page and how a requisition becomes a PO, a GRN, stock, a material issue and finally a delivery challan and gate pass.",
+    "keywords": [
+      "inventory overview",
+      "store module",
+      "procure to pay",
+      "procurement flow",
+      "material flow",
+      "godown",
+      "stock in stock out",
+      "what is inventory",
+      "inventory",
+      "stock",
+      "store",
+      "warehouse",
+      "PO",
+      "GRN",
+      "challan",
+      "gate pass",
+      "module map"
+    ],
+    "routes": [
+      "/app/inventory",
+      "/app/inventory/material-control",
+      "/app/inventory/purchase-orders",
+      "/app/inventory/goods-receiving",
+      "/app/inventory/stock-summary",
+      "/app/inventory/delivery-challans",
+      "/app/inventory/enhanced-gate-passes",
+      "/app/procurement/requisitions"
+    ]
+  },
+  {
+    "id": "inv-material-control-hub",
+    "title": "Material Control hub (optional)",
+    "summary": "Style-first Material Control hub: today's actions, style sheet, allocation, leftover, bond/claim/RTV, watchlist, rolls/shade, and landed cost — each behind its own switch.",
+    "keywords": [
+      "material control hub",
+      "style control sheet",
+      "action queue",
+      "genealogy",
+      "leftover return",
+      "bond transfer",
+      "principal claim",
+      "rtv",
+      "watchlist",
+      "rolls",
+      "shade",
+      "landed cost",
+      "inventory",
+      "material control",
+      "style",
+      "lot",
+      "hub",
+      "allocation",
+      "rtv"
+    ],
+    "routes": [
+      "/app/inventory/material-control"
+    ]
+  },
+  {
+    "id": "inv-setup-items-warehouses",
+    "title": "Step-by-step: set up items, units, warehouses and stock groups",
+    "summary": "Create the categories, units, warehouses and items that every PO, GRN, issue and report depends on — on the Stock Master tabs.",
+    "keywords": [
+      "add item",
+      "new item",
+      "item code",
+      "godown",
+      "store location",
+      "UOM",
+      "unit of measure",
+      "alternate unit",
+      "roll yard conversion",
+      "subcategory",
+      "GL mapping",
+      "item master",
+      "items",
+      "warehouse",
+      "unit",
+      "category",
+      "stock group",
+      "setup"
+    ],
+    "routes": [
+      "/app/inventory",
+      "/app/inventory/stock-groups",
+      "/app/inventory/stock-items",
+      "/app/inventory/godown-stock"
+    ]
+  },
+  {
+    "id": "inv-vendors",
+    "title": "Step-by-step: add and manage vendors (suppliers)",
+    "summary": "Keep one clean supplier list so POs, GRNs, vendor bills and the vendor scorecard all point to the same supplier.",
+    "keywords": [
+      "add supplier",
+      "new vendor",
+      "supplier list",
+      "subcontractor",
+      "mill",
+      "vendor code",
+      "payment terms",
+      "supplier bank",
+      "vendor",
+      "supplier",
+      "vendor master",
+      "supplier master"
+    ],
+    "routes": [
+      "/app/inventory/vendors",
+      "/app/inventory/vendor-scorecard"
+    ]
+  },
+  {
+    "id": "inv-requisition-cs",
+    "title": "Step-by-step: requisition and comparative statement (CS)",
+    "summary": "Ask for material, get it approved, compare supplier quotations side by side, pick a supplier with a written reason, and turn it into a PO.",
+    "keywords": [
+      "rfq",
+      "supplier quote",
+      "compare prices",
+      "cheapest supplier",
+      "approval",
+      "PR",
+      "indent",
+      "demand note",
+      "requisition",
+      "purchase requisition",
+      "comparative statement",
+      "CS",
+      "quotation",
+      "procurement"
+    ],
+    "routes": [
+      "/app/procurement/requisitions"
+    ]
+  },
+  {
+    "id": "inv-po-deep",
+    "title": "Step-by-step: create a purchase order",
+    "summary": "Fill the New Purchase Order form, add item lines, save it as DRAFT, get it approved, then track receipts, history and the colour/size breakdown.",
+    "keywords": [
+      "create PO",
+      "new PO",
+      "raise PO",
+      "work order to supplier",
+      "approve PO",
+      "close PO",
+      "cancel PO",
+      "BTB LC",
+      "alternate unit",
+      "roll",
+      "color size matrix",
+      "purchase order print",
+      "Ask AI",
+      "buy preview",
+      "purchase order",
+      "PO",
+      "procurement",
+      "vendor",
+      "colour size breakdown",
+      "quick create",
+      "pre-close"
+    ],
+    "routes": [
+      "/app/inventory/purchase-orders",
+      "/app/inventory/vendors",
+      "/app/inventory"
+    ]
+  },
+  {
+    "id": "inv-grn-deep",
+    "title": "Step-by-step: goods receiving (GRN)",
+    "summary": "Record goods that arrive against a PO, check the lines, click Receive to stock, then hand the GRN to finance for the vendor bill.",
+    "keywords": [
+      "goods receipt note",
+      "MRR",
+      "material receiving report",
+      "receive goods",
+      "inward",
+      "store receive",
+      "supplier challan",
+      "non-PO receipt",
+      "over receipt",
+      "quarantine",
+      "acknowledgement",
+      "shipping document extract",
+      "BL",
+      "AWB",
+      "GRN",
+      "goods receiving",
+      "receiving",
+      "stock in",
+      "PO",
+      "vendor bill",
+      "QC",
+      "AI extract"
+    ],
+    "routes": [
+      "/app/inventory/goods-receiving",
+      "/app/inventory/purchase-orders",
+      "/app/inventory/grn-inspection",
+      "/app/inventory/quality-dashboard"
+    ]
+  },
+  {
+    "id": "inv-material-issue",
+    "title": "Step-by-step: issue material to production (Consumption Control)",
+    "summary": "Issue fabric and trims to cutting or sewing against an order's approved BOM, see BOM vs actual usage, and request consumption changes.",
+    "keywords": [
+      "issue fabric",
+      "issue trims",
+      "store requisition",
+      "material requisition slip",
+      "stock out to production",
+      "cutting issue",
+      "over consumption",
+      "consumption change request",
+      "BOM variance",
+      "material issue",
+      "PMI",
+      "consumption",
+      "BOM",
+      "store issue",
+      "production"
+    ],
+    "routes": [
+      "/app/inventory/consumption-control",
+      "/app/merchandising/consumption-reconciliation"
+    ]
+  },
+  {
+    "id": "inv-process-orders",
+    "title": "Step-by-step: process orders (dyeing, printing, washing, knitting)",
+    "summary": "Send material to an internal or subcontract process, receive the converted output with its loss and charges, and get the order approved.",
+    "keywords": [
+      "send out",
+      "sub-contract",
+      "outsourced process",
+      "grey fabric",
+      "dyeing order",
+      "print order",
+      "wash order",
+      "conversion",
+      "WIP",
+      "process charges",
+      "finishing",
+      "process order",
+      "subcontract",
+      "dyeing",
+      "printing",
+      "washing",
+      "knitting",
+      "job work",
+      "process loss"
+    ],
+    "routes": [
+      "/app/inventory/process-orders",
+      "/app/inventory/stock-inventory-summary"
+    ]
+  },
+  {
+    "id": "inv-transfer-adjust",
+    "title": "Step-by-step: transfers and stock adjustments",
+    "summary": "Move stock between warehouses with a transfer, and correct counts, damage or system errors with an adjustment — save as draft, then post.",
+    "keywords": [
+      "stock transfer",
+      "godown transfer",
+      "move stock",
+      "inter warehouse",
+      "write off",
+      "damaged goods",
+      "physical count",
+      "shortage",
+      "excess",
+      "post to stock",
+      "transfer",
+      "adjustment",
+      "warehouse",
+      "stock correction",
+      "stock count",
+      "damage"
+    ],
+    "routes": [
+      "/app/inventory/warehouse-transfers",
+      "/app/inventory/stock-adjustments",
+      "/app/inventory/stock-transfers",
+      "/app/inventory/idt",
+      "/app/inventory/cycle-count"
+    ]
+  },
+  {
+    "id": "inv-challan-gatepass",
+    "title": "Step-by-step: delivery challans and gate passes",
+    "summary": "Create a delivery challan for goods leaving the factory, move it to POSTED, then issue a gate pass so security can release the vehicle.",
+    "keywords": [
+      "DC",
+      "delivery note",
+      "dispatch note",
+      "gatepass",
+      "gate out",
+      "vehicle release",
+      "goods out",
+      "finished goods dispatch",
+      "guard",
+      "challan print",
+      "QR",
+      "delivery challan",
+      "challan",
+      "gate pass",
+      "dispatch",
+      "outbound",
+      "shipment",
+      "security"
+    ],
+    "routes": [
+      "/app/inventory/delivery-challans",
+      "/app/inventory/enhanced-gate-passes",
+      "/app/reports/challans",
+      "/app/reports/gate-passes"
+    ]
+  },
+  {
+    "id": "inv-stock-reports",
+    "title": "Stock reports: summary, ledger, valuation and reconciliation",
+    "summary": "Which report answers which question: how much stock, where it came from, what it is worth, and whether all documents agree.",
+    "keywords": [
+      "stock balance",
+      "closing stock",
+      "stock position",
+      "bin card",
+      "stock card",
+      "inventory value",
+      "stock register",
+      "item ledger",
+      "movement history",
+      "export stock",
+      "WIP value",
+      "stock report",
+      "stock summary",
+      "ledger",
+      "valuation",
+      "FIFO",
+      "reconciliation",
+      "on hand"
+    ],
+    "routes": [
+      "/app/inventory/stock-summary",
+      "/app/inventory/stock-ledger",
+      "/app/inventory/stock-valuation",
+      "/app/inventory/stock-inventory-summary",
+      "/app/inventory/stock-dashboard",
+      "/app/inventory/reconciliation",
+      "/app/inventory/lots"
+    ]
+  },
+  {
+    "id": "inv-returns-rejections",
+    "title": "Returns and rejections: rejected receipts, supplier returns, production returns",
+    "summary": "What to do when goods are rejected at receipt, must go back to the supplier, or come back unused from the production floor.",
+    "keywords": [
+      "return to vendor",
+      "RTV",
+      "reject goods",
+      "rejected material",
+      "send back",
+      "damaged receipt",
+      "quarantine",
+      "material return",
+      "production return",
+      "return challan",
+      "returns",
+      "rejection",
+      "purchase return",
+      "supplier return",
+      "QC",
+      "debit note"
+    ],
+    "routes": [
+      "/app/inventory/grn-inspection",
+      "/app/inventory/stock-adjustments",
+      "/app/inventory/enhanced-gate-passes",
+      "/app/quality/returns"
+    ]
+  },
+  {
+    "id": "inv-approval-gates",
+    "title": "Approvals and material control gates in Inventory",
+    "summary": "Why the system sometimes says \"Requires admin/manager role or permission …\", which four inventory actions are protected, and how an admin grants them.",
+    "keywords": [
+      "requires admin manager",
+      "permission denied",
+      "403",
+      "not allowed",
+      "non PO receipt",
+      "over issue approve",
+      "process order approve",
+      "store control",
+      "who can approve",
+      "approval",
+      "permission",
+      "governance",
+      "material control",
+      "over receipt",
+      "over issue",
+      "roles"
+    ],
+    "routes": [
+      "/app/settings/roles",
+      "/app/inventory/goods-receiving",
+      "/app/inventory/consumption-control",
+      "/app/inventory/process-orders"
+    ]
+  },
+  {
+    "id": "inv-qr-documents",
+    "title": "QR-verified inventory documents",
+    "summary": "Delivery challans, gate passes, GRNs, material issues, process orders and transfers print with a QR code that proves the paper matches the system.",
+    "keywords": [
+      "QR code",
+      "verify challan",
+      "fake challan",
+      "document verification",
+      "signed document",
+      "print copies",
+      "original duplicate triplicate",
+      "QR",
+      "verification",
+      "print",
+      "challan",
+      "gate pass",
+      "GRN",
+      "anti-fraud"
+    ],
+    "routes": [
+      "/app/inventory/delivery-challans",
+      "/app/inventory/enhanced-gate-passes",
+      "/app/inventory/goods-receiving",
+      "/app/inventory/process-orders",
+      "/app/inventory/warehouse-transfers"
+    ]
+  },
+  {
+    "id": "inv-planning-tools",
+    "title": "Planning and analysis tools (MRP, reorder, ABC, EOQ, aging, cycle count…)",
+    "summary": "A short guide to every screen in Inventory → Planning & manufacturing: what it is for and which feature switch turns it on.",
+    "keywords": [
+      "material requirement planning",
+      "reorder level",
+      "safety stock",
+      "slow moving",
+      "dead stock",
+      "economic order quantity",
+      "inter department transfer",
+      "IDT",
+      "process loss",
+      "consignment",
+      "kitting",
+      "serial number",
+      "MRP",
+      "reorder",
+      "ABC analysis",
+      "EOQ",
+      "stock aging",
+      "cycle count",
+      "planning",
+      "feature flags"
+    ],
+    "routes": [
+      "/app/inventory/mrp",
+      "/app/inventory/reorder-suggestions",
+      "/app/inventory/idt",
+      "/app/inventory/idt-receive",
+      "/app/inventory/process-loss-report",
+      "/app/inventory/post-costing",
+      "/app/inventory/process-loss-settings",
+      "/app/inventory/grn-inspection",
+      "/app/inventory/quality-dashboard",
+      "/app/inventory/vendor-scorecard",
+      "/app/inventory/abc-analysis",
+      "/app/inventory/eoq",
+      "/app/inventory/stock-aging",
+      "/app/inventory/cycle-count",
+      "/app/inventory/serials",
+      "/app/inventory/kits",
+      "/app/inventory/consignment"
+    ]
+  },
+  {
+    "id": "inv-traceability-certificates",
+    "title": "Certificates and order traceability for buyers",
+    "summary": "Record GOTS / OEKO-TEX / GRS certificates, note which fabric lots each cut ticket used, and give buyers a traceability report per order.",
+    "keywords": [
+      "transaction certificate",
+      "scope certificate",
+      "sustainability",
+      "audit",
+      "lot trace",
+      "batch trace",
+      "organic cotton",
+      "recycled",
+      "traceability",
+      "certificate",
+      "GOTS",
+      "OEKO-TEX",
+      "GRS",
+      "fabric lot",
+      "roll",
+      "compliance",
+      "buyer"
+    ],
+    "routes": [
+      "/app/inventory/traceability",
+      "/app/inventory/lots",
+      "/app/production/cutting/pipeline"
+    ]
+  },
+  {
+    "id": "inv-supplier-portal",
+    "title": "Supplier portal: suppliers confirm POs and ship dates themselves",
+    "summary": "Invite people at your suppliers; they see only their own approved purchase orders, confirm or decline, and post ship dates and notes.",
+    "keywords": [
+      "supplier collaboration",
+      "PO acknowledgement",
+      "vendor portal",
+      "supplier login",
+      "PO confirmation",
+      "ETD",
+      "supplier",
+      "vendor",
+      "portal",
+      "purchase order",
+      "confirmation",
+      "ship date",
+      "external access"
+    ],
+    "routes": [
+      "/app/settings/external-access",
+      "/app/settings/external-access/suppliers",
+      "/app/inventory/purchase-orders"
+    ]
+  },
+  {
+    "id": "mfg-overview",
+    "title": "Manufacturing overview: the shop-floor map",
+    "summary": "One-page map of the Manufacturing and Operations menus: what each screen is for, in which order to use them, and how an order moves from plan to challan.",
+    "keywords": [
+      "production",
+      "factory",
+      "garments production",
+      "RMG",
+      "sewing",
+      "cutting",
+      "finishing",
+      "line",
+      "floor",
+      "kaj",
+      "production flow",
+      "module map",
+      "manufacturing",
+      "production",
+      "shop floor",
+      "planning",
+      "overview"
+    ],
+    "routes": [
+      "/app/production",
+      "/app/production/setup",
+      "/app/production/planning",
+      "/app/production/line-plan",
+      "/app/production/manufacturing-orders",
+      "/app/operations/control-tower"
+    ]
+  },
+  {
+    "id": "ops-control-tower",
+    "title": "Operations Control Tower: one read-only view of every order",
+    "summary": "Read-only screen that joins orders, material readiness, line bookings, capacity load, master LC, alerts and finance exposure for a delivery window.",
+    "keywords": [
+      "control tower",
+      "order status",
+      "OTD",
+      "on-time delivery",
+      "capacity",
+      "heatmap",
+      "BTB",
+      "LC",
+      "master LC",
+      "morning meeting",
+      "reservation",
+      "operations",
+      "control tower",
+      "planning",
+      "master lc",
+      "dashboard"
+    ],
+    "routes": [
+      "/app/operations/control-tower",
+      "/app/settings/config",
+      "/app/orders"
+    ]
+  },
+  {
+    "id": "mfg-intel-materials",
+    "title": "Materials tab: hold stock and link purchase orders to an order",
+    "summary": "Preview and confirm stock holds and purchase-order links for an order, release or move them, and fix allocation problems.",
+    "keywords": [
+      "material hold",
+      "stock reservation",
+      "peg",
+      "pegging",
+      "ATP",
+      "available to promise",
+      "allocation run",
+      "release hold",
+      "materials",
+      "allocation",
+      "reservation",
+      "hold",
+      "purchase order",
+      "control tower",
+      "manufacturing intelligence"
+    ],
+    "routes": [
+      "/app/operations/control-tower",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "mfg-intel-plan-changes",
+    "title": "Plan changes: propose, preview and approve line booking changes",
+    "summary": "Collect line booking changes, see the delivery / overload / material impact before saving, and let an approver apply them.",
+    "keywords": [
+      "what-if",
+      "impact",
+      "reschedule",
+      "line booking",
+      "propose",
+      "approve plan",
+      "planning",
+      "line plan",
+      "plan revision",
+      "approval",
+      "four-eyes",
+      "control tower",
+      "manufacturing intelligence"
+    ],
+    "routes": [
+      "/app/operations/control-tower",
+      "/app/production/line-plan",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "mfg-intel-tentative-demand",
+    "title": "Tentative demand: book inquiries and quotations as soft load",
+    "summary": "Put likely inquiry / quotation work on a sewing line as soft load with a confidence %, without reducing firm capacity.",
+    "keywords": [
+      "forecast",
+      "pipeline demand",
+      "confidence",
+      "probability",
+      "soft load",
+      "planning",
+      "tentative",
+      "inquiry",
+      "quotation",
+      "soft booking",
+      "capacity",
+      "manufacturing intelligence"
+    ],
+    "routes": [
+      "/app/operations/control-tower",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "mfg-intel-people-machines",
+    "title": "People & machines: assign operators and machines to sewing lines",
+    "summary": "Dated line assignments for people and machines, used by capacity instead of the line default; plus style standard SMV.",
+    "keywords": [
+      "manpower",
+      "line balancing",
+      "operator allocation",
+      "machine allocation",
+      "standard SMV",
+      "planning",
+      "operators",
+      "machines",
+      "line assignment",
+      "SMV",
+      "capacity",
+      "manufacturing intelligence"
+    ],
+    "routes": [
+      "/app/operations/control-tower",
+      "/app/production/setup"
+    ]
+  },
+  {
+    "id": "mfg-intel-cost-cash",
+    "title": "Cost & cash: order cost at completion and the factory cash requirement",
+    "summary": "Read-only estimates of what each confirmed order will cost and earn, and a weekly forecast of the cash the factory needs, with the financing gap.",
+    "keywords": [
+      "estimate at completion",
+      "EAC",
+      "cost at completion",
+      "order margin",
+      "cash requirement",
+      "cash forecast",
+      "financing gap",
+      "overdraft",
+      "BTB maturity",
+      "CPM",
+      "cost per minute",
+      "stale payables",
+      "cost",
+      "margin",
+      "cash flow",
+      "financing",
+      "control tower",
+      "manufacturing intelligence",
+      "finance"
+    ],
+    "routes": [
+      "/app/operations/control-tower",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "mfg-intel-predictions",
+    "title": "Predictions: delivery forecasts, bottlenecks and recommendations",
+    "summary": "Statistics from your own history: likely, safe and worst-case delivery dates, line efficiency, supplier lateness, unusual production and daily recommendations you can accept or reject. Nothing here changes a plan.",
+    "keywords": [
+      "delivery forecast",
+      "P50",
+      "P80",
+      "P90",
+      "on-time probability",
+      "line efficiency",
+      "supplier lateness",
+      "anomaly",
+      "calibration",
+      "bottleneck",
+      "accept recommendation",
+      "predictions",
+      "forecast",
+      "bottleneck",
+      "recommendation",
+      "control tower",
+      "manufacturing intelligence"
+    ],
+    "routes": [
+      "/app/operations/control-tower",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "mfg-intel-forward-plan",
+    "title": "Forward plan: capacity vs demand, scenarios and the scheduler",
+    "summary": "Look 90-180 days ahead: sewing capacity against confirmed, booked, tentative and forecast work, what-if scenarios, a finance-limited view and a scheduler that proposes line bookings for approval.",
+    "keywords": [
+      "rough-cut capacity",
+      "RCCP",
+      "capacity vs demand",
+      "what-if",
+      "scenario",
+      "frozen zone",
+      "changeover",
+      "auto schedule",
+      "line loading",
+      "forecast demand",
+      "finance constrained",
+      "forward plan",
+      "capacity",
+      "scenario",
+      "scheduler",
+      "control tower",
+      "manufacturing intelligence"
+    ],
+    "routes": [
+      "/app/operations/control-tower",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "mfg-setup",
+    "title": "Production setup: lines, factory units, shifts, optional units and calendar",
+    "summary": "Do this once before planning: choose a factory profile, set weekends, tick optional units, add sewing lines with their factory unit, add shifts and crew roles.",
+    "keywords": [
+      "line setup",
+      "add line",
+      "shift setup",
+      "weekend",
+      "holiday",
+      "factory calendar",
+      "multi-factory",
+      "unit",
+      "knitting",
+      "dyeing",
+      "washing",
+      "printing",
+      "crew role",
+      "line incharge",
+      "production setup",
+      "sewing line",
+      "shift",
+      "factory unit",
+      "optional units",
+      "calendar"
+    ],
+    "routes": [
+      "/app/production/setup",
+      "/app/production/calendar",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "mfg-ie-bulletins",
+    "title": "IE basics: operations library, operation bulletins and SMV",
+    "summary": "Create sewing operations with SMV, build an operation bulletin (OB) per style, and why planning, line booking and the scan station need it.",
+    "keywords": [
+      "OB",
+      "SMV",
+      "standard minute",
+      "industrial engineering",
+      "operation breakdown",
+      "line balance",
+      "work study",
+      "IE",
+      "operation bulletin",
+      "SMV",
+      "line balancing",
+      "operations"
+    ],
+    "routes": [
+      "/app/production/ie/operations",
+      "/app/production/ie/bulletins",
+      "/app/production/ie/line-balance",
+      "/app/production/ie"
+    ]
+  },
+  {
+    "id": "mfg-planning-deep",
+    "title": "Step-by-step: production planning (Pipeline, What-if / MRP, Plan history)",
+    "summary": "Use the Planning screen to check each order's readiness chain, ask Gemini AI for advice, run what-if and MRP, and release item plans to the shop floor.",
+    "keywords": [
+      "production planning",
+      "readiness",
+      "line allocation",
+      "AI allocate",
+      "what-if",
+      "MRP",
+      "plan history",
+      "release to shop floor",
+      "work order",
+      "WO",
+      "Gemini",
+      "capacity",
+      "pipeline",
+      "start readiness",
+      "material shortage",
+      "completion forecast",
+      "EWMA",
+      "planning",
+      "MRP",
+      "pipeline",
+      "readiness",
+      "AI",
+      "Gemini",
+      "manufacturing"
+    ],
+    "routes": [
+      "/app/production/planning",
+      "/app/production/line-plan",
+      "/app/production"
+    ]
+  },
+  {
+    "id": "mfg-line-plan-board",
+    "title": "Line plan board: book lines, several factories and planning conflicts",
+    "summary": "See every sewing line by factory unit, read booking status on each block, drag to reschedule with an AI check, and fix overlap, late-delivery and inactive-line conflicts.",
+    "keywords": [
+      "line loading",
+      "line booking",
+      "reservation",
+      "soft booked",
+      "firm booked",
+      "factory unit",
+      "late order",
+      "conflict",
+      "reschedule",
+      "drag and drop",
+      "gantt",
+      "line plan",
+      "planning board",
+      "multi-factory",
+      "unit",
+      "capacity",
+      "overlap",
+      "delivery date",
+      "sewing line"
+    ],
+    "routes": [
+      "/app/production/line-plan",
+      "/app/production/setup",
+      "/app/production/calendar"
+    ]
+  },
+  {
+    "id": "mfg-mo-deep",
+    "title": "Step-by-step: manufacturing orders",
+    "summary": "Create a manufacturing order for a finished item, move it through Start, Hold, Resume and Complete, track stages, and open a delivery challan when done.",
+    "keywords": [
+      "MO",
+      "production order",
+      "job order",
+      "work order",
+      "stage",
+      "finished goods",
+      "challan",
+      "manufacturing order",
+      "MO",
+      "production",
+      "stages"
+    ],
+    "routes": [
+      "/app/production/manufacturing-orders",
+      "/app/production/planning",
+      "/app/inventory/delivery-challans"
+    ]
+  },
+  {
+    "id": "mfg-cutting-pipeline",
+    "title": "Cutting pipeline: marker, lay plan, cut ticket and bundle barcodes",
+    "summary": "Create a marker plan for an order, add a lay plan and cut ticket, generate bundles, print the barcode PDF and look up any bundle label.",
+    "keywords": [
+      "cutting",
+      "marker",
+      "lay",
+      "cut ticket",
+      "bundle card",
+      "bundle tag",
+      "barcode",
+      "cutting section",
+      "katai",
+      "cutting",
+      "marker",
+      "lay plan",
+      "cut ticket",
+      "bundle",
+      "barcode"
+    ],
+    "routes": [
+      "/app/production/cutting/pipeline",
+      "/app/production/hourly/cutting",
+      "/app/production/scan-station"
+    ]
+  },
+  {
+    "id": "mfg-shop-floor-execution",
+    "title": "Cutting, sewing and finishing shop-floor screens: start, hold and complete operations",
+    "summary": "Run the work-order operation queue for each department: Start, Hold, Resume and Complete with in/out/scrap quantities, assign operators and log downtime.",
+    "keywords": [
+      "operation queue",
+      "start operation",
+      "complete",
+      "scrap",
+      "downtime",
+      "machine breakdown",
+      "power cut",
+      "OEE",
+      "packing",
+      "finishing",
+      "iron",
+      "WO",
+      "shop floor",
+      "cutting",
+      "sewing",
+      "finishing",
+      "operation",
+      "downtime",
+      "work order"
+    ],
+    "routes": [
+      "/app/production/cutting",
+      "/app/production/sewing",
+      "/app/production/finishing-packing"
+    ]
+  },
+  {
+    "id": "mfg-hourly-deep",
+    "title": "Step-by-step: hourly production entry (cutting, sewing, iron, finishing)",
+    "summary": "Enter good and reject pieces for each hour slot by date, shift and sewing line or machine — one Save per hour — with an English / Bangla switch.",
+    "keywords": [
+      "hourly production",
+      "hourly report",
+      "hour wise",
+      "ghonta",
+      "good",
+      "reject",
+      "line output",
+      "target",
+      "production entry",
+      "Bangla",
+      "বাংলা",
+      "hourly",
+      "shop floor",
+      "cutting",
+      "sewing",
+      "finishing",
+      "iron",
+      "output"
+    ],
+    "routes": [
+      "/app/production/hourly/cutting",
+      "/app/production/hourly/sewing",
+      "/app/production/hourly/iron",
+      "/app/production/hourly/finishing"
+    ]
+  },
+  {
+    "id": "mfg-scan-station",
+    "title": "Scan station: count bundles per operation on a tablet",
+    "summary": "Set the line, order, operation and operator once, then scan each bundle barcode; output and earned minutes update by hour, and scans wait on the device when Wi-Fi drops.",
+    "keywords": [
+      "bundle tracking",
+      "bundle scan",
+      "piece rate",
+      "WIP",
+      "operator efficiency",
+      "tablet",
+      "scanner",
+      "offline",
+      "earned minutes",
+      "Bangla",
+      "বাংলা",
+      "scan",
+      "barcode",
+      "bundle",
+      "operation",
+      "SMV",
+      "earned minutes",
+      "shop floor",
+      "offline",
+      "line output"
+    ],
+    "routes": [
+      "/app/production/scan-station",
+      "/app/production/cutting/pipeline",
+      "/app/production/ie/bulletins"
+    ]
+  },
+  {
+    "id": "mfg-supervisor-tablet",
+    "title": "For line supervisors on a tablet (Bangla notes / বাংলা নির্দেশনা)",
+    "summary": "A simple daily routine for supervisors using a tablet: scan station, hourly entry and inline QC, with the Bangla words you will see on screen.",
+    "keywords": [
+      "বাংলা",
+      "Bangla",
+      "Bengali",
+      "supervisor",
+      "line chief",
+      "line incharge",
+      "tablet",
+      "mobile",
+      "daily routine",
+      "ঘণ্টাভিত্তিক",
+      "স্ক্যান",
+      "tablet",
+      "supervisor",
+      "Bangla",
+      "scan station",
+      "hourly",
+      "shop floor",
+      "QC"
+    ],
+    "routes": [
+      "/app/production/scan-station",
+      "/app/production/hourly/sewing",
+      "/app/production/quality"
+    ]
+  },
+  {
+    "id": "mfg-crew-sheet",
+    "title": "Daily crew sheet and weekly crew roster",
+    "summary": "Plan manpower per line and shift: pre-fill from the line template, sync attendance, find substitutes for people on leave, then submit, approve and lock the sheet.",
+    "keywords": [
+      "manpower",
+      "crew sheet",
+      "roster",
+      "absent",
+      "leave",
+      "substitute",
+      "operator",
+      "helper",
+      "headcount",
+      "crew",
+      "manpower",
+      "roster",
+      "attendance",
+      "line"
+    ],
+    "routes": [
+      "/app/production/crew-daily",
+      "/app/production/crew-roster",
+      "/app/production/setup"
+    ]
+  },
+  {
+    "id": "mfg-optional-units",
+    "title": "Optional units: knitting hub, dyeing and other department pages",
+    "summary": "Turn on knitting, dyeing, printing, AOP, embroidery, elastic or washing, then use their department pages and hourly pages.",
+    "keywords": [
+      "knitting",
+      "dyeing",
+      "AOP",
+      "all over print",
+      "embroidery",
+      "elastic",
+      "washing",
+      "greige",
+      "subcontract",
+      "job work",
+      "recipe",
+      "batch",
+      "knitting",
+      "dyeing",
+      "printing",
+      "washing",
+      "embroidery",
+      "optional units",
+      "department"
+    ],
+    "routes": [
+      "/app/production/setup",
+      "/app/production/knitting",
+      "/app/production/dyeing",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "mfg-production-control-center",
+    "title": "Production Control Center: TNA, machine match, cutting loss, live floor, finishing",
+    "summary": "One hub for order readiness and TNA slip warnings, OB vs line machine matching, cutting process-loss variance, live hourly sewing/quality board, and finishing-to-pack funnel.",
+    "keywords": [
+      "production",
+      "control-center",
+      "tna",
+      "hourly",
+      "cutting",
+      "finishing",
+      "production",
+      "control-center",
+      "tna",
+      "hourly",
+      "cutting",
+      "finishing"
+    ],
+    "routes": [
+      "/app/production/control-center",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "mfg-inbound-job-work",
+    "title": "Inbound Job Work (CMT): customer materials, produce, deliver, bill CM",
+    "summary": "When another factory sends free materials for cutting/sewing/finishing, track the contract, zero-value materials, delivery, one CM rate bill, cash/bank receipt, then close.",
+    "keywords": [
+      "inbound job work",
+      "CMT",
+      "cut make trim",
+      "customer materials",
+      "free issue",
+      "CM rate",
+      "job work bill",
+      "principal factory",
+      "job work",
+      "CMT",
+      "inbound",
+      "CM",
+      "service revenue",
+      "free issue"
+    ],
+    "routes": [
+      "/app/production/job-work",
+      "/app/production/job-work/new",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "mfg-efficiency-reports",
+    "title": "Measure production: overview KPIs, efficiency report, WIP and Cost & CM",
+    "summary": "Read today's output and efficiency per line, downtime and OEE-like figures, WIP journal vouchers and CM analysis.",
+    "keywords": [
+      "efficiency",
+      "line efficiency",
+      "output",
+      "OEE",
+      "downtime",
+      "WIP",
+      "work in progress",
+      "CM",
+      "cost of making",
+      "target vs actual",
+      "KPI",
+      "efficiency",
+      "KPI",
+      "WIP",
+      "CM",
+      "OEE",
+      "downtime",
+      "reports"
+    ],
+    "routes": [
+      "/app/production",
+      "/app/reports/production-efficiency",
+      "/app/production/costs",
+      "/app/production/ie"
+    ]
+  },
+  {
+    "id": "quality-overview",
+    "title": "Quality overview: which screen for which check",
+    "summary": "Map of every quality screen — inline QC on the line, formal inspections, lab tests, NCR/CAPA follow-up, returns and the dashboard — and how they connect to shipment.",
+    "keywords": [
+      "quality control",
+      "QA",
+      "QC",
+      "inspection",
+      "final inspection",
+      "inline",
+      "AQL",
+      "defect",
+      "NCR",
+      "CAPA",
+      "lab test",
+      "buyer inspection",
+      "challan",
+      "quality",
+      "QC",
+      "inspection",
+      "CAPA",
+      "NCR",
+      "overview"
+    ],
+    "routes": [
+      "/app/quality/dashboard",
+      "/app/quality/inspections",
+      "/app/quality/lab-tests",
+      "/app/quality/capa",
+      "/app/quality/returns",
+      "/app/quality/qc",
+      "/app/production/quality"
+    ]
+  },
+  {
+    "id": "qc-shop-floor-inline",
+    "title": "Shop-floor QC: hourly inline checks on a sewing line",
+    "summary": "Record how many pieces were checked, passed and failed for one line and hour, and read the defect Pareto for the day.",
+    "keywords": [
+      "inline inspection",
+      "roaming QC",
+      "end line QC",
+      "hourly QC",
+      "defect pareto",
+      "DHU",
+      "pass",
+      "fail",
+      "sewing line",
+      "inline QC",
+      "shop floor",
+      "hourly",
+      "defect",
+      "pareto"
+    ],
+    "routes": [
+      "/app/production/quality"
+    ]
+  },
+  {
+    "id": "qc-inspections",
+    "title": "Step-by-step: record an in-process or final inspection",
+    "summary": "Record a quality check against a work order — In Process or Final, Pass / Fail / Reject, defect code and remarks — and know what to do when it fails.",
+    "keywords": [
+      "final inspection",
+      "inline inspection",
+      "pre-final",
+      "buyer inspection",
+      "AQL",
+      "pass",
+      "fail",
+      "reject",
+      "defect code",
+      "QC classic",
+      "inspection",
+      "final inspection",
+      "in-process",
+      "QC",
+      "work order"
+    ],
+    "routes": [
+      "/app/quality/inspections",
+      "/app/quality/qc"
+    ]
+  },
+  {
+    "id": "qc-ncr-capa",
+    "title": "Step-by-step: NCR and CAPA (fix a quality problem)",
+    "summary": "Raise an NCR for a failed check, add a CAPA with corrective and preventive actions and a due date, move both to In Progress and Close, and understand the challan block.",
+    "keywords": [
+      "CAPA",
+      "NCR",
+      "non-conformance",
+      "corrective action",
+      "preventive action",
+      "root cause",
+      "8D",
+      "challan block",
+      "quality issue",
+      "complaint",
+      "CAPA",
+      "NCR",
+      "corrective action",
+      "preventive action",
+      "quality"
+    ],
+    "routes": [
+      "/app/quality/capa",
+      "/app/quality/inspections",
+      "/app/inventory/delivery-challans",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "qc-lab-tests",
+    "title": "Lab tests: record fabric, trim and garment test results",
+    "summary": "Record a lab test result (Pass / Fail / Reject) against a work order with a defect code and remarks, and see all lab tests in one list.",
+    "keywords": [
+      "lab",
+      "shrinkage",
+      "colour fastness",
+      "color fastness",
+      "GSM",
+      "pilling",
+      "seam strength",
+      "test report",
+      "fabric test",
+      "lab test",
+      "fabric test",
+      "quality",
+      "work order"
+    ],
+    "routes": [
+      "/app/quality/lab-tests"
+    ]
+  },
+  {
+    "id": "qc-returns",
+    "title": "Returns: view material returned from production",
+    "summary": "See material that production returned to the warehouse (issue, quantity, warehouse, time) and filter by work order.",
+    "keywords": [
+      "material return",
+      "return to store",
+      "excess fabric",
+      "reject return",
+      "issue return",
+      "MRN",
+      "returns",
+      "material return",
+      "quality",
+      "inventory"
+    ],
+    "routes": [
+      "/app/quality/returns"
+    ]
+  },
+  {
+    "id": "qc-dashboard",
+    "title": "QC Dashboard and QC Summary report",
+    "summary": "Read pass rate, open NCR, pending CAPA, defect distribution and high-risk lines for a date range, and use the QC Summary report for the same figures.",
+    "keywords": [
+      "quality dashboard",
+      "pass rate",
+      "defect rate",
+      "DHU",
+      "QC report",
+      "QC summary",
+      "high risk line",
+      "defect distribution",
+      "QC dashboard",
+      "pass rate",
+      "defects",
+      "NCR",
+      "CAPA",
+      "report"
+    ],
+    "routes": [
+      "/app/quality/dashboard",
+      "/app/reports/qc-summary"
+    ]
+  },
+  {
+    "id": "ai-tools-overview",
+    "title": "AI Tools: what the AI can do for you (map)",
+    "summary": "A plain-English map of every AI feature in P7 ERP, what each one can and cannot do, and why a person always confirms before anything changes.",
+    "keywords": [
+      "artificial intelligence",
+      "chatbot",
+      "chat",
+      "Gemini",
+      "OpenRouter",
+      "Ollama",
+      "copilot",
+      "AI help",
+      "what can AI do",
+      "AI safe",
+      "AI",
+      "assistant",
+      "automation",
+      "agents",
+      "predictions",
+      "weekly report",
+      "governance",
+      "human in the loop"
+    ],
+    "routes": [
+      "/app/ai/assistant",
+      "/app/ai/automation",
+      "/app/ai/predictions",
+      "/app/ai/weekly-reports",
+      "/app/ai/agents"
+    ]
+  },
+  {
+    "id": "ai-privacy-data",
+    "title": "AI and your data: privacy in simple words",
+    "summary": "What the AI can see, where your question goes, what is stored, and what you should never type into an AI box.",
+    "keywords": [
+      "confidential",
+      "is AI safe",
+      "data leak",
+      "GDPR",
+      "secret",
+      "cloud",
+      "paid processing",
+      "who sees my data",
+      "AI",
+      "privacy",
+      "security",
+      "data protection",
+      "tenant",
+      "audit"
+    ],
+    "routes": [
+      "/app/ai/assistant",
+      "/app/settings/config",
+      "/app/settings/roles"
+    ]
+  },
+  {
+    "id": "ai-assistant-drawer",
+    "title": "Ask the AI assistant (✦ drawer and AI Assistant page)",
+    "summary": "Open the ✦ drawer from any screen, ask about the order or customer you are looking at, and use the full AI Assistant page for sessions and Quick Actions.",
+    "keywords": [
+      "ask AI",
+      "sparkle button",
+      "Prime7 AI",
+      "chatbot",
+      "question",
+      "context",
+      "Approve Paid Processing",
+      "AI Tool",
+      "agent mode",
+      "Checked",
+      "AI",
+      "assistant",
+      "chat",
+      "drawer",
+      "screen context",
+      "quick actions",
+      "sessions"
+    ],
+    "routes": [
+      "/app/ai/assistant",
+      "/app/orders",
+      "/app/customers"
+    ]
+  },
+  {
+    "id": "ai-exception-agents",
+    "title": "Exception agents: find problems, confirm who to tell",
+    "summary": "Agents flag overdue TNA actions, expiring LCs and BOM materials not on PO, and prepare an owner brief. A manager confirms before anything is sent.",
+    "keywords": [
+      "alerts",
+      "human in the loop",
+      "approval",
+      "morning brief",
+      "late TNA",
+      "LC expire",
+      "BTB",
+      "notify",
+      "dismiss",
+      "ai.agents.confirm",
+      "daily digest",
+      "AI",
+      "agents",
+      "exceptions",
+      "TNA",
+      "LC expiry",
+      "BOM",
+      "shortage",
+      "owner brief",
+      "governance"
+    ],
+    "routes": [
+      "/app/ai/agents",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "ai-ask-a-figure",
+    "title": "Ask a figure: pin answers to your dashboard",
+    "summary": "Type a question like \"late orders\" on the dashboard; the answer comes from a fixed list of figures and can be pinned as a card.",
+    "keywords": [
+      "natural language",
+      "ask",
+      "cards",
+      "how many",
+      "late orders",
+      "open orders",
+      "figure",
+      "number",
+      "AI",
+      "dashboard",
+      "metric",
+      "KPI",
+      "question",
+      "pin"
+    ],
+    "routes": [
+      "/app",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "ai-dashboard-brief",
+    "title": "AI daily brief and cash flow brief on the dashboard",
+    "summary": "Generate a short executive summary of today's KPIs and a 30/60/90-day cash-flow narrative from the dashboard.",
+    "keywords": [
+      "daily summary",
+      "Generate Brief",
+      "owner summary",
+      "morning report",
+      "cash forecast",
+      "AI",
+      "dashboard",
+      "brief",
+      "summary",
+      "cash flow",
+      "executive"
+    ],
+    "routes": [
+      "/app",
+      "/app/ai/weekly-reports",
+      "/app/ai/agents"
+    ]
+  },
+  {
+    "id": "ai-document-autofill",
+    "title": "Fill a form from a document (AI autofill)",
+    "summary": "Upload a business card, inquiry sheet or PDF, review the extracted fields, apply the ones you trust, then save the form yourself.",
+    "keywords": [
+      "scan business card",
+      "read PDF",
+      "import from document",
+      "Extract data",
+      "Import Customer Info",
+      "Import Inquiry Info",
+      "tech pack",
+      "buyer inquiry",
+      "AI",
+      "OCR",
+      "extract",
+      "autofill",
+      "customer",
+      "inquiry",
+      "document",
+      "upload"
+    ],
+    "routes": [
+      "/app/customers/new",
+      "/app/inquiries/new",
+      "/app/hr/employees/ai-onboard"
+    ]
+  },
+  {
+    "id": "ai-automation-drafts",
+    "title": "AI Automation: draft actions, data quality and rules",
+    "summary": "Describe a draft action in words, get a preview and a one-time confirmation token, and only then execute it. Also run data-quality scans and read the rule catalog.",
+    "keywords": [
+      "Propose action",
+      "Confirm and execute",
+      "confirmation token",
+      "reminder",
+      "draft message",
+      "AI Automation",
+      "unified approvals",
+      "AI",
+      "automation",
+      "draft",
+      "token",
+      "data quality",
+      "rules",
+      "governance",
+      "approvals"
+    ],
+    "routes": [
+      "/app/ai/automation",
+      "/app/ai/assistant"
+    ]
+  },
+  {
+    "id": "ai-predictions",
+    "title": "AI Predictions: forecasts you can check",
+    "summary": "Run quick forecasts (cash flow, inventory shortage, production output, shipment delay risk) or a custom forecast, then open each run to see charts, confidence and assumptions.",
+    "keywords": [
+      "projection",
+      "Run forecast",
+      "Generate Forecast",
+      "quick forecast",
+      "profitability",
+      "anomalies",
+      "what will happen",
+      "AI",
+      "forecast",
+      "prediction",
+      "cash flow",
+      "inventory",
+      "planning",
+      "anomaly"
+    ],
+    "routes": [
+      "/app/ai/predictions",
+      "/app/finance/cash-forecast",
+      "/app/production/planning"
+    ]
+  },
+  {
+    "id": "ai-weekly-reports",
+    "title": "Weekly AI reports: a stored summary for management",
+    "summary": "Each week the system stores an executive summary built from live KPIs; open past weeks, compare with the week before and print.",
+    "keywords": [
+      "Monday report",
+      "weekly summary",
+      "Generate this week",
+      "Regenerate",
+      "MIS summary",
+      "Gemini",
+      "AI",
+      "weekly report",
+      "executive summary",
+      "KPI",
+      "management"
+    ],
+    "routes": [
+      "/app/ai/weekly-reports"
+    ]
+  },
+  {
+    "id": "hr-overview",
+    "title": "HR module map",
+    "summary": "Find every HR screen in the sidebar, learn the order to set things up, and see how attendance and leave feed payroll.",
+    "keywords": [
+      "human resources",
+      "HR map",
+      "employee",
+      "staff",
+      "worker",
+      "karmachari",
+      "hajira",
+      "attendance",
+      "chhuti",
+      "leave",
+      "salary",
+      "beton",
+      "payroll",
+      "self service",
+      "বাংলা",
+      "permission",
+      "hr.attendance.manage",
+      "hr.leave.types.manage",
+      "Bangladesh",
+      "tabs",
+      "hub",
+      "HR",
+      "overview",
+      "attendance",
+      "leave",
+      "payroll",
+      "ESS",
+      "Bangla"
+    ],
+    "routes": [
+      "/app/hr",
+      "/app/hr/departments",
+      "/app/hr/designations",
+      "/app/hr/sections",
+      "/app/hr/employees",
+      "/app/hr/employees/ai-onboard",
+      "/app/hr/attendance/shifts",
+      "/app/hr/attendance/entries",
+      "/app/hr/attendance/devices",
+      "/app/hr/attendance/summary",
+      "/app/hr/settings",
+      "/app/hr/leave/types",
+      "/app/hr/leave/requests",
+      "/app/hr/leave/approvals",
+      "/app/hr/payroll/components",
+      "/app/hr/payroll/salary-structures",
+      "/app/hr/payroll/assignments",
+      "/app/hr/payroll/periods",
+      "/app/hr/payroll/runs",
+      "/app/hr/payroll/advances",
+      "/app/hr/payroll/bonuses",
+      "/app/hr/payroll/statutory",
+      "/app/hr/payroll/approvals",
+      "/app/hr/payroll/payslips",
+      "/app/hr/performance/cycles",
+      "/app/hr/recruitment/requisitions",
+      "/app/hr/ess/profile",
+      "/app/hr/ess/leave",
+      "/app/hr/compliance",
+      "/app/hr/ai-insights",
+      "/app/hr/reports"
+    ]
+  },
+  {
+    "id": "hr-org-setup",
+    "title": "Set up departments, designations and sections & lines",
+    "summary": "Create the organisation masters that every employee record points to: departments, job titles and factory floors or lines.",
+    "keywords": [
+      "department",
+      "designation",
+      "job title",
+      "position",
+      "post",
+      "padobi",
+      "line",
+      "floor",
+      "unit",
+      "section",
+      "org chart",
+      "quick add",
+      "auto code",
+      "job description",
+      "undefined",
+      "delete department",
+      "type to filter",
+      "HR",
+      "departments",
+      "designations",
+      "sections",
+      "lines",
+      "setup"
+    ],
+    "routes": [
+      "/app/hr/departments",
+      "/app/hr/designations",
+      "/app/hr/sections"
+    ]
+  },
+  {
+    "id": "hr-add-employee",
+    "title": "Add an employee and complete the profile",
+    "summary": "Create a new employee (the employee number is given automatically), link their login, then fill the Personal, Job, Photo & biometrics and Documents tabs and print an ID card.",
+    "keywords": [
+      "add employee",
+      "new joiner",
+      "new worker",
+      "onboard",
+      "hire",
+      "employee code",
+      "employee number",
+      "employee ID",
+      "ID card",
+      "appointment letter",
+      "NID",
+      "national ID",
+      "birth registration",
+      "photo",
+      "webcam",
+      "fingerprint",
+      "face",
+      "CV upload",
+      "import employees",
+      "excel",
+      "link user",
+      "karmi",
+      "HR",
+      "employees",
+      "onboarding",
+      "employee master",
+      "ESS"
+    ],
+    "routes": [
+      "/app/hr/employees",
+      "/app/settings/users"
+    ]
+  },
+  {
+    "id": "hr-ai-onboarding",
+    "title": "AI employee onboarding from CV and NID",
+    "summary": "Upload a CV, NID, birth or medical certificate, let AI read the fields, check them, then create the employee in one click.",
+    "keywords": [
+      "scan CV",
+      "resume",
+      "NID scan",
+      "national ID",
+      "birth certificate",
+      "medical certificate",
+      "OCR",
+      "auto fill",
+      "AI onboard",
+      "HR",
+      "AI",
+      "OCR",
+      "onboarding",
+      "employees"
+    ],
+    "routes": [
+      "/app/hr/employees/ai-onboard",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "hr-employee-workspace",
+    "title": "Unified employee workspace: add and edit employees",
+    "summary": "One tabbed screen to add and edit employees: AI autofill, family and both addresses, quick-add drop-downs, salary with the legal minimum check, bank and facilities, a truthful checklist and QR-signed appointment letters.",
+    "keywords": [
+      "add employee",
+      "employee workspace",
+      "onboarding",
+      "AI autofill",
+      "father name",
+      "permanent address",
+      "bKash",
+      "bank account",
+      "wage grade",
+      "minimum wage",
+      "facilities",
+      "probation",
+      "appointment letter",
+      "job description",
+      "QR verification",
+      "gate pass",
+      "checklist",
+      "salary components",
+      "increment",
+      "promotion",
+      "edit current salary",
+      "correction",
+      "information center",
+      "print employee",
+      "TDS",
+      "show calculation",
+      "change approvals",
+      "tier 1",
+      "tier 2",
+      "overtime",
+      "friday allowance",
+      "tiffin bill",
+      "lunch bill",
+      "HR",
+      "employees",
+      "onboarding",
+      "AI",
+      "salary",
+      "documents",
+      "checklist"
+    ],
+    "routes": [
+      "/app/hr/employees/new",
+      "/app/hr/employees",
+      "/app/hr/change-approvals",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "hr-shifts-roster-holidays",
+    "title": "Set up shifts, holidays and the roster",
+    "summary": "Create shift times, enter the year's holidays and put each worker on a shift (or week off) for each day.",
+    "keywords": [
+      "shift",
+      "duty time",
+      "night shift",
+      "roster",
+      "duty roster",
+      "week off",
+      "weekly holiday",
+      "holiday",
+      "chhutir din",
+      "Eid",
+      "public holiday",
+      "HR",
+      "attendance",
+      "shifts",
+      "roster",
+      "holidays"
+    ],
+    "routes": [
+      "/app/hr/attendance/shifts",
+      "/app/hr/attendance/holidays",
+      "/app/hr/attendance/roster"
+    ]
+  },
+  {
+    "id": "hr-settings-weekend",
+    "title": "HR Settings: weekend days",
+    "summary": "Choose the company's weekly holiday so leave requests do not count those days.",
+    "keywords": [
+      "weekly holiday",
+      "friday",
+      "saturday",
+      "off day",
+      "HR",
+      "settings",
+      "weekend",
+      "leave",
+      "holiday"
+    ],
+    "routes": [
+      "/app/hr/settings",
+      "/app/hr/leave/requests"
+    ]
+  },
+  {
+    "id": "hr-daily-attendance",
+    "title": "Enter daily attendance, fix punches and read the summary",
+    "summary": "Record in and out times by hand or as a biometric batch, approve punch corrections, and check present, absent, late and leave days.",
+    "keywords": [
+      "attendance",
+      "hajira",
+      "punch",
+      "in time",
+      "out time",
+      "biometric",
+      "fingerprint",
+      "card punch",
+      "missed punch",
+      "late",
+      "absent",
+      "regularize",
+      "correction",
+      "attendance summary",
+      "hr.attendance.manage",
+      "HR",
+      "attendance",
+      "biometric",
+      "regularization",
+      "summary"
+    ],
+    "routes": [
+      "/app/hr/attendance/entries",
+      "/app/hr/attendance/regularizations",
+      "/app/hr/attendance/summary"
+    ]
+  },
+  {
+    "id": "hr-attendance-devices",
+    "title": "Attendance devices and punch import",
+    "summary": "Register fingerprint / card machines, import their punch files or let them push punches, and see how punches become daily attendance.",
+    "keywords": [
+      "machine",
+      "attlog",
+      "card",
+      "clock in",
+      "API key",
+      "cloud push",
+      "ADMS",
+      "iclock",
+      "device PIN",
+      "HR",
+      "attendance",
+      "device",
+      "biometric",
+      "fingerprint",
+      "ZKTeco",
+      "punch",
+      "import"
+    ],
+    "routes": [
+      "/app/hr/attendance/devices",
+      "/app/hr/attendance/entries"
+    ]
+  },
+  {
+    "id": "hr-overtime",
+    "title": "Overtime rules and approving overtime",
+    "summary": "Set weekday, weekend and holiday OT multipliers, then approve pending overtime entries so payroll pays them.",
+    "keywords": [
+      "OT",
+      "overtime",
+      "extra hours",
+      "OT rate",
+      "multiplier",
+      "double OT",
+      "holiday OT",
+      "approve OT",
+      "HR",
+      "overtime",
+      "OT",
+      "attendance"
+    ],
+    "routes": [
+      "/app/hr/attendance/overtime-rules",
+      "/app/hr/attendance/overtime"
+    ]
+  },
+  {
+    "id": "hr-leave-setup",
+    "title": "Set up leave types, policies and balances",
+    "summary": "Create leave types such as casual and sick leave, check yearly quotas, and run the year-end carry forward.",
+    "keywords": [
+      "leave type",
+      "casual leave",
+      "CL",
+      "sick leave",
+      "SL",
+      "earned leave",
+      "EL",
+      "annual leave",
+      "maternity",
+      "quota",
+      "carry forward",
+      "encashment",
+      "leave balance",
+      "chhuti",
+      "hr.leave.types.manage",
+      "HR",
+      "leave",
+      "leave types",
+      "policies",
+      "balances",
+      "setup"
+    ],
+    "routes": [
+      "/app/hr/leave/types",
+      "/app/hr/leave/policies",
+      "/app/hr/leave/balances"
+    ]
+  },
+  {
+    "id": "hr-leave-request-approval",
+    "title": "Apply for leave and approve it",
+    "summary": "Enter a leave application for a worker (or let them use My Leave), approve or reject it, and see it on the leave calendar.",
+    "keywords": [
+      "apply leave",
+      "leave application",
+      "chhutir abedon",
+      "approve leave",
+      "reject leave",
+      "pending leave",
+      "leave calendar",
+      "insufficient leave balance",
+      "half day",
+      "HR",
+      "leave",
+      "approval",
+      "leave request",
+      "calendar"
+    ],
+    "routes": [
+      "/app/hr/leave/requests",
+      "/app/hr/leave/approvals",
+      "/app/hr/leave/calendar"
+    ]
+  },
+  {
+    "id": "hr-class-requests",
+    "title": "HR Class requests (voucher-style approvals)",
+    "summary": "When User authority classes is on, Class 3/4 enter HR changes, Class 2 recommends, and a different Class 1 approves — including new employee login (ESS or ERP).",
+    "keywords": [
+      "hr requests",
+      "class approve",
+      "recommend",
+      "new employee invite",
+      "ESS only",
+      "authority classes",
+      "HR",
+      "approvals",
+      "authority",
+      "ESS",
+      "Class 1",
+      "Class 2"
+    ],
+    "routes": [
+      "/app/hr/requests",
+      "/app/hr/class-requests",
+      "/app/hr/my"
+    ]
+  },
+  {
+    "id": "hr-ess",
+    "title": "Employee Self-Service: my profile, attendance, leave, payslips and tickets",
+    "summary": "Every employee with a linked login can update contact details, see attendance, apply for leave, view payslips and raise HR tickets — in English or Bangla.",
+    "keywords": [
+      "self service",
+      "ESS",
+      "my leave",
+      "my attendance",
+      "my payslip",
+      "salary slip",
+      "pay slip",
+      "my profile",
+      "HR ticket",
+      "complaint",
+      "Bangla",
+      "বাংলা",
+      "language",
+      "chhutir abedon",
+      "HR",
+      "ESS",
+      "self-service",
+      "Bangla",
+      "বাংলা",
+      "leave",
+      "payslips"
+    ],
+    "routes": [
+      "/app/hr/ess/profile",
+      "/app/hr/ess/attendance",
+      "/app/hr/ess/leave",
+      "/app/hr/ess/payslips",
+      "/app/hr/ess/tickets"
+    ]
+  },
+  {
+    "id": "hr-recruitment",
+    "title": "Recruitment: requisitions, candidates, interviews and offers",
+    "summary": "Open a vacancy, record applicants, log interviews and make an offer — then add the new joiner as an employee.",
+    "keywords": [
+      "recruit",
+      "hiring",
+      "vacancy",
+      "job opening",
+      "requisition",
+      "applicant",
+      "candidate",
+      "interview",
+      "offer letter",
+      "niyog",
+      "HR",
+      "recruitment",
+      "hiring",
+      "candidates",
+      "interviews",
+      "offers"
+    ],
+    "routes": [
+      "/app/hr/recruitment/requisitions",
+      "/app/hr/recruitment/candidates",
+      "/app/hr/recruitment/interviews",
+      "/app/hr/recruitment/offers"
+    ]
+  },
+  {
+    "id": "hr-performance",
+    "title": "Performance cycles, goals and reviews",
+    "summary": "Create a review period, follow goals, record review ratings and watch the performance dashboard.",
+    "keywords": [
+      "appraisal",
+      "performance review",
+      "KPI",
+      "goal",
+      "rating",
+      "increment",
+      "promotion",
+      "evaluation",
+      "HR",
+      "performance",
+      "appraisal",
+      "goals",
+      "reviews"
+    ],
+    "routes": [
+      "/app/hr/performance/cycles",
+      "/app/hr/performance/goals",
+      "/app/hr/performance/reviews",
+      "/app/hr/performance/dashboard"
+    ]
+  },
+  {
+    "id": "hr-employee-exit",
+    "title": "Employee exit (resignation or termination)",
+    "summary": "Record the resignation or termination, set the exit date, settle final pay and deactivate the employee — without deleting history.",
+    "keywords": [
+      "resign",
+      "resignation",
+      "termination",
+      "separation",
+      "exit",
+      "left job",
+      "final settlement",
+      "deactivate",
+      "inactive",
+      "absconding",
+      "lefty",
+      "unauthorised absence",
+      "retire",
+      "chakri chhara",
+      "HR",
+      "exit",
+      "separation",
+      "resignation",
+      "termination",
+      "employees"
+    ],
+    "routes": [
+      "/app/hr/employees",
+      "/app/hr/separations",
+      "/app/settings/users"
+    ]
+  },
+  {
+    "id": "hr-reports-analytics",
+    "title": "HR dashboard, reports, compliance and AI insights",
+    "summary": "Read the HR Dashboard and HR Reports, and (when switched on) the BSCI / WRAP / SEDEX compliance score and HR AI insights.",
+    "keywords": [
+      "HR report",
+      "attendance report",
+      "leave report",
+      "payroll report",
+      "compliance",
+      "buyer audit",
+      "social audit",
+      "BSCI",
+      "WRAP",
+      "SEDEX",
+      "turnover",
+      "AI insights",
+      "dashboard",
+      "HR",
+      "reports",
+      "dashboard",
+      "compliance",
+      "BSCI",
+      "WRAP",
+      "SEDEX",
+      "AI"
+    ],
+    "routes": [
+      "/app/hr",
+      "/app/hr/reports",
+      "/app/hr/compliance",
+      "/app/hr/ai-insights",
+      "/app/reports/employee",
+      "/app/reports/payroll"
+    ]
+  },
+  {
+    "id": "hr-bd-setup",
+    "title": "Configure HR for Bangladesh (RMG wage grades, leave and labour-law rules)",
+    "summary": "One click adds the official 2023 garments minimum-wage grades, designations, salary structures, leave types and settings; then review the rules and switch on enforcement area by area.",
+    "keywords": [
+      "configure for Bangladesh",
+      "Bangladesh setup",
+      "garments minimum wage",
+      "wage board",
+      "gazette 2023",
+      "grade 1",
+      "grade 4",
+      "apprentice",
+      "labour act",
+      "maternity 120 days",
+      "earned leave",
+      "festival holiday",
+      "gratuity",
+      "shromo ain",
+      "nimno mojuri",
+      "TDS",
+      "salary tax",
+      "show calculation",
+      "HR",
+      "Bangladesh",
+      "labour law",
+      "minimum wage",
+      "setup",
+      "payroll"
+    ],
+    "routes": [
+      "/app/hr/bangladesh-setup",
+      "/app/hr/bangladesh-rules"
+    ]
+  },
+  {
+    "id": "hr-manual-attendance",
+    "title": "Manual attendance: record IN now, OUT later",
+    "summary": "When the fingerprint or face machine is down, type the employee number (or scan the ID card) and the IN time, then add the OUT later from the Missing OUT list.",
+    "keywords": [
+      "manual punch",
+      "in time",
+      "out time",
+      "missing out",
+      "device offline",
+      "hajira",
+      "night shift",
+      "HR",
+      "attendance",
+      "manual attendance",
+      "missing out"
+    ],
+    "routes": [
+      "/app/hr/attendance/manual",
+      "/app/hr/attendance?tab=month-end-override"
+    ]
+  },
+  {
+    "id": "hr-gate-passes",
+    "title": "Temporary gate passes and the gate scan screen",
+    "summary": "Print a pass with a secure QR for a visitor, contractor or new joiner; the guard scans passes and employee ID cards and every scan is logged.",
+    "keywords": [
+      "visitor pass",
+      "temporary pass",
+      "gate",
+      "guard",
+      "QR scan",
+      "entry exit",
+      "HR",
+      "gate pass",
+      "security",
+      "visitor"
+    ],
+    "routes": [
+      "/app/hr/gate-passes",
+      "/app/hr/gate-scan"
+    ]
+  },
+  {
+    "id": "hr-cases-notices",
+    "title": "Notices, memos, show-cause and unauthorised absence (s.27(3A))",
+    "summary": "Issue printed notices in English and Bangla, record delivery, replies and hearings, and follow the 10-day + 7-day procedure for a worker absent without leave.",
+    "keywords": [
+      "memo",
+      "warning letter",
+      "show cause",
+      "lefty",
+      "absconding",
+      "unauthorised absence",
+      "27(3A)",
+      "deemed resignation",
+      "disciplinary",
+      "hearing",
+      "notish",
+      "HR",
+      "discipline",
+      "notice",
+      "absence",
+      "show cause"
+    ],
+    "routes": [
+      "/app/hr/cases"
+    ]
+  },
+  {
+    "id": "hr-manpower-control",
+    "title": "Factory manpower control (sanctioned strength, floor plan, SMV)",
+    "summary": "Set approved headcount by department and designation, block over-quota hires until a four-eyes exception is approved, then review floor suggested counts, organogram, daily attendance, SMV and ratios.",
+    "keywords": [
+      "sanctioned strength",
+      "manpower quota",
+      "exception",
+      "floor plan",
+      "organogram",
+      "org chart",
+      "hierarchy",
+      "span of control",
+      "daily attendance",
+      "industry SMV",
+      "factory SMV",
+      "operator helper ratio",
+      "HR",
+      "manpower",
+      "quota",
+      "SMV",
+      "organogram"
+    ],
+    "routes": [
+      "/app/hr/manpower",
+      "/app/hr/manpower/sanctioned",
+      "/app/hr/manpower/organogram",
+      "/app/production/crew-daily",
+      "/app/production/ie/line-balance"
+    ]
+  },
+  {
+    "id": "hr-salary-cost-wage-grades",
+    "title": "Salary cost and Bangladesh wage grades (new schedule, move employees)",
+    "summary": "See the monthly salary bill and salary accrued to date on the HR dashboard, enter a new effective-dated wage schedule from the circular, then move employees to their new grade with a preview.",
+    "keywords": [
+      "salary cost",
+      "monthly salary bill",
+      "accrued salary",
+      "salary to date",
+      "wage schedule",
+      "wage grade",
+      "gazette",
+      "circular",
+      "effective date",
+      "move employees",
+      "W-G1",
+      "E-G1",
+      "exempt management",
+      "HR",
+      "salary",
+      "wage grades",
+      "Bangladesh",
+      "payroll",
+      "RMG"
+    ],
+    "routes": [
+      "/app/hr",
+      "/app/hr/bangladesh-rules"
+    ]
+  },
+  {
+    "id": "hr-pay-overview",
+    "title": "Payroll module map — how monthly salary works",
+    "summary": "One-page map of every Payroll screen in the HR menu, the order to use them in, and who does each step.",
+    "keywords": [
+      "payroll",
+      "salary",
+      "beton",
+      "wages",
+      "salary sheet",
+      "monthly salary",
+      "pay run",
+      "payroll process",
+      "HR payroll",
+      "HR",
+      "payroll",
+      "salary",
+      "overview"
+    ],
+    "routes": [
+      "/app/hr/payroll/components",
+      "/app/hr/payroll/salary-structures",
+      "/app/hr/payroll/assignments",
+      "/app/hr/payroll/periods",
+      "/app/hr/payroll/runs",
+      "/app/hr/payroll/approvals",
+      "/app/hr/payroll/payslips",
+      "/app/reports/payroll"
+    ]
+  },
+  {
+    "id": "hr-pay-setup",
+    "title": "Payroll setup: components, salary structures and assignments",
+    "summary": "Create pay components, group them into salary structures, and assign a structure and base salary to every employee before the first run.",
+    "keywords": [
+      "salary structure",
+      "pay grade",
+      "grade",
+      "salary component",
+      "basic",
+      "house rent",
+      "medical allowance",
+      "conveyance",
+      "allowance",
+      "deduction",
+      "structure assignment",
+      "base salary",
+      "HR",
+      "payroll",
+      "setup",
+      "salary structure",
+      "components"
+    ],
+    "routes": [
+      "/app/hr/payroll/components",
+      "/app/hr/payroll/salary-structures",
+      "/app/hr/payroll/assignments",
+      "/app/hr/payroll/accounting-config"
+    ]
+  },
+  {
+    "id": "hr-pay-monthly-run",
+    "title": "Run monthly payroll step by step (preview → finalize → approve → post)",
+    "summary": "Create the month's period and run, preview the auto-calculated salaries, apply them, and take the run through finalize, approval, posting, payslips and the bank file.",
+    "keywords": [
+      "payroll run",
+      "salary process",
+      "process salary",
+      "salary sheet",
+      "auto calculate",
+      "preview",
+      "finalize",
+      "approve payroll",
+      "post to GL",
+      "lock period",
+      "month end salary",
+      "HR",
+      "payroll",
+      "payroll run",
+      "auto-calculate",
+      "approval"
+    ],
+    "routes": [
+      "/app/hr/payroll/periods",
+      "/app/hr/payroll/runs",
+      "/app/hr/payroll/approvals",
+      "/app/approvals",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "hr-pay-piece-rate",
+    "title": "Piece-rate and daily-wage workers (with the minimum-wage check)",
+    "summary": "Pay operators by pieces or standard minutes scanned at the Scan station, or by days present, and make sure nobody falls below the minimum wage.",
+    "keywords": [
+      "piece rate",
+      "piece work",
+      "contract rate",
+      "per piece",
+      "SAM",
+      "SMV",
+      "daily wage",
+      "daily basis",
+      "minimum wage",
+      "top up",
+      "operator code",
+      "pay basis",
+      "HR",
+      "payroll",
+      "piece rate",
+      "daily wage",
+      "minimum wage"
+    ],
+    "routes": [
+      "/app/hr/payroll/components",
+      "/app/hr/payroll/runs",
+      "/app/production/scan-station"
+    ]
+  },
+  {
+    "id": "hr-pay-overtime",
+    "title": "Overtime: rules, approval and how it is paid",
+    "summary": "Set overtime rules, approve overtime entries, and pay approved hours through an overtime component in payroll.",
+    "keywords": [
+      "overtime",
+      "OT",
+      "extra hours",
+      "OT rate",
+      "OT approval",
+      "double rate",
+      "OT hours",
+      "night duty",
+      "HR",
+      "payroll",
+      "overtime",
+      "OT"
+    ],
+    "routes": [
+      "/app/hr/attendance/overtime-rules",
+      "/app/hr/attendance/overtime",
+      "/app/hr/payroll/components",
+      "/app/hr/payroll/runs"
+    ]
+  },
+  {
+    "id": "hr-overtime-from-salary",
+    "title": "Overtime pay from salary",
+    "summary": "Pay approved overtime as hours × (base salary ÷ 208) × multiplier in payroll auto-calculate.",
+    "keywords": [
+      "208",
+      "overtime rate",
+      "double rate",
+      "OT_SALARY",
+      "HR",
+      "payroll",
+      "overtime",
+      "OT",
+      "salary",
+      "settings"
+    ],
+    "routes": [
+      "/app/hr/settings",
+      "/app/hr/payroll/runs",
+      "/app/hr/attendance/overtime-rules"
+    ]
+  },
+  {
+    "id": "hr-pay-bonus-advances",
+    "title": "Festival bonus, advances and loans",
+    "summary": "Declare festival and other bonuses, issue salary advances with a monthly recovery amount, and make sure both reach the salary sheet.",
+    "keywords": [
+      "festival bonus",
+      "Eid bonus",
+      "Puja bonus",
+      "utsab bhata",
+      "attendance bonus",
+      "performance bonus",
+      "salary advance",
+      "loan",
+      "advance recovery",
+      "installment",
+      "deduction",
+      "HR",
+      "payroll",
+      "bonus",
+      "festival bonus",
+      "advance",
+      "loan"
+    ],
+    "routes": [
+      "/app/hr/payroll/bonuses",
+      "/app/hr/payroll/advances",
+      "/app/hr/payroll/assignments"
+    ]
+  },
+  {
+    "id": "hr-pay-payslips-bank",
+    "title": "Payslips, bank advice file and posting to Finance",
+    "summary": "Generate and download payslips, export the bank CSV for salary transfer, and understand the journal voucher that Post GL creates.",
+    "keywords": [
+      "payslip",
+      "pay slip",
+      "salary slip",
+      "bank advice",
+      "bank file",
+      "salary transfer",
+      "bKash",
+      "Nagad",
+      "mobile wallet",
+      "salary voucher",
+      "post GL",
+      "journal",
+      "salary payable",
+      "HR",
+      "payroll",
+      "payslip",
+      "bank",
+      "finance",
+      "GL"
+    ],
+    "routes": [
+      "/app/hr/payroll/runs",
+      "/app/hr/payroll/payslips",
+      "/app/hr/payroll/accounting-config",
+      "/app/hr/ess/payslips",
+      "/app/accounts/vouchers"
+    ]
+  },
+  {
+    "id": "hr-pay-statutory-tax",
+    "title": "Statutory deductions and tax on salary",
+    "summary": "Use the Bangladesh payroll statutory calculator, the optional statutory config for PF and other contributions, and a tax deduction component for salary tax.",
+    "keywords": [
+      "statutory",
+      "provident fund",
+      "PF",
+      "AIT",
+      "TDS",
+      "income tax",
+      "salary tax",
+      "tax deduction",
+      "gratuity",
+      "compliance",
+      "labour law",
+      "NBR",
+      "HR",
+      "payroll",
+      "statutory",
+      "tax",
+      "PF",
+      "compliance"
+    ],
+    "routes": [
+      "/app/settings/statutory-compliance",
+      "/app/hr/payroll/statutory",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "hr-pay-final-settlement",
+    "title": "Final settlement when an employee leaves",
+    "summary": "Separation, department clearance and the calculated final settlement (salary to the last day, leave encashment, service benefit, notice pay, advances), then approve, post and pay.",
+    "keywords": [
+      "final settlement",
+      "full and final",
+      "F&F",
+      "resignation",
+      "termination",
+      "retirement",
+      "separation",
+      "leave encashment",
+      "notice pay",
+      "service benefit",
+      "gratuity",
+      "clearance",
+      "HR",
+      "payroll",
+      "final settlement",
+      "resignation",
+      "separation"
+    ],
+    "routes": [
+      "/app/hr/separations",
+      "/app/hr/payroll/assignments",
+      "/app/hr/payroll/advances",
+      "/app/accounts/vouchers"
+    ]
+  },
+  {
+    "id": "hr-pay-troubleshooting",
+    "title": "Payroll troubleshooting: common problems and fixes",
+    "summary": "Fixes for the payroll problems people hit most: minimum-wage warning, missing attendance or assignment, locked period, duplicate run and posting errors.",
+    "keywords": [
+      "payroll error",
+      "minimum wage warning",
+      "missing assignment",
+      "locked period",
+      "cannot finalize",
+      "run already exists",
+      "salary wrong",
+      "net pay wrong",
+      "payroll not posting",
+      "problem",
+      "help",
+      "HR",
+      "payroll",
+      "troubleshooting",
+      "errors"
+    ],
+    "routes": [
+      "/app/hr/payroll/runs",
+      "/app/hr/payroll/periods",
+      "/app/hr/payroll/assignments",
+      "/app/hr/attendance/entries",
+      "/app/hr/attendance/summary",
+      "/app/hr/attendance/overtime"
+    ]
+  },
+  {
+    "id": "hr-pay-salary-registers",
+    "title": "Department salary sheets, top sheet, wage register and private wage slips",
+    "summary": "Freeze a finalized payroll run, then print the department-wise salary sheet with its top sheet, the wage register and one private wage slip per employee, and record how each worker was paid.",
+    "keywords": [
+      "salary sheet",
+      "top sheet",
+      "department wise",
+      "wage register",
+      "form 38",
+      "wage slip",
+      "payslip zip",
+      "acknowledgement",
+      "revenue stamp",
+      "bKash salary",
+      "HR",
+      "payroll",
+      "salary sheet",
+      "wage register",
+      "payslip"
+    ],
+    "routes": [
+      "/app/hr/payroll/registers"
+    ]
+  },
+  {
+    "id": "hr-pay-allowances-bonuses",
+    "title": "Tiffin, lunch, dinner and night bills, Friday allowance, production bonus and Eid bonus",
+    "summary": "Set bill rules (including lunch and the Friday allowance) from attendance, calculate production bonus from output and allocate the festival bonus; each is approved by a manager and paid once in the next payroll run.",
+    "keywords": [
+      "tiffin bill",
+      "lunch bill",
+      "dinner bill",
+      "night bill",
+      "friday allowance",
+      "weekly holiday",
+      "production bonus",
+      "piece rate bonus",
+      "efficiency bonus",
+      "eid bonus",
+      "festival bonus",
+      "utsob bonus",
+      "HR",
+      "payroll",
+      "allowance",
+      "bonus",
+      "tiffin bill",
+      "night bill",
+      "lunch bill",
+      "friday allowance"
+    ],
+    "routes": [
+      "/app/hr/payroll/allowances",
+      "/app/hr/payroll/bonuses",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "fin-overview",
+    "title": "Finance module map",
+    "summary": "A map of the Finance menu: where to set up ledgers, enter vouchers, approve them, pay suppliers, receive money and reconcile the bank.",
+    "keywords": [
+      "accounts",
+      "accounting",
+      "hisab",
+      "ledger",
+      "voucher",
+      "bank",
+      "AP",
+      "AR",
+      "payable",
+      "receivable",
+      "finance menu",
+      "finance",
+      "accounts",
+      "vouchers",
+      "banking",
+      "map",
+      "overview"
+    ],
+    "routes": [
+      "/app/accounts",
+      "/app/accounts/vouchers",
+      "/app/accounts/vouchers/approval-queue",
+      "/app/accounts/purchase-workflow",
+      "/app/banking/accounts",
+      "/app/accounts/budgets",
+      "/app/banking/reconciliation",
+      "/app/finance/recurring-vouchers"
+    ]
+  },
+  {
+    "id": "fin-coming-from-tally",
+    "title": "Coming from Tally? Where to find things in P7",
+    "summary": "A side-by-side list of Tally screens and keys (F4–F7, Alt+C, Ctrl+A, bill-wise, cheque printing) and the matching P7 ERP screen.",
+    "keywords": [
+      "tally",
+      "tallyprime",
+      "tally erp 9",
+      "F4",
+      "F5",
+      "F6",
+      "F7",
+      "alt+c",
+      "ctrl+a",
+      "gateway",
+      "f11",
+      "bill-wise",
+      "agst ref",
+      "edit log",
+      "shortcut",
+      "tally",
+      "migration",
+      "shortcuts",
+      "keyboard",
+      "voucher",
+      "finance"
+    ],
+    "routes": [
+      "/app/accounts/vouchers",
+      "/app/accounts/groups",
+      "/app/accounts",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "fin-coa-setup",
+    "title": "Set up account groups and ledgers (chart of accounts)",
+    "summary": "Create account groups and ledgers, mark bank and bill-wise ledgers, import a chart of accounts from Excel, and add a missing ledger from inside a voucher.",
+    "keywords": [
+      "chart of accounts",
+      "COA",
+      "ledger",
+      "khata",
+      "group",
+      "sundry debtors",
+      "sundry creditors",
+      "bank ledger",
+      "bill-wise",
+      "opening balance",
+      "import excel",
+      "chart of accounts",
+      "ledger",
+      "account groups",
+      "setup",
+      "coa"
+    ],
+    "routes": [
+      "/app/finance/setup?tab=chart-of-accounts",
+      "/app/finance/setup?tab=account-groups",
+      "/app/accounts",
+      "/app/accounts/groups",
+      "/app/banking/accounts"
+    ]
+  },
+  {
+    "id": "fin-voucher-entry",
+    "title": "Step-by-step: enter a voucher (payment, receipt, journal, contra)",
+    "summary": "Open a new voucher, pick the type and financial year, add debit and credit lines, use the Entry assistant and AI narration, then save as draft or submit.",
+    "keywords": [
+      "voucher entry",
+      "JV",
+      "journal voucher",
+      "payment voucher",
+      "receipt voucher",
+      "contra",
+      "debit credit",
+      "narration",
+      "entry assistant",
+      "suggest with AI",
+      "multi currency",
+      "exchange rate",
+      "F5",
+      "F7",
+      "voucher",
+      "journal",
+      "payment",
+      "receipt",
+      "contra",
+      "debit",
+      "credit",
+      "shortcuts",
+      "financial year",
+      "ai"
+    ],
+    "routes": [
+      "/app/accounts/vouchers",
+      "/app/accounts/vouchers/approval-queue"
+    ]
+  },
+  {
+    "id": "fin-voucher-approval-queue",
+    "title": "Step-by-step: check, approve and post vouchers",
+    "summary": "Use the Voucher Approval Queue to see every voucher's approval stage, then move vouchers through Check, Recommend, Approve and Post — or reject, reverse or cancel posting with a reason.",
+    "keywords": [
+      "approve voucher",
+      "post voucher",
+      "check",
+      "recommend",
+      "reject",
+      "reverse",
+      "cancel posting",
+      "approval queue",
+      "maker checker",
+      "pending vouchers",
+      "voucher",
+      "approval",
+      "posting",
+      "reverse",
+      "workflow",
+      "finance"
+    ],
+    "routes": [
+      "/app/accounts/vouchers/approval-queue",
+      "/app/accounts/vouchers"
+    ]
+  },
+  {
+    "id": "fin-voucher-print",
+    "title": "Print a voucher with signatures and QR verification",
+    "summary": "Print or save a voucher as PDF in Standard, Compact or Audit layout, with up to three copies, approver signatures and a QR code anyone can scan to verify it.",
+    "keywords": [
+      "print voucher",
+      "pdf",
+      "signature",
+      "designation",
+      "QR code",
+      "verify",
+      "original duplicate",
+      "audit copy",
+      "voucher print",
+      "pdf",
+      "signature",
+      "qr",
+      "verification"
+    ],
+    "routes": [
+      "/app/accounts/vouchers/print",
+      "/app/accounts/vouchers",
+      "/app/my-signature"
+    ]
+  },
+  {
+    "id": "fin-receipts-payments",
+    "title": "Receive money from buyers and pay suppliers",
+    "summary": "Record customer receipts (receipt voucher, export PI payment, FX receipt) and supplier payments (payment voucher), and keep outstanding bills up to date.",
+    "keywords": [
+      "receipt voucher",
+      "payment voucher",
+      "collection",
+      "export proceeds",
+      "LC payment",
+      "realisation",
+      "contra",
+      "cash to bank",
+      "outstanding",
+      "settle bill",
+      "FX receipt",
+      "dollar receipt",
+      "receipt",
+      "payment",
+      "AR",
+      "AP",
+      "customer",
+      "supplier",
+      "bank",
+      "fx"
+    ],
+    "routes": [
+      "/app/accounts/vouchers",
+      "/app/accounts/outstanding-bills",
+      "/app/finance/fx-receipts",
+      "/app/commercial/proforma-invoices"
+    ]
+  },
+  {
+    "id": "fin-sub-ledger",
+    "title": "Sub-accounts for advances and hand loans",
+    "summary": "Track many people under one control ledger, and keep a Tally-style payment reference that becomes a bill only when the voucher is posted.",
+    "keywords": [
+      "finance",
+      "advances",
+      "hand loans",
+      "sub-accounts",
+      "finance",
+      "advances",
+      "hand loans",
+      "sub-accounts"
+    ],
+    "routes": [
+      "/app/finance/sub-ledger",
+      "/app/accounts/vouchers",
+      "/app/accounts"
+    ]
+  },
+  {
+    "id": "fin-bills-ap",
+    "title": "Step-by-step: supplier bills and purchase & AP",
+    "summary": "Turn received goods into supplier bills — from Vendor bills (GRN) or Purchase & AP — post them to payables, and follow open bills until they are paid.",
+    "keywords": [
+      "accounts payable",
+      "supplier bill",
+      "vendor bill",
+      "purchase bill",
+      "GRN",
+      "GRNI",
+      "goods received not billed",
+      "post AP",
+      "outstanding bills",
+      "aging",
+      "three way match",
+      "AP",
+      "bills",
+      "payable",
+      "supplier",
+      "vendor bill",
+      "GRN",
+      "GRNI"
+    ],
+    "routes": [
+      "/app/accounts/vendor-bills",
+      "/app/accounts/purchase-workflow",
+      "/app/accounts/outstanding-bills"
+    ]
+  },
+  {
+    "id": "fin-payment-runs",
+    "title": "Pay suppliers with payment runs and payment advice",
+    "summary": "Pick open payable bills, create a payment run, take it through Approve, Process and Execute, then print the payment advice for the bank.",
+    "keywords": [
+      "payment run",
+      "batch payment",
+      "pay suppliers",
+      "bank transfer",
+      "BEFTN",
+      "payment advice",
+      "execute payment",
+      "payment run",
+      "supplier payment",
+      "batch payment",
+      "payment advice",
+      "AP"
+    ],
+    "routes": [
+      "/app/banking/payment-runs",
+      "/app/banking/payment-advice",
+      "/app/banking/settlement-audit"
+    ]
+  },
+  {
+    "id": "fin-bank-reconciliation",
+    "title": "Step-by-step: bank accounts and bank reconciliation",
+    "summary": "Set up bank accounts, then compare each bank statement with your books: add the statement, import its lines, match them to payment runs and finalize.",
+    "keywords": [
+      "bank reconciliation",
+      "BRS",
+      "bank statement",
+      "match",
+      "auto match",
+      "finalize",
+      "bank account",
+      "bank balance",
+      "CSV import",
+      "bank reconciliation",
+      "bank",
+      "statement",
+      "brs",
+      "banking"
+    ],
+    "routes": [
+      "/app/banking/reconciliation",
+      "/app/banking/accounts"
+    ]
+  },
+  {
+    "id": "fin-cheques",
+    "title": "Print cheques and handle post-dated cheques",
+    "summary": "Print a bank cheque from an approved payment voucher, line it up with your bank's cheque leaf, and use post-dated vouchers for cheques dated in the future.",
+    "keywords": [
+      "cheque print",
+      "check printing",
+      "account payee",
+      "A/C payee",
+      "PDC",
+      "post-dated cheque",
+      "amount in words",
+      "taka in words",
+      "cheque",
+      "check",
+      "post-dated",
+      "pdc",
+      "payment",
+      "printing"
+    ],
+    "routes": [
+      "/app/accounts/vouchers",
+      "/app/finance/registers/post-dated",
+      "/app/settings/cheque-templates"
+    ]
+  },
+  {
+    "id": "fin-tax-deductions",
+    "title": "VAT, VDS and TDS on vouchers",
+    "summary": "Set VAT/VDS/TDS rates, calculate the deduction for a line, add the payable lines on payment vouchers, and let TDS be deducted automatically for parties with a TDS section.",
+    "keywords": [
+      "VAT",
+      "VDS",
+      "TDS",
+      "AIT",
+      "source tax",
+      "withholding tax",
+      "mushak",
+      "tax deduction",
+      "tax at source",
+      "challan",
+      "vat",
+      "vds",
+      "tds",
+      "tax",
+      "mushak",
+      "deduction",
+      "withholding"
+    ],
+    "routes": [
+      "/app/settings/statutory-compliance",
+      "/app/finance/tds",
+      "/app/finance/tds/reports",
+      "/app/accounts/vouchers"
+    ]
+  },
+  {
+    "id": "fin-loans-facilities",
+    "title": "Loans & facilities (credit lines)",
+    "summary": "Record bank loan facilities, draw down utilizations with an EMI schedule, and create the disbursement voucher from the facility.",
+    "keywords": [
+      "loan",
+      "term loan",
+      "overdraft",
+      "OD",
+      "CC limit",
+      "working capital",
+      "EMI",
+      "facility",
+      "drawdown",
+      "utilization",
+      "finance",
+      "facility",
+      "loans",
+      "emi",
+      "bank loan"
+    ],
+    "routes": [
+      "/app/finance/facilities",
+      "/app/finance/facilities/dashboard",
+      "/app/finance/business-overview"
+    ]
+  },
+  {
+    "id": "fin-tally-statements",
+    "title": "Tally-style statements",
+    "summary": "Trial Balance, Balance Sheet, Trading and Profit & Loss, monthly Cash Flow and Funds Flow, Ratio Analysis and Stock vs Ledger in the classic Tally layout, with drill-down, Excel, PDF and print.",
+    "keywords": [
+      "statements",
+      "unclassified",
+      "dr cr",
+      "tally style",
+      "classic reports",
+      "finance_statements_v2",
+      "difference in opening balances",
+      "operating cost",
+      "bill source",
+      "tally",
+      "trial balance",
+      "balance sheet",
+      "profit and loss",
+      "trading account",
+      "cash flow",
+      "funds flow",
+      "ratio analysis",
+      "statement class",
+      "stock nature",
+      "drill down",
+      "lakh",
+      "crore",
+      "export"
+    ],
+    "routes": [
+      "/app/finance/statements",
+      "/app/finance/statements/trial-balance",
+      "/app/finance/statements/balance-sheet",
+      "/app/finance/statements/profit-loss",
+      "/app/finance/statements/cash-flow",
+      "/app/finance/statements/funds-flow",
+      "/app/finance/statements/ratio-analysis",
+      "/app/finance/statements/stock-vs-ledger",
+      "/app/accounts/groups"
+    ]
+  },
+  {
+    "id": "fin-control-tower-profitability",
+    "title": "Finance Control Tower and profitability",
+    "summary": "A Finance Home of exception cards (GRNs not billed, overdue bills, negative cash, budget breaches...) and real order, style, LC and buyer profit taken from the posted books.",
+    "keywords": [
+      "finance_control_tower_v2",
+      "gl profitability",
+      "grn not billed",
+      "overdue",
+      "negative stock",
+      "margin",
+      "bill source",
+      "control tower",
+      "finance home",
+      "exceptions",
+      "profitability",
+      "order profit",
+      "style profit",
+      "lc profit",
+      "buyer profit",
+      "budget vs actual",
+      "unattributed"
+    ],
+    "routes": [
+      "/app/finance/home",
+      "/app/finance/profitability",
+      "/app/finance/profitability/orders",
+      "/app/finance/profitability/entity",
+      "/app/accounts/groups"
+    ]
+  },
+  {
+    "id": "fin-budget-analytics-expense-control",
+    "title": "Budget analytics and expense control",
+    "summary": "Budget vs actual by cost centre, account, month or department with drill-down to voucher lines, expense trends against the previous period, and expense-control alerts.",
+    "keywords": [
+      "finance_budget_analytics_v2",
+      "used percent",
+      "over budget",
+      "unbudgeted spend",
+      "repeated amount",
+      "missing cost centre",
+      "budget",
+      "budget vs actual",
+      "variance",
+      "cost centre",
+      "department",
+      "expense analysis",
+      "expense control",
+      "drill-down"
+    ],
+    "routes": [
+      "/app/finance/planning",
+      "/app/finance/budget-analytics",
+      "/app/finance/expense-analysis",
+      "/app/finance/expense-controls",
+      "/app/accounts/budgets"
+    ]
+  },
+  {
+    "id": "fin-ai-explain-report",
+    "title": "Explain this report (AI)",
+    "summary": "A short written explanation of a finance report. AI is read-only and every number it uses is checked against the calculated report.",
+    "keywords": [
+      "finance_ai_insights_v2",
+      "explain this report",
+      "ai commentary",
+      "why did margin fall",
+      "ai",
+      "explain",
+      "commentary",
+      "finance ai",
+      "statements",
+      "control tower",
+      "budget"
+    ],
+    "routes": [
+      "/app/finance/statements",
+      "/app/finance/statements/profit-loss",
+      "/app/finance/statements/balance-sheet",
+      "/app/finance/statements/trial-balance",
+      "/app/finance/home",
+      "/app/finance/budget-analytics",
+      "/app/finance/expense-analysis"
+    ]
+  },
+  {
+    "id": "fin-management-performance",
+    "title": "Management Performance: income vs expense, budget forecast and break-even",
+    "summary": "See what the company is earning against what it is spending this month, quarter or year: posted profit, the expected contribution of finished goods, the expense forecast against the budget, budget warnings with an answer flow, break-even targets and weekly cash.",
+    "keywords": [
+      "mgmt_performance_v1",
+      "break even",
+      "production target",
+      "marketing target",
+      "budget exception",
+      "budget revision",
+      "finished goods contribution",
+      "management performance",
+      "income vs expense",
+      "break-even",
+      "budget forecast",
+      "budget failure",
+      "contribution",
+      "cash gap"
+    ],
+    "routes": [
+      "/app/finance/management-performance",
+      "/app/finance/planning",
+      "/app/accounts/budgets"
+    ]
+  },
+  {
+    "id": "fin-rpt-overview",
+    "title": "Finance books & reports map",
+    "summary": "Which finance report answers which question, where to find it in the sidebar, and how all reports come from posted vouchers.",
+    "keywords": [
+      "account books",
+      "hisab",
+      "khata",
+      "ledger",
+      "day book",
+      "TB",
+      "P&L",
+      "income statement",
+      "balance sheet",
+      "MIS",
+      "finance reports",
+      "Tally reports",
+      "finance",
+      "reports",
+      "books",
+      "trial balance",
+      "profit and loss",
+      "balance sheet"
+    ],
+    "routes": [
+      "/app/accounts/reports/day-book",
+      "/app/accounts/reports/trial-balance",
+      "/app/accounts/reports/financial-statements",
+      "/app/accounts/reports/ledger-activity",
+      "/app/accounts/reports/ar-ap-aging",
+      "/app/accounts/reports/exceptions",
+      "/app/accounts/reports/cash-flow",
+      "/app/accounts/reports/group-summary",
+      "/app/accounts/reports/ratio-analysis",
+      "/app/accounts/reports/voucher-analytics",
+      "/app/finance/statements/profit-loss",
+      "/app/finance/statements/balance-sheet"
+    ]
+  },
+  {
+    "id": "fin-rpt-read-statements",
+    "title": "How to read a Trial Balance, P&L and Balance Sheet",
+    "summary": "Beginner accounting in plain words: debit and credit, the five account natures, and a small worked example that follows four vouchers into all three reports.",
+    "keywords": [
+      "TB",
+      "P&L",
+      "PL",
+      "income statement",
+      "net profit",
+      "loss",
+      "assets",
+      "liabilities",
+      "equity",
+      "capital",
+      "debit credit",
+      "double entry",
+      "financial statements",
+      "profit brought forward",
+      "lav khoti",
+      "trial balance",
+      "profit and loss",
+      "balance sheet",
+      "accounting basics",
+      "debit",
+      "credit"
+    ],
+    "routes": [
+      "/app/accounts/reports/trial-balance",
+      "/app/accounts/reports/financial-statements",
+      "/app/accounts/groups"
+    ]
+  },
+  {
+    "id": "fin-rpt-drilldown",
+    "title": "Drill down from a report to the voucher",
+    "summary": "Click through Financial Statements → Trial Balance → Ledger Activity → Voucher to find exactly which entries make up any figure.",
+    "keywords": [
+      "drill down",
+      "click through",
+      "trace",
+      "source voucher",
+      "audit",
+      "why is this number",
+      "ledger statement",
+      "Tally drill",
+      "drill-down",
+      "trial balance",
+      "ledger activity",
+      "voucher",
+      "audit trail"
+    ],
+    "routes": [
+      "/app/accounts/reports/financial-statements",
+      "/app/accounts/reports/trial-balance",
+      "/app/accounts/reports/ledger-activity",
+      "/app/accounts/reports/day-book",
+      "/app/accounts/vouchers"
+    ]
+  },
+  {
+    "id": "fin-rpt-daybook-ledger",
+    "title": "Day Book and Ledger Activity: your daily account books",
+    "summary": "Use the Day Book to review every voucher entered in a period, and Ledger Activity to read one account like a bank statement.",
+    "keywords": [
+      "daybook",
+      "journal register",
+      "voucher register",
+      "ledger statement",
+      "account statement",
+      "khata",
+      "cash book",
+      "bank book",
+      "party ledger",
+      "running balance",
+      "day book",
+      "ledger",
+      "ledger activity",
+      "party ledger",
+      "daily check",
+      "account statement"
+    ],
+    "routes": [
+      "/app/accounts/reports/day-book",
+      "/app/accounts/reports/ledger-activity",
+      "/app/finance/party-ledgers",
+      "/app/accounts/reports/voucher-analytics"
+    ]
+  },
+  {
+    "id": "fin-rpt-ageing",
+    "title": "AR/AP Aging and Exception Reports",
+    "summary": "See who owes you and whom you owe by days overdue, and find documents that are stuck (goods received but not billed, delivered but not invoiced).",
+    "keywords": [
+      "AR aging",
+      "AP aging",
+      "debtors",
+      "creditors",
+      "outstanding",
+      "due",
+      "baki",
+      "pawna",
+      "dena",
+      "overdue bills",
+      "GRN not billed",
+      "challan not invoiced",
+      "negative cash",
+      "negative stock",
+      "exception report",
+      "aging",
+      "ageing",
+      "receivables",
+      "payables",
+      "overdue",
+      "exceptions",
+      "collections"
+    ],
+    "routes": [
+      "/app/accounts/reports/ar-ap-aging",
+      "/app/accounts/reports/exceptions",
+      "/app/accounts/outstanding-bills",
+      "/app/accounts/vendor-bills"
+    ]
+  },
+  {
+    "id": "fin-rpt-budgets",
+    "title": "Budgets and Budget vs Actual",
+    "summary": "Create a monthly budget by account and cost centre, compare it with posted actuals, and optionally warn or block over-budget vouchers.",
+    "keywords": [
+      "budgeting",
+      "budget control",
+      "variance",
+      "over budget",
+      "spending limit",
+      "enforcement",
+      "warn",
+      "block",
+      "budget override",
+      "khoroch",
+      "budget",
+      "budget vs actual",
+      "variance",
+      "cost centre",
+      "spending control"
+    ],
+    "routes": [
+      "/app/accounts/budgets",
+      "/app/accounts/cost-centers",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "fin-rpt-cost-centres",
+    "title": "Cost centres and cost nature: see spending by department",
+    "summary": "Create cost centres (Production, Admin, Trade…), tag voucher lines with them, read the Cost Center Dashboard, and set cost nature (material / CM) for costing reports.",
+    "keywords": [
+      "cost center",
+      "cost centre",
+      "department cost",
+      "profit centre",
+      "cost nature",
+      "division",
+      "unit wise expense",
+      "line wise cost",
+      "cost centre",
+      "cost center",
+      "department",
+      "cost tracking"
+    ],
+    "routes": [
+      "/app/accounts/cost-centers",
+      "/app/accounts/budgets",
+      "/app/accounts/vouchers",
+      "/app/accounts"
+    ]
+  },
+  {
+    "id": "fin-rpt-month-end",
+    "title": "Month-end and year-end closing checklist",
+    "summary": "A step-by-step close: clear approvals, reconcile banks, fix exceptions, review TB and statements, export the pack, then close the accounting period. Includes the year-end steps.",
+    "keywords": [
+      "month end close",
+      "year end closing",
+      "period close",
+      "lock period",
+      "close books",
+      "fiscal year",
+      "financial year",
+      "July June",
+      "opening balance new year",
+      "reopen period",
+      "No open accounting period",
+      "audit",
+      "month-end",
+      "year-end",
+      "closing",
+      "period lock",
+      "accounting periods",
+      "financial year",
+      "checklist"
+    ],
+    "routes": [
+      "/app/accounts/accounting-periods",
+      "/app/accounts/vouchers/approval-queue",
+      "/app/banking/reconciliation",
+      "/app/accounts/reports/exceptions",
+      "/app/accounts/reports/ar-ap-aging",
+      "/app/accounts/reports/trial-balance",
+      "/app/accounts/reports/financial-statements",
+      "/app/accounts/budgets",
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "fin-rpt-mis",
+    "title": "Management reports: MIS dashboard, ratios, comparative and cash flow",
+    "summary": "One-page financial health for owners: net profit, current ratio, cash, fund flow, year-on-year comparison, cash flow statement and cash scenarios.",
+    "keywords": [
+      "management information",
+      "finance dashboard",
+      "KPI",
+      "current ratio",
+      "debt to equity",
+      "runway",
+      "year on year",
+      "YoY",
+      "comparative statement",
+      "cash flow statement",
+      "fund flow",
+      "cash scenario",
+      "group summary",
+      "ratio analysis",
+      "voucher analytics",
+      "MIS",
+      "dashboard",
+      "ratios",
+      "comparative",
+      "cash flow",
+      "fund flow",
+      "KPI"
+    ],
+    "routes": [
+      "/app/finance/mis",
+      "/app/finance/mis/fund-flow",
+      "/app/finance/mis/ratios",
+      "/app/finance/mis/comparative",
+      "/app/finance/mis/cash-scenarios",
+      "/app/accounts/reports/cash-flow",
+      "/app/accounts/reports/ratio-analysis",
+      "/app/accounts/reports/group-summary",
+      "/app/accounts/reports/voucher-analytics"
+    ]
+  },
+  {
+    "id": "wf-approvals",
+    "title": "All Approvals: one inbox for everything waiting on you",
+    "summary": "What appears in Workflow → All Approvals (vouchers, POs, requisitions, BOMs, leave, payroll, payment runs, reconciliations, periods) and how to filter, open and act on it. When fixed-class authority is on, the Authority inbox shows only items waiting for your class, including ledger/group change requests.",
+    "keywords": [
+      "approve",
+      "pending approvals",
+      "approval queue",
+      "checker",
+      "maker checker",
+      "authorize",
+      "sign off",
+      "payment run",
+      "accounting period",
+      "anumodon",
+      "approvals",
+      "workflow",
+      "inbox",
+      "voucher",
+      "purchase order",
+      "leave",
+      "payroll",
+      "requisition",
+      "bom"
+    ],
+    "routes": [
+      "/app/approvals",
+      "/app/accounts/vouchers/approval-queue",
+      "/app/hr/leave/approvals",
+      "/app/hr/payroll/approvals",
+      "/app/accounts/purchase-workflow"
+    ]
+  },
+  {
+    "id": "wf-approve-or-reject",
+    "title": "Step-by-step: approve or reject a document",
+    "summary": "Open the document from All Approvals, check it, then approve it or reject it with a clear reason.",
+    "keywords": [
+      "how to approve",
+      "reject voucher",
+      "cancel po",
+      "decline",
+      "authorise",
+      "approve leave",
+      "approve payroll",
+      "check voucher",
+      "post voucher",
+      "approvals",
+      "approve",
+      "reject",
+      "workflow",
+      "reason"
+    ],
+    "routes": [
+      "/app/approvals",
+      "/app/accounts/vouchers/approval-queue"
+    ]
+  },
+  {
+    "id": "wf-digital-signatures",
+    "title": "Digital signatures on approved documents",
+    "summary": "Set your designation and signature image once; they print automatically in the signature blocks of vouchers, challans, gate passes, GRNs and other documents you approve, next to a QR code and Verification ID.",
+    "keywords": [
+      "sign",
+      "designation",
+      "approved by",
+      "prepared by",
+      "posted by",
+      "checked by",
+      "signatory",
+      "e-signature",
+      "verification id",
+      "qr code",
+      "scan to verify",
+      "challan",
+      "gate pass",
+      "signature",
+      "digital signature",
+      "approval",
+      "print",
+      "voucher",
+      "delivery challan",
+      "gate pass",
+      "GRN",
+      "QR"
+    ],
+    "routes": [
+      "/app/my-signature",
+      "/app/approvals",
+      "/app/accounts/vouchers",
+      "/app/inventory/delivery-challans",
+      "/app/inventory/goods-receiving"
+    ]
+  },
+  {
+    "id": "reports-overview",
+    "title": "Reports hub: find the right report",
+    "summary": "Open Reports → Analytics to see a company snapshot and one tile per report, grouped by family; this page tells you which report answers which question.",
+    "keywords": [
+      "report list",
+      "MIS",
+      "analytics",
+      "where is the report",
+      "export CSV",
+      "print report",
+      "PDF",
+      "Excel",
+      "LC",
+      "BTB",
+      "challan",
+      "gate pass",
+      "reports",
+      "analytics",
+      "hub",
+      "export",
+      "filters"
+    ],
+    "routes": [
+      "/app/reports",
+      "/app/reports/merchandising",
+      "/app/reports/style-360",
+      "/app/reports/sales-orders",
+      "/app/reports/exceptions"
+    ]
+  },
+  {
+    "id": "reports-merchandising",
+    "title": "Merchandising reports and Style 360",
+    "summary": "Use the Merchandising reports page for control-tower KPIs and shortcuts, and Style 360 to see open follow-up, overdue milestones and money due per style.",
+    "keywords": [
+      "style report",
+      "buyer",
+      "overdue milestones",
+      "payment due",
+      "lifecycle",
+      "critical styles",
+      "merch KPI",
+      "reports",
+      "merchandising",
+      "style 360",
+      "TNA",
+      "follow-up",
+      "control tower"
+    ],
+    "routes": [
+      "/app/reports/merchandising",
+      "/app/reports/style-360",
+      "/app/merchandising/control-tower",
+      "/app/merchandising/pipeline",
+      "/app/merchandising/samples"
+    ]
+  },
+  {
+    "id": "reports-orders-purchasing",
+    "title": "Sales Orders, Purchase Orders and GRN Summary reports",
+    "summary": "Quick lists of sales orders with delivery dates, purchase orders with expected dates, and goods receipts — read them to chase late deliveries and receipts.",
+    "keywords": [
+      "order report",
+      "PO report",
+      "goods receipt report",
+      "late delivery",
+      "expected date",
+      "receiving",
+      "reports",
+      "sales orders",
+      "purchase orders",
+      "GRN",
+      "delivery",
+      "supplier"
+    ],
+    "routes": [
+      "/app/reports/sales-orders",
+      "/app/reports/purchase-orders",
+      "/app/reports/grn",
+      "/app/orders",
+      "/app/inventory/purchase-orders"
+    ]
+  },
+  {
+    "id": "reports-commercial-lc",
+    "title": "LC Outstanding, BTB LC Maturity, shipments and trade overview",
+    "summary": "See how much export LC / contract value is used by BTB LCs, which BTB LCs mature in the next 30/60/90 days, where shipments are, and trade cases by stage.",
+    "keywords": [
+      "back to back LC",
+      "export LC",
+      "sales contract",
+      "LC exposure",
+      "BTB due",
+      "maturity bucket",
+      "ETD",
+      "ETA",
+      "BL",
+      "AWB",
+      "UD",
+      "reports",
+      "LC",
+      "BTB",
+      "maturity",
+      "master contract",
+      "shipment",
+      "trade"
+    ],
+    "routes": [
+      "/app/reports/lc-outstanding",
+      "/app/reports/btb-maturity",
+      "/app/reports/shipments",
+      "/app/reports/trade-overview",
+      "/app/commercial/btb-lcs",
+      "/app/commercial/master-contracts",
+      "/app/logistics"
+    ]
+  },
+  {
+    "id": "reports-production-qc",
+    "title": "Production Efficiency and QC Summary reports",
+    "summary": "Check work-order completion, operations, downtime by reason, pass rate, NCR and CAPA counts in two read-only dashboards.",
+    "keywords": [
+      "line efficiency",
+      "machine downtime",
+      "pass rate",
+      "defects",
+      "inspection report",
+      "quality report",
+      "reports",
+      "production",
+      "efficiency",
+      "OEE",
+      "downtime",
+      "QC",
+      "quality",
+      "NCR",
+      "CAPA"
+    ],
+    "routes": [
+      "/app/reports/production-efficiency",
+      "/app/reports/qc-summary",
+      "/app/production/planning"
+    ]
+  },
+  {
+    "id": "reports-hr",
+    "title": "Employee Summary and Payroll Summary reports",
+    "summary": "Pick a month for headcount, attendance rate and pending leave; pick a year for payroll gross, deductions and net per period.",
+    "keywords": [
+      "staff report",
+      "worker report",
+      "salary report",
+      "monthly attendance",
+      "leave report",
+      "payroll total",
+      "reports",
+      "HR",
+      "employee",
+      "attendance",
+      "payroll",
+      "headcount"
+    ],
+    "routes": [
+      "/app/reports/employee",
+      "/app/reports/payroll",
+      "/app/hr/reports"
+    ]
+  },
+  {
+    "id": "reports-inventory-outbound",
+    "title": "Gate Pass Register, Delivery Challans and stock reports",
+    "summary": "List gate passes (with Export CSV) and delivery challans, and find the stock summary, ledger and valuation reports under Inventory.",
+    "keywords": [
+      "challan report",
+      "gate pass register",
+      "security gate",
+      "goods out",
+      "stock report",
+      "stock ledger",
+      "valuation",
+      "reports",
+      "gate pass",
+      "delivery challan",
+      "inventory",
+      "stock",
+      "outbound",
+      "export CSV"
+    ],
+    "routes": [
+      "/app/reports/gate-passes",
+      "/app/reports/challans",
+      "/app/inventory/stock-summary",
+      "/app/inventory/stock-ledger",
+      "/app/inventory/stock-valuation"
+    ]
+  },
+  {
+    "id": "reports-exceptions-reconciliation",
+    "title": "Exceptions and Data Reconciliation: cross-checks",
+    "summary": "See open merchandising alerts and open trade cases in one place, and check that the trial balance, stock valuation and bank reconciliations agree.",
+    "keywords": [
+      "open items",
+      "TB mismatch",
+      "cross check",
+      "audit",
+      "month end close",
+      "unreconciled",
+      "trade case",
+      "reports",
+      "exceptions",
+      "reconciliation",
+      "trial balance",
+      "bank reconciliation",
+      "alerts",
+      "month-end"
+    ],
+    "routes": [
+      "/app/reports/exceptions",
+      "/app/reports/reconciliation",
+      "/app/accounts/reports/trial-balance",
+      "/app/banking/reconciliation",
+      "/app/accounts/reports/exceptions"
+    ]
+  },
+  {
+    "id": "reports-finance-mis",
+    "title": "Finance and MIS reports: where to find them",
+    "summary": "Trial Balance, Financial Statements, Cash Flow, AR/AP Aging and the MIS dashboards are in Finance → Reports, not in the Reports menu.",
+    "keywords": [
+      "accounts report",
+      "profit and loss",
+      "balance sheet",
+      "fund flow",
+      "ratio",
+      "cash flow statement",
+      "day book",
+      "reports",
+      "finance",
+      "MIS",
+      "trial balance",
+      "P&L",
+      "balance sheet",
+      "aging"
+    ],
+    "routes": [
+      "/app/accounts/reports/trial-balance",
+      "/app/accounts/reports/financial-statements",
+      "/app/accounts/reports/cash-flow",
+      "/app/accounts/reports/ar-ap-aging",
+      "/app/finance/mis"
+    ]
+  },
+  {
+    "id": "kpi-engine-cockpit",
+    "title": "KPI cockpit: governed factory and buying-office measures",
+    "summary": "Turn on kpi_engine_v1, open Operations → KPI cockpit, seed definitions, then read cards with status, freshness and evidence drill-down.",
+    "keywords": [
+      "kpi_engine_v1",
+      "KPI cockpit",
+      "OTIF",
+      "DHU",
+      "sewing efficiency",
+      "commitment revisions",
+      "kpi",
+      "analytics",
+      "otif",
+      "efficiency",
+      "executive"
+    ],
+    "routes": [
+      "/app/kpi",
+      "/app/settings/configuration"
+    ]
+  },
+  {
+    "id": "settings-overview",
+    "title": "Settings and administration (map)",
+    "summary": "A map of every Settings screen: what it is for, who should use it, and which step-by-step guide to read next.",
+    "keywords": [
+      "setup",
+      "admin panel",
+      "company settings",
+      "control panel",
+      "F11",
+      "features",
+      "user management",
+      "permissions",
+      "portal",
+      "settings",
+      "admin",
+      "administration",
+      "configuration",
+      "users",
+      "roles",
+      "map"
+    ],
+    "routes": [
+      "/app/settings",
+      "/app/settings/config",
+      "/app/settings/users",
+      "/app/settings/roles",
+      "/app/settings/tenant",
+      "/app/settings/pricing",
+      "/app/settings/currency",
+      "/app/settings/backup",
+      "/app/settings/statutory-compliance",
+      "/app/settings/data-import",
+      "/app/settings/bulk-tenant-onboarding",
+      "/app/settings/cheque-templates",
+      "/app/settings/external-access",
+      "/app/settings/activity-logs",
+      "/app/settings/audit",
+      "/app/my-signature"
+    ]
+  },
+  {
+    "id": "settings-configuration",
+    "title": "Configuration: company details and feature switches",
+    "summary": "Edit company name and type, then switch modules on or off using the Essential / More features / All features view, and click Save configuration.",
+    "keywords": [
+      "enable module",
+      "turn on feature",
+      "feature switch",
+      "Essential",
+      "More features",
+      "All features",
+      "fiscal year",
+      "July June",
+      "VAT BIN",
+      "budget",
+      "MIS",
+      "trade module",
+      "simpler mobile layout",
+      "phone layout",
+      "settings",
+      "configuration",
+      "feature flags",
+      "switches",
+      "F11",
+      "financial year",
+      "tenant type"
+    ],
+    "routes": [
+      "/app/settings/config"
+    ]
+  },
+  {
+    "id": "settings-authority-cutover",
+    "title": "Authority cutover: Class 1–4 for one pilot company",
+    "summary": "Dry-run, review Super Admin / Class proposals, Apply, then turn on User authority classes. Shared Roles stay unchanged; restore rolls Class metadata back.",
+    "keywords": [
+      "user authority classes",
+      "dry-run",
+      "apply cutover",
+      "restore cutover",
+      "class 1",
+      "super admin",
+      "module grants",
+      "settings",
+      "authority",
+      "cutover",
+      "class",
+      "super admin",
+      "pilot"
+    ],
+    "routes": [
+      "/app/settings/config",
+      "/app/settings/users"
+    ]
+  },
+  {
+    "id": "settings-users-invitations",
+    "title": "Users and invitations: add, change and remove logins",
+    "summary": "Invite staff by email or create a user directly; with authority classes ON assign Class 1–4 and modules (and optional employee link); deactivate leavers instead of deleting them.",
+    "keywords": [
+      "add user",
+      "new user",
+      "create login",
+      "invite staff",
+      "remove user",
+      "leaver",
+      "reset password",
+      "change role",
+      "authority class",
+      "module grants",
+      "class 1",
+      "accept invite",
+      "user management",
+      "lost phone",
+      "stolen phone",
+      "sign out devices",
+      "settings",
+      "users",
+      "invite",
+      "staff",
+      "login",
+      "deactivate",
+      "password",
+      "authority",
+      "class"
+    ],
+    "routes": [
+      "/app/settings/users",
+      "/app/my-signature"
+    ]
+  },
+  {
+    "id": "settings-roles-permissions",
+    "title": "Roles and permissions: decide who can do what",
+    "summary": "Create a role from a template, tick module Access and Read / Write / Edit / Approve / Export per area, add governance switches, then assign the role to users.",
+    "keywords": [
+      "user rights",
+      "permission matrix",
+      "role template",
+      "maker checker",
+      "approval rights",
+      "merch.*",
+      "trade.*",
+      "ai.agents.confirm",
+      "over receipt",
+      "access control",
+      "settings",
+      "roles",
+      "permissions",
+      "RBAC",
+      "access",
+      "governance",
+      "approve"
+    ],
+    "routes": [
+      "/app/settings/roles",
+      "/app/settings/users"
+    ]
+  },
+  {
+    "id": "settings-tenant-profile",
+    "title": "Tenant profile, pricing plan and My Signature",
+    "summary": "Keep company name, tenant type, default commission mode, country and time zone correct; check your plan; let approvers upload their signature.",
+    "keywords": [
+      "company name",
+      "manufacturer",
+      "buying house",
+      "both",
+      "time zone",
+      "country",
+      "plan",
+      "subscription",
+      "my signature",
+      "settings",
+      "tenant",
+      "company profile",
+      "tenant type",
+      "commission",
+      "pricing",
+      "signature"
+    ],
+    "routes": [
+      "/app/settings/tenant",
+      "/app/settings/pricing",
+      "/app/my-signature"
+    ]
+  },
+  {
+    "id": "settings-currency",
+    "title": "Currency: maintain exchange rates",
+    "summary": "Add, edit or delete exchange rates (for example 1 USD = 121.50 BDT) with an effective date and source.",
+    "keywords": [
+      "dollar rate",
+      "conversion rate",
+      "FX",
+      "forex",
+      "taka",
+      "EUR",
+      "settings",
+      "currency",
+      "exchange rate",
+      "USD",
+      "BDT",
+      "multi-currency"
+    ],
+    "routes": [
+      "/app/settings/currency",
+      "/app/accounts/currency"
+    ]
+  },
+  {
+    "id": "settings-statutory-compliance",
+    "title": "Statutory compliance: VAT / VDS / TDS, bonded warehouse, payroll",
+    "summary": "Set Bangladesh VAT, VDS and TDS rates, test them with the line tax calculator, record UD/UP bonded warehouse entries and check payroll AIT / PF.",
+    "keywords": [
+      "mushak",
+      "NBR",
+      "tax rate",
+      "withholding",
+      "source tax",
+      "bond",
+      "utilization declaration",
+      "provident fund",
+      "income tax",
+      "settings",
+      "statutory",
+      "VAT",
+      "VDS",
+      "TDS",
+      "bonded warehouse",
+      "UD",
+      "UP",
+      "AIT",
+      "PF",
+      "Bangladesh"
+    ],
+    "routes": [
+      "/app/settings/statutory-compliance",
+      "/app/commercial/bd-compliance"
+    ]
+  },
+  {
+    "id": "settings-data-import",
+    "title": "Data import: load master data from Excel (dry-run, then commit)",
+    "summary": "Pick what to import, download the sample CSV, fill it, run a Dry-run preview until there are no errors, then Commit import.",
+    "keywords": [
+      "upload excel",
+      "bulk import",
+      "import customers",
+      "import items",
+      "import vendors",
+      "go-live data",
+      "xlsx",
+      "opening data",
+      "settings",
+      "data import",
+      "CSV",
+      "Excel",
+      "migration",
+      "master data",
+      "dry run"
+    ],
+    "routes": [
+      "/app/settings/data-import",
+      "/app/customers",
+      "/app/settings/backup"
+    ]
+  },
+  {
+    "id": "settings-backup-restore",
+    "title": "Backup & Restore: check the real server backup",
+    "summary": "See whether the last server backup completed, request an extra backup, and know that restores are done by the platform operator.",
+    "keywords": [
+      "take backup",
+      "data backup",
+      "restore data",
+      "lost data",
+      "server backup",
+      "safety copy",
+      "settings",
+      "backup",
+      "restore",
+      "database",
+      "disaster recovery"
+    ],
+    "routes": [
+      "/app/settings/backup"
+    ]
+  },
+  {
+    "id": "settings-activity-logs",
+    "title": "User Activity: see who did what",
+    "summary": "Review business actions, sessions, and sign-ins by user and IP. Export CSV; sign out other devices.",
+    "keywords": [
+      "audit trail",
+      "log",
+      "change history",
+      "track changes",
+      "LOGIN_FAILED",
+      "user activity",
+      "export csv",
+      "sessions",
+      "sign out devices",
+      "location",
+      "settings",
+      "audit",
+      "activity log",
+      "history",
+      "who changed",
+      "login",
+      "ip",
+      "sessions"
+    ],
+    "routes": [
+      "/app/settings/activity-logs",
+      "/app/settings/audit",
+      "/app/settings/external-access/audit"
+    ]
+  },
+  {
+    "id": "settings-cheque-templates",
+    "title": "Cheque templates (coming soon)",
+    "summary": "The Cheque Templates screen lists cheque print layouts for payment vouchers; creating templates will arrive in a future release.",
+    "keywords": [
+      "cheque print",
+      "check printing",
+      "bank cheque",
+      "cheque layout",
+      "settings",
+      "cheque",
+      "check",
+      "print",
+      "payment voucher"
+    ],
+    "routes": [
+      "/app/settings/cheque-templates",
+      "/app/accounts/vouchers",
+      "/app/banking/payment-advice"
+    ]
+  },
+  {
+    "id": "settings-external-access",
+    "title": "External access: buyer, bank and supplier portals",
+    "summary": "Enable each portal, invite buyers (linked to a customer), banks (with an access scope) and suppliers (linked to vendors), then manage and audit their logins.",
+    "keywords": [
+      "buyer login",
+      "bank login",
+      "lender",
+      "supplier login",
+      "portal invite",
+      "access scope",
+      "credit monitoring",
+      "external user",
+      "accept invite",
+      "settings",
+      "external access",
+      "portal",
+      "customer portal",
+      "financier portal",
+      "supplier portal",
+      "invite",
+      "bank"
+    ],
+    "routes": [
+      "/app/settings/external-access",
+      "/app/settings/external-access/customers",
+      "/app/settings/external-access/financiers",
+      "/app/settings/external-access/suppliers",
+      "/app/settings/external-access/audit",
+      "/login",
+      "/forgot-password",
+      "/portal/customer",
+      "/portal/financier",
+      "/portal/supplier"
+    ]
+  },
+  {
+    "id": "settings-financier-portal",
+    "title": "What banks see in the financier portal",
+    "summary": "A screen-by-screen list of the financier portal and the access scope each screen needs, so you can choose the right scope when inviting a bank.",
+    "keywords": [
+      "bank portal",
+      "lender view",
+      "credit lines",
+      "BTB liabilities",
+      "stock collateral",
+      "recovery outlook",
+      "order finance",
+      "settings",
+      "financier portal",
+      "bank",
+      "scope",
+      "credit monitoring",
+      "external access"
+    ],
+    "routes": [
+      "/app/settings/external-access/financiers",
+      "/portal/financier",
+      "/portal/financier/contracts",
+      "/portal/financier/order-book",
+      "/portal/financier/credit-lines",
+      "/portal/financier/recovery-outlook",
+      "/portal/financier/stock-collateral",
+      "/portal/financier/btb-liabilities",
+      "/portal/financier/reports",
+      "/portal/financier/risk-panel"
+    ]
+  }
+]

@@ -8,6 +8,7 @@ import {
   Receipt,
   Search,
   ShoppingCart,
+  Sparkles,
   Star,
   Truck,
   User,
@@ -20,6 +21,7 @@ import type { CreateAction } from "@/components/shell/createActions";
 import type { FlatNavRoute } from "@/components/shell/flattenMenuRoutes";
 import { isNavFavorite, toggleNavFavorite } from "@/components/shell/navShortcuts";
 import { logApiError } from "@/utils/logApiError";
+import { useAiChatContext } from "@/context/AiChatContext";
 
 type CommandPaletteProps = {
   open: boolean;
@@ -36,9 +38,17 @@ type Entry = {
   sub: string;
   href: string;
   icon: LucideIcon;
-  group: "Create" | "Pages" | "Records";
+  group: "Create" | "Pages" | "Records" | "Ask AI";
   route?: FlatNavRoute;
+  askPrompt?: string;
 };
+
+function looksLikeAiQuestion(q: string): boolean {
+  const t = q.trim();
+  if (t.length < 3) return false;
+  if (t.includes("?")) return true;
+  return /^(who|what|why|how|when|where|show|list|find|summarize|explain|which|can|is|are|do|does)\b/i.test(t);
+}
 
 const RECORD_ICONS: Record<string, LucideIcon> = {
   customer: Users,
@@ -52,6 +62,7 @@ const RECORD_ICONS: Record<string, LucideIcon> = {
 
 export function CommandPalette({ open, onClose, routes, createActions, userId }: CommandPaletteProps) {
   const navigate = useNavigate();
+  const { setWidgetOpen, sendMessage } = useAiChatContext();
   const inputRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
@@ -84,7 +95,21 @@ export function CommandPalette({ open, onClose, routes, createActions, userId }:
   }, [debounced, open, latest]);
 
   const entries = useMemo<Entry[]>(() => {
-    const q = query.trim().toLowerCase();
+    const raw = query.trim();
+    const q = raw.toLowerCase();
+    const ask: Entry[] = looksLikeAiQuestion(raw)
+      ? [
+          {
+            key: `ask:${raw.slice(0, 80)}`,
+            label: `Ask AI: ${raw.slice(0, 72)}${raw.length > 72 ? "…" : ""}`,
+            sub: "Opens the AI assistant (read-only)",
+            href: "",
+            icon: Sparkles,
+            group: "Ask AI",
+            askPrompt: raw.slice(0, 4000),
+          },
+        ]
+      : [];
     const create: Entry[] = createActions
       .filter((a) => !q || a.label.toLowerCase().includes(q) || (a.keywords ?? "").includes(q))
       .slice(0, q ? 4 : 3)
@@ -107,7 +132,7 @@ export function CommandPalette({ open, onClose, routes, createActions, userId }:
         group: "Records" as const,
       })),
     );
-    return [...create, ...pages, ...recs];
+    return [...ask, ...create, ...pages, ...recs];
   }, [query, routes, records, createActions]);
 
   useEffect(() => {
@@ -124,10 +149,16 @@ export function CommandPalette({ open, onClose, routes, createActions, userId }:
 
   const go = useCallback(
     (entry: Entry) => {
+      if (entry.askPrompt) {
+        setWidgetOpen(true);
+        void sendMessage(entry.askPrompt);
+        onClose();
+        return;
+      }
       navigate(entry.href);
       onClose();
     },
-    [navigate, onClose],
+    [navigate, onClose, sendMessage, setWidgetOpen],
   );
 
   useEffect(() => {
@@ -241,7 +272,7 @@ export function CommandPalette({ open, onClose, routes, createActions, userId }:
           )}
         </ul>
         <div className="border-t border-border-subtle px-3 py-1.5 text-[10px] text-text-muted">
-          ↑↓ navigate · Enter open · Star favorite · type 2+ letters to search records
+          ↑↓ navigate · Enter open · Star favorite · type a question to Ask AI · 2+ letters search records
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import re
 from collections import defaultdict, deque
 from datetime import datetime, timezone
@@ -24,6 +25,14 @@ def _utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _breaker_fail_key(tool_key: str) -> str:
+    return f"ai:breaker:fail:{tool_key}"
+
+
+def _breaker_open_key(tool_key: str) -> str:
+    return f"ai:breaker:open:{tool_key}"
+
+
 def _route_limit(category: str) -> int:
     settings = get_settings()
     if category == "heavy":
@@ -34,9 +43,30 @@ def _route_limit(category: str) -> int:
 
 
 async def enforce_route_rate_limit(*, key: str, category: str) -> None:
+    """Shared Redis sliding window when Redis is available; otherwise in-process fallback."""
     settings = get_settings()
     window = max(1, settings.ai_rate_limit_window_seconds)
     limit = _route_limit(category)
+    redis_key = f"ai:rate:{category}:{key}"
+    r = get_redis()
+    if r is not None:
+        try:
+            # Fixed-window counter shared across API workers (P0-1).
+            n = await r.incr(redis_key)
+            if n == 1:
+                await r.expire(redis_key, window)
+            if n > limit:
+                await r.decr(redis_key)
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=f"Rate limit exceeded for AI {category} operations. Please retry shortly.",
+                )
+            return
+        except HTTPException:
+            raise
+        except Exception:
+            pass
+
     now = monotonic()
     cutoff = now - window
     async with _rate_lock:
@@ -51,11 +81,23 @@ async def enforce_route_rate_limit(*, key: str, category: str) -> None:
         bucket.append(now)
 
 
+def _rate_limit_bucket_key(request: Request) -> str:
+    """Build a Redis-safe bucket id — never store raw JWTs in Redis keys."""
+    tenant_id = request.headers.get("X-Tenant-Id", "unknown")
+    auth = request.headers.get("Authorization") or ""
+    if auth:
+        # Hash so dumps of Redis keys cannot harvest live Bearer tokens (W0-SEC-01).
+        digest = hashlib.sha256(auth.encode("utf-8", errors="replace")).hexdigest()[:32]
+        user_key = f"tok:{digest}"
+    else:
+        host = request.client.host if request.client else "unknown"
+        user_key = f"ip:{host}"
+    return f"{tenant_id}:{user_key}"
+
+
 def rate_limit_dependency(category: str):
     async def _dep(request: Request) -> None:
-        tenant_id = request.headers.get("X-Tenant-Id", "unknown")
-        user_key = request.headers.get("Authorization", request.client.host if request.client else "unknown")
-        key = f"{tenant_id}:{user_key}"
+        key = _rate_limit_bucket_key(request)
         await enforce_route_rate_limit(key=key, category=category)
 
     return _dep
@@ -121,11 +163,23 @@ async def call_with_timeout(timeout_seconds: int, awaitable: Awaitable[T], *, er
 
 
 async def should_block_circuit(tool_key: str) -> bool:
+    """True when the tool circuit is open. Prefers Redis so workers share state (P0-1)."""
+    r = get_redis()
+    if r is not None:
+        try:
+            opened = await r.get(_breaker_open_key(tool_key))
+            return bool(opened)
+        except Exception:
+            pass
+
     async with _breaker_lock:
         state = _breaker_state.get(tool_key)
         if not state:
             return False
         opened_until = float(state.get("opened_until", 0.0))
+        # opened_until == 0 means "not open yet" — keep failure counts for the next trip.
+        if opened_until <= 0:
+            return False
         if opened_until <= monotonic():
             _breaker_state.pop(tool_key, None)
             return False
@@ -133,6 +187,12 @@ async def should_block_circuit(tool_key: str) -> bool:
 
 
 async def record_circuit_success(tool_key: str) -> None:
+    r = get_redis()
+    if r is not None:
+        try:
+            await r.delete(_breaker_fail_key(tool_key), _breaker_open_key(tool_key))
+        except Exception:
+            pass
     async with _breaker_lock:
         _breaker_state.pop(tool_key, None)
 
@@ -141,6 +201,21 @@ async def record_circuit_failure(tool_key: str) -> None:
     settings = get_settings()
     threshold = max(1, settings.ai_circuit_breaker_failure_threshold)
     cooldown_seconds = max(5, settings.ai_circuit_breaker_cooldown_seconds)
+
+    r = get_redis()
+    if r is not None:
+        try:
+            fail_key = _breaker_fail_key(tool_key)
+            n = await r.incr(fail_key)
+            if n == 1:
+                await r.expire(fail_key, cooldown_seconds)
+            if n >= threshold:
+                await r.set(_breaker_open_key(tool_key), "1", ex=cooldown_seconds)
+                await r.delete(fail_key)
+            return
+        except Exception:
+            pass
+
     now = monotonic()
     async with _breaker_lock:
         state = _breaker_state.setdefault(tool_key, {"failures": 0, "opened_until": 0.0})

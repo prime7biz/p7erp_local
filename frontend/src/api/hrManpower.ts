@@ -295,6 +295,35 @@ export type MachineRatioRow = {
   status: "OK" | "UNDER" | "OVER" | "UNKNOWN";
 };
 
+/** P2-7 crew gap + advisory OT hours (flag crew_gap_ot_v1). Hours only — no money. */
+export type CrewGapOtRow = {
+  sewing_line_id: number;
+  line_code: string;
+  line_name: string;
+  shift_id: number;
+  shift_code: string | null;
+  crew_role_id: number;
+  role_key: string;
+  role_name: string;
+  planned_count: number;
+  actual_present: number;
+  shortfall: number;
+  shift_hours: string;
+  advisory_ot_hours: string;
+  score_band: string;
+};
+
+export type CrewGapOtResponse = {
+  production_date: string;
+  note: string;
+  total_shortfall_heads: number;
+  total_advisory_ot_hours: string;
+  recorded_approved_ot_hours: string;
+  classic_optimiser: boolean;
+  truncated: boolean;
+  rows: CrewGapOtRow[];
+};
+
 export const productionManpowerApi = {
   floorSuggested(params?: {
     factory_unit?: string;
@@ -312,5 +341,13 @@ export const productionManpowerApi = {
     if (params?.factory_unit) q.set("factory_unit", params.factory_unit);
     const suffix = q.toString() ? `?${q}` : "";
     return request(`${FLOOR}/machine-ratio${suffix}`);
+  },
+
+  crewGapOt(params?: { production_date?: string; limit?: number }): Promise<CrewGapOtResponse> {
+    const q = new URLSearchParams();
+    if (params?.production_date) q.set("production_date", params.production_date);
+    if (params?.limit != null) q.set("limit", String(params.limit));
+    const suffix = q.toString() ? `?${q}` : "";
+    return request(`${FLOOR}/crew-gap-ot${suffix}`);
   },
 };

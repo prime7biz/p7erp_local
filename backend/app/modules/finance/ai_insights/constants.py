@@ -12,6 +12,7 @@ REPORTS: tuple[str, ...] = (
     "budget_analytics",
     "expense_analysis",
     "control_tower",
+    "mgmt_performance",
 )
 COMPARISONS: tuple[str, ...] = ("none", "previous_period", "previous_year")
 

@@ -189,21 +189,30 @@ async def test_agent_calls_tools_and_answers_with_citations(db_session_integrati
 
 
 @pytest.mark.asyncio
-async def test_mfg_predictive_tools_offered_only_with_both_flags(db_session_integration, agent_env, monkeypatch):
-    """Plan 15 section 17.7: the three Phase 4 tools appear only when mfg_predictive_intelligence_v1 AND
-    mfg_predictive_ai_text_v1 are on; the handler re-checks the flags (FEATURE_DISABLED)."""
+async def test_mfg_predictive_tools_offered_when_predictive_flag_on(db_session_integration, agent_env, monkeypatch):
+    """Phase 4 read tools are offered when ``mfg_predictive_intelligence_v1`` is on.
+
+    ``mfg_predictive_ai_text_v1`` gates Explain / narrative only (see ``mfg_predictive_tools_enabled``).
+    """
     db = db_session_integration
     tenant, user, _ = await create_admin_tenant_with_user(db)
     _customer, order = await _order_setup(db, tenant)
-    predictive = {"manufacturing_intelligence_v1": True, "mfg_predictive_intelligence_v1": True}
-    await _enable_agent(db, tenant, **predictive)
+
+    # Intelligence master alone is not enough — predictive tools stay hidden.
+    await _enable_agent(db, tenant, manufacturing_intelligence_v1=True)
     fake = use_model(monkeypatch, [{"tools": [("mfg_bottlenecks", {})]}, {"text": "No bottlenecks."}])
     await _ask(db, tenant, user, "Any production bottlenecks?")
     offered = {t["function"]["name"] for t in fake.bodies[0]["tools"]}
-    assert not offered & catalog.MFG_PREDICTIVE_TOOL_NAMES  # AI text flag off
-    assert any("FEATURE_DISABLED" in m for m in fake.tool_messages())  # called anyway: the handler refuses
+    assert not offered & catalog.MFG_PREDICTIVE_TOOL_NAMES
+    assert any("FEATURE_DISABLED" in m for m in fake.tool_messages())
 
-    await _enable_agent(db, tenant, **predictive, mfg_predictive_ai_text_v1=True)
+    # Predictive intelligence on → tools offered (AI text flag not required for reads).
+    await _enable_agent(
+        db,
+        tenant,
+        manufacturing_intelligence_v1=True,
+        mfg_predictive_intelligence_v1=True,
+    )
     fake = use_model(monkeypatch, [{"tools": [("mfg_delivery_forecast", {"order_id": order.id})]}, {"text": "ok"}])
     await _ask(db, tenant, user, "When will my order ship?")
     offered = {t["function"]["name"] for t in fake.bodies[0]["tools"]}

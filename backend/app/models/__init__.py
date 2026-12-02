@@ -104,6 +104,13 @@ from app.models.merch import (
     MerchSampleRequest,
     MerchSampleTask,
 )
+from app.models.tech_pack import (
+    StructuredTechPack,
+    TechPackAttachment,
+    TechPackConstructionNote,
+    TechPackMeasurement,
+)
+from app.models.outbound_webhook import OutboundWebhookDelivery, OutboundWebhookEndpoint
 from app.models.costing import (
     ItemCategory,
     ItemSubcategory,
@@ -265,6 +272,7 @@ from app.models.hr_attendance import (
     OvertimeRule,
     OvertimeEntry,
 )
+from app.models.hr_attendance_override import AttendanceOverrideLine, AttendanceOverrideSheet
 from app.models.hr_attendance_device import AttendanceDevice, AttendancePunch
 from app.models.mfg_planning import (
     MfgMaterialSupplyPegging,
@@ -432,6 +440,7 @@ from app.models.ai_tool import (
     AiActionRun,
     AiApprovalArtifact,
     AiFeedback,
+    AiPredictionLog,
     AiIngestionJob,
     AiPermissionPolicy,
     AiSystemTask,
@@ -726,6 +735,8 @@ __all__ = [
     "AttendanceRegularizationRequest",
     "OvertimeRule",
     "OvertimeEntry",
+    "AttendanceOverrideSheet",
+    "AttendanceOverrideLine",
     "AttendanceDevice",
     "AttendancePunch",
     "LeaveType",
@@ -782,6 +793,7 @@ __all__ = [
     "AiActionRun",
     "AiApprovalArtifact",
     "AiFeedback",
+    "AiPredictionLog",
     "AiIngestionJob",
     "AiPermissionPolicy",
     "AiSystemTask",
@@ -901,4 +913,10 @@ __all__ = [
     "MaterialRoll",
     "MaterialLandedCostDoc",
     "MaterialLandedCostLine",
+    "StructuredTechPack",
+    "TechPackMeasurement",
+    "TechPackConstructionNote",
+    "TechPackAttachment",
+    "OutboundWebhookEndpoint",
+    "OutboundWebhookDelivery",
 ]

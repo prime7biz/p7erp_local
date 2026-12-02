@@ -296,6 +296,116 @@ async def allocate_to_bill(
     return alloc
 
 
+async def _open_bills_for_allocation(
+    db: AsyncSession,
+    *,
+    tenant_id: int,
+    party_ledger_id: int,
+    target_amount_type: str,
+    allocation_method: Literal["FIFO", "LIFO", "MANUAL"],
+    manual_bill_ids: list[int] | None,
+) -> list[PartyLedgerBill]:
+    q = select(PartyLedgerBill).where(
+        PartyLedgerBill.tenant_id == tenant_id,
+        PartyLedgerBill.party_ledger_id == party_ledger_id,
+        PartyLedgerBill.amount_type == target_amount_type,
+        PartyLedgerBill.status.in_(OPEN_STATUSES),
+        PartyLedgerBill.pending_amount > 0,
+    )
+    if allocation_method == "MANUAL" and manual_bill_ids:
+        q = q.where(PartyLedgerBill.id.in_(manual_bill_ids))
+        bills = list((await db.execute(q)).scalars().all())
+        id_order = {bid: i for i, bid in enumerate(manual_bill_ids)}
+        bills.sort(key=lambda b: id_order.get(b.id, 9999))
+        return bills
+    if allocation_method == "LIFO":
+        q = q.order_by(PartyLedgerBill.bill_date.desc(), PartyLedgerBill.id.desc())
+    else:
+        q = q.order_by(PartyLedgerBill.bill_date.asc(), PartyLedgerBill.id.asc())
+    return list((await db.execute(q)).scalars().all())
+
+
+def _target_amount_type_for_voucher(
+    payment_voucher: Voucher, target_amount_type: str | None
+) -> str:
+    if target_amount_type is not None:
+        return target_amount_type
+    vtype = (payment_voucher.voucher_type or "").upper()
+    if vtype == "RECEIPT":
+        return "DR"
+    if vtype == "PAYMENT":
+        return "CR"
+    return "DR"
+
+
+async def propose_auto_allocate(
+    db: AsyncSession,
+    tenant_id: int,
+    party_ledger_id: int,
+    payment_voucher: Voucher,
+    payment_amount: Decimal,
+    *,
+    allocation_method: Literal["FIFO", "LIFO", "MANUAL"] = "FIFO",
+    manual_bill_ids: list[int] | None = None,
+    target_amount_type: str | None = None,
+) -> dict[str, Any]:
+    """Preview FIFO/LIFO/manual splits without writing allocations."""
+    remaining = _money(_d(payment_amount))
+    if remaining <= ZERO:
+        return {
+            "proposals": [],
+            "payment_amount": "0",
+            "unallocated_after": "0",
+            "method": allocation_method,
+        }
+    if (payment_voucher.status or "").upper() != "POSTED":
+        raise HTTPException(status_code=400, detail="Only posted vouchers can settle bills")
+    remaining = min(remaining, await voucher_unallocated_for_party(db, tenant_id, payment_voucher, party_ledger_id))
+    payment_cap = remaining
+    if remaining <= ZERO:
+        return {
+            "proposals": [],
+            "payment_amount": str(_money(_d(payment_amount))),
+            "unallocated_after": "0",
+            "method": allocation_method,
+        }
+
+    target = _target_amount_type_for_voucher(payment_voucher, target_amount_type)
+    bills = await _open_bills_for_allocation(
+        db,
+        tenant_id=tenant_id,
+        party_ledger_id=party_ledger_id,
+        target_amount_type=target,
+        allocation_method=allocation_method,
+        manual_bill_ids=manual_bill_ids,
+    )
+    proposals: list[dict[str, Any]] = []
+    for bill in bills:
+        if remaining <= ZERO:
+            break
+        take = min(remaining, _d(bill.pending_amount))
+        proposals.append(
+            {
+                "bill_id": bill.id,
+                "bill_number": bill.bill_number,
+                "bill_date": bill.bill_date.isoformat() if bill.bill_date else None,
+                "pending_amount": str(_money(_d(bill.pending_amount))),
+                "allocate_amount": str(_money(take)),
+                "amount_type": bill.amount_type,
+            }
+        )
+        remaining = _money(remaining - take)
+    return {
+        "proposals": proposals,
+        "payment_amount": str(payment_cap),
+        "unallocated_after": str(remaining),
+        "method": allocation_method,
+        "target_amount_type": target,
+        "voucher_id": payment_voucher.id,
+        "party_ledger_id": party_ledger_id,
+    }
+
+
 async def auto_allocate_payment(
     db: AsyncSession,
     tenant_id: int,
@@ -323,39 +433,15 @@ async def auto_allocate_payment(
     if remaining <= ZERO:
         return []
 
-    vtype = (payment_voucher.voucher_type or "").upper()
-    if target_amount_type is None:
-        if vtype == "RECEIPT":
-            target_amount_type = "DR"
-        elif vtype == "PAYMENT":
-            target_amount_type = "CR"
-        else:
-            # Journal settlement line: allocate against opposite of the settlement line itself
-            # Caller should pass target_amount_type; default DR
-            target_amount_type = "DR"
-
-    q = (
-        select(PartyLedgerBill)
-        .where(
-            PartyLedgerBill.tenant_id == tenant_id,
-            PartyLedgerBill.party_ledger_id == party_ledger_id,
-            PartyLedgerBill.amount_type == target_amount_type,
-            PartyLedgerBill.status.in_(OPEN_STATUSES),
-            PartyLedgerBill.pending_amount > 0,
-        )
+    target = _target_amount_type_for_voucher(payment_voucher, target_amount_type)
+    bills = await _open_bills_for_allocation(
+        db,
+        tenant_id=tenant_id,
+        party_ledger_id=party_ledger_id,
+        target_amount_type=target,
+        allocation_method=allocation_method,
+        manual_bill_ids=manual_bill_ids,
     )
-    if allocation_method == "MANUAL" and manual_bill_ids:
-        q = q.where(PartyLedgerBill.id.in_(manual_bill_ids))
-        # Preserve manual order
-        bills = list((await db.execute(q)).scalars().all())
-        id_order = {bid: i for i, bid in enumerate(manual_bill_ids)}
-        bills.sort(key=lambda b: id_order.get(b.id, 9999))
-    else:
-        if allocation_method == "LIFO":
-            q = q.order_by(PartyLedgerBill.bill_date.desc(), PartyLedgerBill.id.desc())
-        else:
-            q = q.order_by(PartyLedgerBill.bill_date.asc(), PartyLedgerBill.id.asc())
-        bills = list((await db.execute(q)).scalars().all())
 
     allocations: list[PartyLedgerBillAllocation] = []
     for bill in bills:

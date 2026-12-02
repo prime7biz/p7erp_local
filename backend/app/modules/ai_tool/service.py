@@ -11,6 +11,12 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.common.gemini_tenant_budget import (
+    agent_run_cost_usd,
+    allow_agent_run_for_tenant,
+    record_agent_usage_log,
+)
+from app.common.tenant_feature_keys import is_ai_agent_budget_charge_enabled
 from app.config import get_settings
 from app.database import safe_async_session_rollback
 from app.models import Tenant, User
@@ -56,7 +62,13 @@ from app.modules.ai_tool.llm_provider.ollama_provider import OllamaLlmProvider, 
 from app.modules.ai_tool.llm_provider.paid_provider import PaidLlmProvider
 from app.modules.ai_tool.llm_provider.stub_provider import StubLlmProvider
 from app.modules.ai_tool.llm_provider.vllm_provider import VllmLlmProvider
-from app.modules.ai_tool.knowledge import build_knowledge_tool_payload, list_knowledge_documents as list_knowledge_documents_core, query_knowledge
+from app.modules.ai_tool.knowledge import (
+    build_knowledge_tool_payload,
+    deactivate_tenant_knowledge_document as deactivate_tenant_knowledge_document_core,
+    list_knowledge_documents as list_knowledge_documents_core,
+    query_knowledge,
+    upload_tenant_knowledge_document as upload_tenant_knowledge_document_core,
+)
 from app.modules.ai_tool.reporting import build_report_tool_result, execute_report_request
 from app.modules.ai_tool.schemas import (
     AiChatResponse,
@@ -67,6 +79,7 @@ from app.modules.ai_tool.schemas import (
     AiForecastRunResponse,
     AiKnowledgeDocumentResponse,
     AiKnowledgeQueryResponse,
+    AiKnowledgeUploadResponse,
     AiMessageResponse,
     AiQuickAction,
     AiQuickActionsResponse,
@@ -298,6 +311,19 @@ def _is_anomaly_prompt(prompt: str) -> bool:
     return any(k in text for k in anomaly_keys)
 
 
+def format_sse(event: str, data: dict[str, Any]) -> str:
+    """One SSE event block (event name + JSON data)."""
+    return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
+
+
+def chunk_text_for_sse(text: str, *, size: int = 48) -> list[str]:
+    """Split finished assistant text into small chunks for perceived streaming."""
+    if not text:
+        return []
+    step = max(8, int(size))
+    return [text[i : i + step] for i in range(0, len(text), step)]
+
+
 def _assistant_text(results: list[AiToolInvocationResult], intent: str, blocked: bool) -> str:
     if blocked:
         return "I blocked this request because it is outside the allowed safe scope. Please ask for summary, search, report, or forecast."
@@ -329,8 +355,20 @@ async def _assistant_text_with_llm(
     *,
     tenant: Tenant | None = None,
     screen_ctx: ScreenContext | None = None,
+    on_llm_delta: Any | None = None,
 ) -> str:
-    """Rule-based reply, optionally rewritten by OpenRouter or local Ollama for natural language."""
+    """Rule-based reply, optionally rewritten by OpenRouter or local Ollama for natural language.
+
+    ``on_llm_delta`` (optional async callable of one str) receives live OpenRouter tokens
+    when the stream path is active. Non-stream callers pass None and behaviour is unchanged.
+    """
+    from app.common.tenant_feature_keys import is_ai_chat_response_cache_v1_enabled
+    from app.modules.ai_tool.response_cache import (
+        chat_rewrite_cache_key,
+        get_cached_chat_rewrite,
+        set_cached_chat_rewrite,
+    )
+
     base = _assistant_text(tool_results, intent, blocked)
     if screen_ctx is not None and not tool_results and not blocked:
         base = f"{base}\n\nOn this screen — {screen_ctx.summary_line()}."
@@ -344,6 +382,19 @@ async def _assistant_text_with_llm(
     }
     if screen_ctx is not None:
         payload["screen_context"] = {"record": screen_ctx.label, "facts": screen_ctx.facts}
+
+    # P2-11 / I6: reuse an identical rewrite for this tenant (never agent answers; this path is legacy only).
+    cache_on = (
+        tenant is not None
+        and is_ai_chat_response_cache_v1_enabled(tenant.feature_flags)
+        and int(get_settings().ai_chat_response_cache_ttl_seconds or 0) > 0
+    )
+    cache_key = chat_rewrite_cache_key(tenant.id, payload) if cache_on and tenant is not None else None
+    if cache_key is not None:
+        cached = await get_cached_chat_rewrite(cache_key)
+        if cached:
+            return cached
+
     llm_prompt = (
         "You are a helpful assistant for a garment manufacturing ERP (P7 ERP). "
         "Use the draft_reply and tool_results to produce a clear, professional answer for the user. "
@@ -356,13 +407,52 @@ async def _assistant_text_with_llm(
         if tenant is not None:
             llm_prompt = f"{build_tenant_system_prompt_line(tenant)}\n\n{llm_prompt}"
     settings = get_settings()
+
+    # Live token path (stream route only): OpenRouter stream=True deltas.
+    if on_llm_delta is not None and isinstance(provider, OpenRouterLlmProvider):
+        from app.modules.ai_tool.llm_provider.openrouter_client import openrouter_chat_completion_stream
+
+        parts: list[str] = []
+        try:
+            async def _consume() -> str:
+                async for delta in openrouter_chat_completion_stream(
+                    messages=[{"role": "user", "content": llm_prompt}],
+                    log_context={"feature": "chat_rewrite_stream"},
+                ):
+                    parts.append(delta)
+                    maybe = on_llm_delta(delta)
+                    if asyncio.iscoroutine(maybe):
+                        await maybe
+                return "".join(parts).strip()
+
+            text = await asyncio.wait_for(
+                _consume(),
+                timeout=float(max(5, settings.ai_timeout_chat_seconds)),
+            )
+            if text and len(text) > 15 and "unavailable" not in text.lower():
+                if cache_key is not None:
+                    await set_cached_chat_rewrite(
+                        cache_key, text, int(settings.ai_chat_response_cache_ttl_seconds)
+                    )
+                return text
+        except (TimeoutError, asyncio.CancelledError):
+            pass
+        except Exception:
+            pass
+        return base
+
     try:
         out = await asyncio.wait_for(
             provider.generate(llm_prompt),
             timeout=float(max(5, settings.ai_timeout_chat_seconds)),
         )
         if out and len(str(out).strip()) > 15 and "unavailable" not in str(out).lower():
-            return str(out).strip()
+            text = str(out).strip()
+            if cache_key is not None:
+                await set_cached_chat_rewrite(
+                    cache_key, text, int(settings.ai_chat_response_cache_ttl_seconds)
+                )
+            return text
     except (TimeoutError, asyncio.CancelledError):
         pass
     except Exception:
@@ -667,6 +757,116 @@ async def list_knowledge_documents(
     return await list_knowledge_documents_core(db, tenant_id=tenant.id, user=user, limit=limit)
 
 
+async def upload_tenant_knowledge_document(
+    db: AsyncSession,
+    *,
+    tenant: Tenant,
+    user: User,
+    title: str,
+    body: str,
+    document_code: str | None,
+    doc_type: str,
+    source_area: str,
+    version_tag: str | None,
+    upload_source: str = "tenant_paste",
+    source_filename: str | None = None,
+) -> AiKnowledgeUploadResponse:
+    from app.common.tenant_feature_keys import is_ai_tenant_knowledge_upload_v1_enabled
+
+    ensure_tenant_access(user, tenant)
+    await require_ai_access(db, user)
+    if not is_ai_tenant_knowledge_upload_v1_enabled(tenant.feature_flags):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    result = await upload_tenant_knowledge_document_core(
+        db,
+        tenant_id=tenant.id,
+        user=user,
+        title=title,
+        body=body,
+        document_code=document_code,
+        doc_type=doc_type,
+        source_area=source_area,
+        version_tag=version_tag,
+        upload_source=upload_source,
+        source_filename=source_filename,
+    )
+    await db.commit()
+    # P2-13: background embedding (best-effort; keyword search already works from knowledge chunks).
+    try:
+        from app.workers.ai_embedding_worker import knowledge_embed_document
+
+        knowledge_embed_document.delay(
+            int(tenant.id),
+            int(result.document.id),
+            int(result.ingestion_job_id) if result.ingestion_job_id is not None else None,
+        )
+    except Exception:  # noqa: BLE001 - upload must succeed even if Celery is down
+        import logging
+
+        logging.getLogger(__name__).warning(
+            "knowledge_embed_enqueue_failed tenant=%s document_id=%s",
+            tenant.id,
+            result.document.id,
+            exc_info=True,
+        )
+    return result
+
+
+async def upload_tenant_knowledge_file(
+    db: AsyncSession,
+    *,
+    tenant: Tenant,
+    user: User,
+    filename: str | None,
+    content_type: str | None,
+    raw: bytes,
+    title: str | None,
+    doc_type: str,
+    source_area: str,
+    version_tag: str | None,
+) -> AiKnowledgeUploadResponse:
+    """P2-13: multipart .txt/.md/.pdf upload → same ingest path as paste (virus-scanned)."""
+    from app.common.clamav_scan import clamav_scan_bytes
+    from app.modules.ai_tool.knowledge import extract_plain_text_from_upload
+
+    clamav_scan_bytes(raw, log_prefix="ai_knowledge_upload")
+    text = extract_plain_text_from_upload(filename=filename, content_type=content_type, data=raw)
+    stem = (filename or "Uploaded document").rsplit(".", 1)[0].strip() or "Uploaded document"
+    return await upload_tenant_knowledge_document(
+        db,
+        tenant=tenant,
+        user=user,
+        title=(title or stem).strip() or stem,
+        body=text,
+        document_code=None,
+        doc_type=doc_type,
+        source_area=source_area,
+        version_tag=version_tag,
+        upload_source="tenant_file",
+        source_filename=(filename or "")[:255] or None,
+    )
+
+
+async def deactivate_tenant_knowledge_document(
+    db: AsyncSession,
+    *,
+    tenant: Tenant,
+    user: User,
+    document_id: int,
+) -> AiKnowledgeDocumentResponse:
+    from app.common.tenant_feature_keys import is_ai_tenant_knowledge_upload_v1_enabled
+
+    ensure_tenant_access(user, tenant)
+    await require_ai_access(db, user)
+    if not is_ai_tenant_knowledge_upload_v1_enabled(tenant.feature_flags):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+    result = await deactivate_tenant_knowledge_document_core(
+        db, tenant_id=tenant.id, user=user, document_id=document_id
+    )
+    await db.commit()
+    return result
+
+
 async def get_ops_overview(
     db: AsyncSession,
     *,
@@ -826,6 +1026,30 @@ async def _finish_agent_response(
         total_latency_ms=elapsed_ms,
         model_used=outcome.model,
     )
+    from app.modules.ai_tool.agent.suggestions import build_agent_suggestions
+
+    suggestions = build_agent_suggestions(tenant=tenant, outcome=outcome, prompt=user_msg.content or "")
+    content_json: dict[str, Any] = {
+        "request_id": request_id,
+        "mode": "agent",
+        "intent": intent_result.intent,
+        "confidence": intent_result.confidence,
+        "tool_results": [x.model_dump() for x in outcome.tool_results],
+        "blocked": False,
+        "ambiguous_rejected": False,
+        "primary_route": "agent",
+        "suggest_premium": False,
+        "provenance": prov,
+        "trace_spans": tracer.to_json(),
+        "citations": [c.model_dump() for c in citations],
+        "agent": {
+            "model": outcome.model,
+            "steps": outcome.steps,
+            "tool_calls": outcome.tool_calls,
+        },
+    }
+    if suggestions:
+        content_json["suggestions"] = suggestions
     assistant_msg = await repository.create_message(
         db,
         tenant_id=tenant.id,
@@ -833,27 +1057,20 @@ async def _finish_agent_response(
         sender_user_id=None,
         role="assistant",
         content=outcome.text,
-        content_json={
-            "request_id": request_id,
-            "mode": "agent",
-            "intent": intent_result.intent,
-            "confidence": intent_result.confidence,
-            "tool_results": [x.model_dump() for x in outcome.tool_results],
-            "blocked": False,
-            "ambiguous_rejected": False,
-            "primary_route": "agent",
-            "suggest_premium": False,
-            "provenance": prov,
-            "trace_spans": tracer.to_json(),
-            "citations": [c.model_dump() for c in citations],
-            "agent": {
-                "model": outcome.model,
-                "steps": outcome.steps,
-                "tool_calls": outcome.tool_calls,
-            },
-        },
+        content_json=content_json,
     )
     await repository.touch_session_last_message(db, session=session)
+    # P0-5: this function only saves agent answers, so every run gets a cost estimate and one usage-log row.
+    agent_cost, _cost_source = agent_run_cost_usd(outcome.model, outcome.prompt_tokens, outcome.completion_tokens)
+    await record_agent_usage_log(
+        db,
+        tenant_id=tenant.id,
+        user_id=user.id,
+        model=outcome.model,
+        prompt_tokens=outcome.prompt_tokens,
+        completion_tokens=outcome.completion_tokens,
+        charge_budget=is_ai_agent_budget_charge_enabled(tenant.feature_flags),
+    )
     await audit.log_ai_event(
         db,
         tenant_id=tenant.id,
@@ -870,6 +1087,7 @@ async def _finish_agent_response(
         completion_tokens=outcome.completion_tokens or None,
         tools_called=[x.tool_name for x in outcome.tool_results],
         latency_ms=elapsed_ms,
+        cost_estimate_usd=float(agent_cost) if agent_cost is not None else None,
     )
     await audit.log_ai_event(
         db,
@@ -914,6 +1132,7 @@ async def process_prompt(
     session_id: int,
     prompt: str,
     screen_context: AiScreenContextIn | None = None,
+    on_llm_delta: Any | None = None,
 ) -> AiChatResponse:
     overall_start = perf_counter()
     ensure_tenant_access(user, tenant)
@@ -1020,7 +1239,11 @@ async def process_prompt(
     )
 
     agent_attempted = False
-    if agent_mode_ready(tenant):
+    # ai_agent_budget_charge_v1 ON: a tenant at its monthly AI cap gets no new agent run (legacy answer path).
+    agent_budget_ok = True
+    if agent_mode_ready(tenant) and is_ai_agent_budget_charge_enabled(tenant.feature_flags):
+        agent_budget_ok = await allow_agent_run_for_tenant(db, tenant.id)
+    if agent_mode_ready(tenant) and agent_budget_ok:
         agent_attempted = True
         t_agent = tracer.now_ms()
         agent_ctx = AgentContext(
@@ -1035,19 +1258,23 @@ async def process_prompt(
             db, tenant_id=tenant.id, session_id=session.id, exclude_message_id=user_msg.id
         )
         outcome = await run_agent(agent_ctx, prompt=prompt, history=history, screen_ctx=screen_ctx)
+        agent_answered = bool(outcome is not None and getattr(outcome, "answered", True))
         tracer.span_end(
             "agent",
             t_agent,
-            status="ok" if outcome is not None else "error",
-            metadata={"answered": outcome is not None},
+            status="ok" if agent_answered else "error",
+            metadata={
+                "answered": agent_answered,
+                "fail_reason": getattr(outcome, "fail_reason", None) if outcome is not None else None,
+            },
         )
-        if outcome is None and not await _session_still_usable(db):
+        if not agent_answered and not await _session_still_usable(db):
             await safe_async_session_rollback(db)
             raise HTTPException(
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
                 detail="The AI assistant hit a database problem. Please send your question again.",
             )
-        if outcome is not None:
+        if agent_answered and outcome is not None:
             return await _finish_agent_response(
                 db,
                 tenant=tenant,
@@ -1061,6 +1288,17 @@ async def process_prompt(
                 tracer=tracer,
                 overall_start=overall_start,
             )
+        # Wave 3: charge failed agent runs that already spent tokens (flag still gates the charge).
+        if outcome is not None and (outcome.prompt_tokens or outcome.completion_tokens):
+            await record_agent_usage_log(
+                db,
+                tenant_id=tenant.id,
+                user_id=user.id,
+                model=outcome.model,
+                prompt_tokens=outcome.prompt_tokens,
+                completion_tokens=outcome.completion_tokens,
+                charge_budget=is_ai_agent_budget_charge_enabled(tenant.feature_flags),
+            )
         await audit.log_ai_event(
             db,
             tenant_id=tenant.id,
@@ -1073,7 +1311,18 @@ async def process_prompt(
             trace_id=request_id,
             resource="ai.agent",
             details="Agent mode could not answer; using the standard assistant.",
+            details_json={
+                "fail_reason": getattr(outcome, "fail_reason", None) if outcome is not None else None,
+                "prompt_tokens": getattr(outcome, "prompt_tokens", 0) if outcome is not None else 0,
+                "completion_tokens": getattr(outcome, "completion_tokens", 0) if outcome is not None else 0,
+            },
         )
+    # Shown in chat UI when agent mode tried and failed (timeout, busy, provider, or step limit).
+    agent_fallback_reason = (
+        "The advanced assistant could not finish in time, so a simpler answer was used."
+        if agent_attempted
+        else None
+    )
     fast_fallback = agent_attempted and (perf_counter() - overall_start) > AGENT_FAST_FALLBACK_AFTER_SECONDS
 
     t_route = tracer.now_ms()
@@ -1114,7 +1363,7 @@ async def process_prompt(
     # (see docs: tier-1 must not swallow summary/search queries).
     triage_text = ""
     escalation: EscalationPayload | None = None
-    if route_decision.use_tier1_triage and not fast_fallback:
+    if route_decision.use_tier1_triage and not fast_fallback and agent_budget_ok:
         t_tier1 = tracer.now_ms()
         if intent_result.intent in AUTO_ESCALATION_INTENTS:
             escalation = EscalationPayload(
@@ -1172,6 +1421,8 @@ async def process_prompt(
             "trace_spans": tracer.to_json(),
             "citations": [c.model_dump() for c in citations],
         }
+        if agent_fallback_reason:
+            assistant_meta["fallback_reason"] = agent_fallback_reason
         if escalation is not None:
             assistant_meta["escalation_pending"] = True
             assistant_meta["tool_required"] = escalation.tool_required
@@ -1596,14 +1847,23 @@ async def process_prompt(
 
     for tool in selected_tools:
         t_tool = tracer.now_ms()
+        from app.modules.ai_tool.erp_tools.registry import resolve_tool_auth
+
+        tool_module, tool_perm, tool_safety, _access = resolve_tool_auth(
+            tool.name,
+            feature_flags=tenant.feature_flags,
+            fallback_module=tool.source_area,
+            fallback_permission_key=tool.permission_key,
+            fallback_safety_class=tool.safety_class,  # type: ignore[arg-type]
+        )
         allowed, pol_reason = await evaluate_ai_safety_for_user(
             db,
             user=user,
             tenant=tenant,
             tool_name=tool.name,
-            module=tool.source_area,
-            safety_class=tool.safety_class,
-            permission_key=tool.permission_key,
+            module=tool_module,
+            safety_class=tool_safety,
+            permission_key=tool_perm,
         )
         if not allowed:
             result = AiToolInvocationResult(
@@ -1779,11 +2039,19 @@ async def process_prompt(
             )
 
     t_llm = tracer.now_ms()
-    if fast_fallback:
+    # ai_agent_budget_charge_v1: a run refused by the monthly AI cap / kill switch must not reach the paid LLM
+    # through the legacy fallback either (agent_budget_ok is always True while the flag is off).
+    if fast_fallback or not agent_budget_ok:
         assistant_text = _assistant_text(tool_results, intent_result.intent, blocked)
     else:
         assistant_text = await _assistant_text_with_llm(
-            prompt, tool_results, intent_result.intent, blocked, tenant=tenant, screen_ctx=screen_ctx
+            prompt,
+            tool_results,
+            intent_result.intent,
+            blocked,
+            tenant=tenant,
+            screen_ctx=screen_ctx,
+            on_llm_delta=on_llm_delta,
         )
     tracer.span_end("llm_compose", t_llm, metadata={})
     elapsed_ms = int((perf_counter() - overall_start) * 1000)
@@ -1814,6 +2082,7 @@ async def process_prompt(
             "provenance": prov,
             "trace_spans": tracer.to_json(),
             "citations": [c.model_dump() for c in citations],
+            **({"fallback_reason": agent_fallback_reason} if agent_fallback_reason else {}),
             **merge_route_metadata(
                 tool_results=tool_results,
                 route_labels=[route_decision.primary_route, *route_decision.secondary_routes],

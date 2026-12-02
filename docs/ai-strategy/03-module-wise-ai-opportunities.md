@@ -42,11 +42,11 @@ Data availability below is from the schema (models and tables). How much history
 | Fabric consumption estimation | Yes - BOM consumption, marker `fabric_consumption_per_pcs`, PMI `actual_issue_qty`, wastage summaries | Cutting -> PMI -> wastage rebuild | Fabric over-issue rate; consumption error vs actual | M | Rules; ML only after 50+ closed styles |
 | Style profitability | Mostly - quote costs, variance, `cm_cost_actuals`, invoices, receipts | Cost-centre posting discipline on vouchers | Margin per style vs quoted | M | SQL roll-ups |
 | Order risk prediction | Yes - pipeline timestamps, TNA delays, material readiness, hourly vs plan | Reuse `anomaly.py` order delay + control tower | Late shipment rate; alert precision | L-M | Weighted heuristic |
-| Buyer performance | Partial - orders/quotes per customer, TNA rejections, receipts | **Missing:** payment terms, claims, credit limit on `customers` | DSO by buyer; claim rate | M | SQL scorecard |
+| Buyer performance | Partial - orders/quotes per customer, TNA rejections, receipts; `credit_limit` exists; `payment_terms` free text | **Missing:** structured `payment_terms_days`, claims counters | Buyer AR aging / overdue scorecard (P2-5 first slice); classic DSO needs sales turnover | M | SQL scorecard |
 | Automatic TNA generation | Yes - templates with `default_days_before_delivery` | Event sync (`tna_event_sync` flag) | Setup time; template adoption | L | Rules (LLM optional for custom milestones) |
 | Shipment delay forecasting | Partial - delivery date, TNA lag, line plan qty, `export_cases` dates, `shipments.etd/eta` | Completion forecast (section 2) | Forecast error in days; early-warning lead time | M | Stat (remaining qty / recent output) |
 
-**Data gaps:** `customers` lacks payment terms days, credit limit and claim counters. `shipments` lacks actual sail and arrival timestamps.
+**Data gaps:** `customers` lacks structured payment-terms days and claim counters (`credit_limit` already present). `shipments` lacks actual sail and arrival timestamps.
 
 ---
 

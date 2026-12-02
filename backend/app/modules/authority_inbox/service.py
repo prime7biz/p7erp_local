@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any
 
 from fastapi import HTTPException, status
-from sqlalchemy import Select, or_, select
+from sqlalchemy import Select, and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.authority.constants import (
@@ -24,6 +24,7 @@ from app.common.authority.policy import (
     load_user_module_codes,
     user_has_module,
 )
+from app.common.tenant_feature_keys import is_hr_month_end_attendance_override_v1_enabled
 from app.models import User
 from app.models.authority_change_request import AuthorityChangeAction, AuthorityChangeRequest
 from app.models.finance import Voucher
@@ -691,6 +692,132 @@ async def build_inbox(
     counts["hr_class_recommend"] = 0
     counts["hr_class_approve"] = 0
     has_hr = bool(getattr(user, "is_tenant_super_admin", False)) or user_has_module(modules, "hr")
+    if has_hr and is_hr_month_end_attendance_override_v1_enabled(feature_flags):
+        from app.models.hr_attendance_override import AttendanceOverrideSheet
+        from app.models.hr_payroll import PayrollPeriod
+
+        if cls in {AUTHORITY_CLASS_3, AUTHORITY_CLASS_1, AUTHORITY_SUPER}:
+            ov_verify = (
+                await db.execute(
+                    select(AttendanceOverrideSheet, PayrollPeriod)
+                    .join(
+                        PayrollPeriod,
+                        and_(
+                            PayrollPeriod.id == AttendanceOverrideSheet.period_id,
+                            PayrollPeriod.tenant_id == AttendanceOverrideSheet.tenant_id,
+                        ),
+                    )
+                    .where(
+                        AttendanceOverrideSheet.tenant_id == tenant_id,
+                        AttendanceOverrideSheet.status == "SUBMITTED",
+                        or_(
+                            AttendanceOverrideSheet.entered_by.is_(None),
+                            AttendanceOverrideSheet.entered_by != user.id,
+                        ),
+                    )
+                    .order_by(AttendanceOverrideSheet.id.desc())
+                    .limit(limit)
+                )
+            ).all()
+            counts["verify"] = int(counts.get("verify") or 0) + len(ov_verify)
+            for sheet, period in ov_verify:
+                waiting.append(
+                    {
+                        "kind": "attendance_override_verify",
+                        "id": sheet.id,
+                        "number": period.period_code,
+                        "date": period.end_date.isoformat(),
+                        "status": sheet.status,
+                        "href": f"/app/hr/attendance?tab=month-end-override&period_id={period.id}",
+                        "actions": ["check", "return"],
+                    }
+                )
+        if cls in {AUTHORITY_CLASS_2, AUTHORITY_CLASS_1, AUTHORITY_SUPER}:
+            ov_rec = (
+                await db.execute(
+                    select(AttendanceOverrideSheet, PayrollPeriod)
+                    .join(
+                        PayrollPeriod,
+                        and_(
+                            PayrollPeriod.id == AttendanceOverrideSheet.period_id,
+                            PayrollPeriod.tenant_id == AttendanceOverrideSheet.tenant_id,
+                        ),
+                    )
+                    .where(
+                        AttendanceOverrideSheet.tenant_id == tenant_id,
+                        AttendanceOverrideSheet.status == "CHECKED",
+                        or_(
+                            AttendanceOverrideSheet.entered_by.is_(None),
+                            AttendanceOverrideSheet.entered_by != user.id,
+                        ),
+                        or_(
+                            AttendanceOverrideSheet.checked_by.is_(None),
+                            AttendanceOverrideSheet.checked_by != user.id,
+                        ),
+                    )
+                    .order_by(AttendanceOverrideSheet.id.desc())
+                    .limit(limit)
+                )
+            ).all()
+            counts["recommend"] = int(counts.get("recommend") or 0) + len(ov_rec)
+            for sheet, period in ov_rec:
+                waiting.append(
+                    {
+                        "kind": "attendance_override_recommend",
+                        "id": sheet.id,
+                        "number": period.period_code,
+                        "date": period.end_date.isoformat(),
+                        "status": sheet.status,
+                        "href": f"/app/hr/attendance?tab=month-end-override&period_id={period.id}",
+                        "actions": ["recommend", "return"],
+                    }
+                )
+        if cls in {AUTHORITY_CLASS_1, AUTHORITY_SUPER}:
+            ov_c1 = (
+                await db.execute(
+                    select(AttendanceOverrideSheet, PayrollPeriod)
+                    .join(
+                        PayrollPeriod,
+                        and_(
+                            PayrollPeriod.id == AttendanceOverrideSheet.period_id,
+                            PayrollPeriod.tenant_id == AttendanceOverrideSheet.tenant_id,
+                        ),
+                    )
+                    .where(
+                        AttendanceOverrideSheet.tenant_id == tenant_id,
+                        AttendanceOverrideSheet.status == "ACTIVE",
+                        AttendanceOverrideSheet.class1_approval_status == CLASS1_APPROVAL_PENDING,
+                        or_(
+                            AttendanceOverrideSheet.entered_by.is_(None),
+                            AttendanceOverrideSheet.entered_by != user.id,
+                        ),
+                        or_(
+                            AttendanceOverrideSheet.checked_by.is_(None),
+                            AttendanceOverrideSheet.checked_by != user.id,
+                        ),
+                        or_(
+                            AttendanceOverrideSheet.recommended_by.is_(None),
+                            AttendanceOverrideSheet.recommended_by != user.id,
+                        ),
+                    )
+                    .order_by(AttendanceOverrideSheet.id.desc())
+                    .limit(limit)
+                )
+            ).all()
+            counts["class1_pending"] = int(counts.get("class1_pending") or 0) + len(ov_c1)
+            for sheet, period in ov_c1:
+                waiting.append(
+                    {
+                        "kind": "attendance_override_class1",
+                        "id": sheet.id,
+                        "number": period.period_code,
+                        "date": period.end_date.isoformat(),
+                        "status": sheet.class1_approval_status,
+                        "href": f"/app/hr/attendance?tab=month-end-override&period_id={period.id}",
+                        "actions": ["class1_approve", "class1_reject"],
+                    }
+                )
+
     if has_hr:
         from app.models.hr_class_request import HrClassRequest
         from app.modules.hr_class_requests.masking import mask_mapping

@@ -139,10 +139,25 @@ async def commit_artifact(
     artifact_id: int,
     user: User,
 ) -> tuple[AiApprovalArtifact | None, dict[str, Any] | None, str | None]:
-    """Execute stub ERP backend from stored payload. Returns (row, erp_result, error)."""
-    row = await get_artifact(db, tenant_id=tenant_id, artifact_id=artifact_id)
+    """Execute ERP backend / L4 adapter from stored payload. Returns (row, erp_result, error)."""
+    # Lock the artifact row so double-submit cannot create two inquiries.
+    row = (
+        await db.execute(
+            select(AiApprovalArtifact)
+            .where(AiApprovalArtifact.id == artifact_id, AiApprovalArtifact.tenant_id == tenant_id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
     if not row:
         return None, None, "Artifact not found"
+    if row.status == "committed":
+        # Idempotent replay: return the stored commit without writing again.
+        prior = dict(row.committed_payload_json or {})
+        prior.setdefault("inquiry_code", row.commit_reference)
+        prior.setdefault("status", "COMMITTED")
+        prior.setdefault("committed", True)
+        prior.setdefault("replay", True)
+        return row, prior, None
     if row.status != "approved":
         return row, None, "Artifact must be approved before commit"
     if is_artifact_expired(row):
@@ -153,12 +168,25 @@ async def commit_artifact(
     result: dict[str, Any] | None = None
     try:
         if tool == "create_sales_inquiry":
-            result = await erp_backend.create_sales_inquiry(
-                tenant_id=tenant_id,
-                customer_id=int(payload.get("customer_id", 0)),
-                items=list(payload.get("items") or []),
-                raw_notes=str(payload.get("raw_notes") or ""),
-            )
+            from app.common.tenant_feature_keys import is_ai_l4_draft_inquiry_v1_enabled
+            from app.models import Tenant
+
+            tenant = await db.get(Tenant, tenant_id)
+            if tenant is not None and is_ai_l4_draft_inquiry_v1_enabled(tenant.feature_flags):
+                from app.modules.ai_tool.adapters.merch_adapter import commit_sales_inquiry_draft
+                from app.modules.ai_tool.erp_tools.executor import assert_simulation_only
+
+                assert_simulation_only(tool, feature_flags=tenant.feature_flags)
+                result = await commit_sales_inquiry_draft(
+                    db, tenant=tenant, user=user, payload=dict(payload)
+                )
+            else:
+                result = await erp_backend.create_sales_inquiry(
+                    tenant_id=tenant_id,
+                    customer_id=int(payload.get("customer_id", 0)),
+                    items=list(payload.get("items") or []),
+                    raw_notes=str(payload.get("raw_notes") or ""),
+                )
         elif tool == "create_financial_voucher":
             from datetime import date as date_cls
 
@@ -184,14 +212,32 @@ async def commit_artifact(
         else:
             err = f"Unsupported source_tool for commit: {tool}"
             return row, None, err
+    except HTTPException as exc:
+        # SEC-L4-03: if L4 draft flush already ran, do not leave an orphan inquiry
+        # while the artifact stays approved (get_db would otherwise commit session.new).
+        from app.database import safe_async_session_rollback
+
+        await safe_async_session_rollback(db)
+        detail = exc.detail if isinstance(exc.detail, str) else "Commit blocked"
+        row = await get_artifact(db, tenant_id=tenant_id, artifact_id=artifact_id)
+        return row, None, detail
     except Exception as exc:  # noqa: BLE001
+        from app.database import safe_async_session_rollback
+
+        await safe_async_session_rollback(db)
+        row = await get_artifact(db, tenant_id=tenant_id, artifact_id=artifact_id)
         return row, None, str(exc)
 
     if not can_transition_artifact(row.status, "committed"):
         return row, None, "Invalid state transition"
     row.status = "committed"
-    row.committed_payload_json = payload
-    row.commit_reference = str((result or {}).get("voucher_no") or (result or {}).get("grn_no") or (result or {}).get("inquiry_code") or "")
+    row.committed_payload_json = {**(payload or {}), **(result or {})}
+    row.commit_reference = str(
+        (result or {}).get("voucher_no")
+        or (result or {}).get("grn_no")
+        or (result or {}).get("inquiry_code")
+        or ""
+    )
     row.committed_at = datetime.utcnow()
     await db.flush()
     return row, result, None

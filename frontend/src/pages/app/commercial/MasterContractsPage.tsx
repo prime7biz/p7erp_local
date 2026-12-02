@@ -122,6 +122,11 @@ export function MasterContractsPage() {
   const [form, setForm] = useState<MasterContractCreate>(emptyForm);
   const [selectedContract, setSelectedContract] = useState<MasterContractRow | null>(null);
   const [selectedLcs, setSelectedLcs] = useState<BtbLcRow[]>([]);
+  const [erpDiscrepancy, setErpDiscrepancy] = useState<{
+    facts: Record<string, string | number | null | undefined>;
+    alerts: Array<{ severity: string; code: string; message: string }>;
+  } | null>(null);
+  const [erpDiscrepancyLoading, setErpDiscrepancyLoading] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerLoading, setDrawerLoading] = useState(false);
   const [drawerError, setDrawerError] = useState("");
@@ -277,6 +282,7 @@ export function MasterContractsPage() {
     setDrawerLoading(true);
     setDrawerError("");
     try {
+      setErpDiscrepancy(null);
       const [contract, lcs] = await Promise.all([
         api.getMasterContract(row.id),
         api.listBtbLcs({ master_contract_id: row.id }),
@@ -295,10 +301,21 @@ export function MasterContractsPage() {
         bank_name: contract.bank_name ?? undefined,
         expiry_date: contract.expiry_date ?? undefined,
       });
+      setErpDiscrepancyLoading(true);
+      try {
+        const disc = await api.getMasterContractDiscrepancyCheck(row.id);
+        setErpDiscrepancy({ facts: disc.facts ?? {}, alerts: disc.alerts ?? [] });
+      } catch (discErr) {
+        logApiError("MasterContractsPage.discrepancyCheck", discErr);
+        setErpDiscrepancy(null);
+      } finally {
+        setErpDiscrepancyLoading(false);
+      }
     } catch (e) {
       setDrawerError(e instanceof Error ? e.message : "Failed to load master contract detail");
       setSelectedContract(null);
       setSelectedLcs([]);
+      setErpDiscrepancy(null);
     } finally {
       setDrawerLoading(false);
     }
@@ -891,6 +908,49 @@ export function MasterContractsPage() {
                           Alert: BTB utilization is above 70%. This is a red flag.
                         </p>
                       ) : null}
+                    </div>
+                  )}
+
+                  {(erpDiscrepancyLoading || erpDiscrepancy) && (
+                    <div className="rounded-lg border border-border bg-surface-subtle/40 p-3">
+                      <h3 className="text-xs font-semibold uppercase tracking-wide text-text-muted">
+                        ERP document check
+                      </h3>
+                      <p className="mt-1 text-[11px] text-text-muted">
+                        Compares this MSC/LC to linked PI, order, export-case and invoice amounts, and packing-list
+                        pieces vs order colour×size (Decimal rules — not AI).
+                      </p>
+                      {erpDiscrepancyLoading ? (
+                        <p className="mt-2 text-xs text-text-muted">Checking…</p>
+                      ) : erpDiscrepancy?.alerts?.length ? (
+                        <ul className="mt-2 space-y-1.5">
+                          {erpDiscrepancy.alerts.map((a) => (
+                            <li
+                              key={a.code}
+                              className={`rounded border px-2 py-1.5 text-xs ${
+                                a.severity === "critical"
+                                  ? "border-status-danger/30 bg-status-danger-subtle text-status-danger-foreground"
+                                  : "border-status-warning/30 bg-status-warning-subtle text-status-warning-foreground"
+                              }`}
+                            >
+                              {a.message}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="mt-2 text-xs text-status-success-foreground">
+                          No MSC vs PI / order / packing mismatch above the 2% threshold
+                          {(() => {
+                            const bits: string[] = [];
+                            if (erpDiscrepancy?.facts?.pi_count != null) bits.push(`${erpDiscrepancy.facts.pi_count} linked PI`);
+                            if (erpDiscrepancy?.facts?.packing_list_count != null) {
+                              bits.push(`${erpDiscrepancy.facts.packing_list_count} packing list`);
+                            }
+                            return bits.length ? ` (${bits.join(", ")})` : "";
+                          })()}
+                          .
+                        </p>
+                      )}
                     </div>
                   )}
 

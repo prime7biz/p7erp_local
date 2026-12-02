@@ -22,6 +22,8 @@ interface AiChatContextValue {
   createSession: () => Promise<number | null>;
   loadMessages: (sessionId?: number | null) => Promise<void>;
   sendMessage: (prompt: string, sessionId?: number | null, context?: ScreenContext | null) => Promise<boolean>;
+  /** Open the drawer and ask about a specific record (list chip / Ctrl+K Ask). */
+  askAboutRecord: (prompt: string, context: ScreenContext) => Promise<boolean>;
   approveEscalation: (messageId: number, toolRequired: string, sessionId?: number | null) => Promise<boolean>;
   cancelEscalation: (messageId: number) => void;
   setWidgetOpen: (open: boolean) => void;
@@ -145,18 +147,59 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
       setSending(true);
       setError("");
       try {
-        const result = await aiChatApi.aiSendMessage(sid, prompt, context);
-        setMessages((prev) => [...prev, result.user_message, result.assistant_message]);
+        // P2-11: when ai_chat_streaming_v1 is on, stream live tokens (or finish-then-chunk).
+        const streamOn = me?.feature_flags?.ai_chat_streaming_v1 === true;
+        const tempUserId = -2;
+        const tempAsstId = -1;
+        if (streamOn) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: tempUserId,
+              session_id: sid,
+              role: "user",
+              content: prompt,
+              content_json: null,
+              created_at: new Date().toISOString(),
+            },
+            {
+              id: tempAsstId,
+              session_id: sid,
+              role: "assistant",
+              content: "",
+              content_json: null,
+              created_at: new Date().toISOString(),
+            },
+          ]);
+        }
+        const result = streamOn
+          ? await aiChatApi.aiSendMessageStream(sid, prompt, context, {
+              onToken: (text) => {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === tempAsstId ? { ...m, content: (m.content || "") + text } : m
+                  )
+                );
+              },
+            })
+          : await aiChatApi.aiSendMessage(sid, prompt, context);
+        setMessages((prev) => {
+          const cleaned = streamOn
+            ? prev.filter((m) => m.id !== tempUserId && m.id !== tempAsstId)
+            : prev;
+          return [...cleaned, result.user_message, result.assistant_message];
+        });
         setLastToolResults(result.tool_results || []);
         return true;
       } catch (e) {
+        setMessages((prev) => prev.filter((m) => m.id !== -1 && m.id !== -2));
         setError(e instanceof Error ? e.message : "Failed to send message");
         return false;
       } finally {
         setSending(false);
       }
     },
-    [activeSessionId, ensureSession, setActiveSessionId]
+    [activeSessionId, ensureSession, setActiveSessionId, me?.feature_flags?.ai_chat_streaming_v1]
   );
 
   const approveEscalation = useCallback(
@@ -203,6 +246,14 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
 
   const toggleWidget = useCallback(() => setWidgetOpen((prev) => !prev), []);
 
+  const askAboutRecord = useCallback(
+    async (prompt: string, context: ScreenContext) => {
+      setWidgetOpen(true);
+      return sendMessage(prompt, null, context);
+    },
+    [sendMessage],
+  );
+
   const value = useMemo<AiChatContextValue>(
     () => ({
       activeSessionId,
@@ -220,6 +271,7 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
       createSession,
       loadMessages,
       sendMessage,
+      askAboutRecord,
       approveEscalation,
       cancelEscalation,
       setWidgetOpen,
@@ -240,6 +292,7 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
       createSession,
       loadMessages,
       sendMessage,
+      askAboutRecord,
       approveEscalation,
       cancelEscalation,
       toggleWidget,

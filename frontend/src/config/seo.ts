@@ -122,6 +122,21 @@ export const SEO_BY_PATH: Record<string, SeoMeta> = {
     description:
       "How Prime7 ERP protects your data: encryption in transit, role-based access, audit logs, tenant data isolation, backups and responsible disclosure.",
   },
+  "/integrations": {
+    title: "Integrations & API – Prime7 ERP",
+    description:
+      "Prime7 ERP REST API, document QR verification, shop-floor barcode scan, ZKTeco attendance push, SMTP email, and customer/financier portals — with honest EDI and Shopify boundaries.",
+  },
+  "/changelog": {
+    title: "Product Changelog – Prime7 ERP",
+    description:
+      "Verified Prime7 ERP product milestones for garment manufacturers and buying houses, including company-switch features and always-on modules.",
+  },
+  "/getting-started": {
+    title: "Getting Started with Prime7 ERP",
+    description:
+      "Public getting-started guide for garment factory and buying-house teams: company code login, first masters, and the order-to-shipment path.",
+  },
   "/erp-comparison": {
     title: "Garment ERP vs Generic ERP and Spreadsheets – Prime7 ERP",
     description:

@@ -33,6 +33,7 @@ FINANCE_REPORTS = (
     "budget_analytics",
     "expense_analysis",
     "control_tower",
+    "mgmt_performance",
 )
 
 
@@ -57,7 +58,18 @@ class Gate:
 
 
 async def check_gate(ctx: AgentContext, tool_name: str, gate: Gate) -> tuple[bool, str | None]:
-    key = (tool_name, gate)
+    from app.modules.ai_tool.erp_tools.registry import resolve_tool_auth
+
+    module, permission_key, safety_class, access_keys = resolve_tool_auth(
+        tool_name,
+        feature_flags=ctx.tenant.feature_flags,
+        fallback_module=gate.module,
+        fallback_permission_key=gate.permission_key,
+        fallback_safety_class="READ_ONLY",
+        fallback_access_keys=gate.access_keys,
+    )
+    # Cache on effective auth, not only the static Gate (flag overlay can change the key).
+    key = (tool_name, module, permission_key, safety_class, access_keys)
     if key in ctx._gate_cache:
         return ctx._gate_cache[key]
     ok, reason = await evaluate_ai_safety_for_user(
@@ -65,12 +77,12 @@ async def check_gate(ctx: AgentContext, tool_name: str, gate: Gate) -> tuple[boo
         user=ctx.user,
         tenant=ctx.tenant,
         tool_name=tool_name,
-        module=gate.module,
-        safety_class="READ_ONLY",
-        permission_key=gate.permission_key,
+        module=module,
+        safety_class=safety_class,
+        permission_key=permission_key,
     )
     if ok:
-        for access_key in gate.access_keys:
+        for access_key in access_keys:
             if not await can_access_module(ctx.db, ctx.tenant, ctx.user, access_key):
                 ok, reason = False, "No access to this ERP module."
                 break
@@ -91,9 +103,21 @@ GATE_HR = Gate("hr", "ai.tools.hr.read", ("hr.access",))
 GATE_BOM = Gate("merch", "ai.tools.inventory.read", ("merch.access",))
 GATE_SHORTAGE = Gate("merch", "ai.tools.inventory.read", ("merch.access", "inventory.access"))
 GATE_KNOWLEDGE = Gate("knowledge", "ai.tools.knowledge.read")
+# A4: AI policy only — module access is merch.access OR trade.access (when trade enabled).
+GATE_COMMERCIAL = Gate("orders", "ai.tools.orders.read", ())
 # Manufacturing Intelligence Phase 4 (plan 15 section 17.7): predictive read tools.
 GATE_MFG_PRED = Gate("manufacturing", "ai.tools.production.read", ("production.access", "production.planning.read"))
 MFG_PREDICTIVE_TOOL_NAMES = frozenset({"mfg_delivery_forecast", "mfg_bottlenecks", "mfg_supplier_lateness"})
+
+
+async def _commercial_module_allowed(ctx: AgentContext) -> bool:
+    """Allow commercial tools when the user has merch.access, or trade.access while Trade is on."""
+    if await can_access_module(ctx.db, ctx.tenant, ctx.user, "merch.access"):
+        return True
+    flags = getattr(ctx.tenant, "feature_flags", None) or {}
+    if flags.get("trade_enabled") is False:
+        return False
+    return await can_access_module(ctx.db, ctx.tenant, ctx.user, "trade.access")
 
 # Kinds the record search / record summary tools can return, and who may see each.
 SEARCH_KIND_GATES: dict[str, Gate] = {
@@ -113,8 +137,14 @@ RECORD_TYPE_GATES: dict[str, Gate] = {
     "style": GATE_ORDERS,
     "inquiry": GATE_ORDERS,
     "quotation": GATE_ORDERS,
+    "proforma_invoice": GATE_ORDERS,
+    "master_contract": GATE_ORDERS,
+    "btb_lc": GATE_ORDERS,
     "voucher": GATE_FINANCE,
     "employee": GATE_HR,
+    "purchase_order": GATE_INVENTORY,
+    "goods_receiving": GATE_INVENTORY,
+    "delivery_challan": GATE_INVENTORY,
 }
 ANALYSIS_GATES: dict[str, Gate] = {
     "margin": GATE_ORDERS,
@@ -159,6 +189,7 @@ async def _include_flags(ctx: AgentContext, tool_name: str) -> dict[str, bool]:
     return {
         "include_finance": await gate_allowed(ctx, tool_name, GATE_FINANCE),
         "include_hr": await gate_allowed(ctx, tool_name, GATE_HR),
+        "include_inventory": await gate_allowed(ctx, tool_name, GATE_INVENTORY),
     }
 
 
@@ -298,6 +329,362 @@ async def _late_vendors(ctx: AgentContext, args: dict[str, Any]) -> dict[str, An
     return await search_repeated_late_vendors(ctx.db, tenant_id=ctx.tenant.id, prompt=_focus(args) or "late vendors")
 
 
+async def _vendor_scorecard(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    """P1-9 / P2-4: live supplier OTD + QC scorecard (read-only)."""
+    from fastapi import HTTPException
+
+    from app.common.permissions import (
+        PERMISSION_INVENTORY_VENDOR_SCORECARD_VIEW,
+        assert_soft_permission_allowed,
+    )
+    from app.modules.ai_tool.scorecard_roll_service import summarize_vendor_rows
+    from app.modules.inventory.grn_qc_service import vendor_scorecard
+
+    try:
+        await assert_soft_permission_allowed(
+            ctx.db,
+            ctx.user,
+            ctx.tenant.id,
+            permission_key=PERMISSION_INVENTORY_VENDOR_SCORECARD_VIEW,
+        )
+    except HTTPException:
+        return {"summary": "Blocked: vendor scorecard is not available to you.", "data": {}, "blocked": True}
+
+    days_raw = args.get("days")
+    days = int(days_raw) if days_raw is not None else 90
+    days = max(7, min(days, 365))
+    rows = await vendor_scorecard(ctx.db, ctx.tenant.id, days=days)
+    summary = summarize_vendor_rows(rows)
+    top = summary.get("top_vendors") or []
+    names = ", ".join(str(t.get("vendor_name") or t.get("vendor_id")) for t in top[:3]) or "none"
+    return {
+        "summary": (
+            f"Vendor scorecard ({days}d): {summary.get('vendor_count', 0)} vendors; "
+            f"{summary.get('at_risk_count', 0)} at risk, {summary.get('qc_risk_count', 0)} QC risk. "
+            f"Top: {names}."
+        ),
+        "data": {"days": days, **summary, "rows": rows[:25]},
+        "citations": [{"label": "Vendor scorecard", "href": "/app/inventory/vendor-scorecard"}],
+    }
+
+
+async def _buyer_ar_scorecard(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    """P1-9 / P2-5: buyer AR overdue scorecard when tenant flag is on (read-only)."""
+    from datetime import date as date_cls
+
+    from fastapi import HTTPException
+
+    from app.common.permissions import PERMISSION_MIS_REPORT_VIEW, assert_soft_permission_allowed
+    from app.common.tenant_feature_keys import is_buyer_ar_scorecard_v1_enabled
+    from app.modules.ai_tool.scorecard_roll_service import summarize_buyer_payload
+    from app.modules.finance.buyer_ar_scorecard_service import build_buyer_ar_scorecard
+
+    if not is_buyer_ar_scorecard_v1_enabled(ctx.tenant.feature_flags):
+        return {
+            "summary": "Buyer AR scorecard is off for this company (buyer_ar_scorecard_v1).",
+            "data": {"enabled": False},
+        }
+    try:
+        await assert_soft_permission_allowed(
+            ctx.db,
+            ctx.user,
+            ctx.tenant.id,
+            permission_key=PERMISSION_MIS_REPORT_VIEW,
+        )
+    except HTTPException:
+        return {"summary": "Blocked: buyer AR scorecard is not available to you.", "data": {}, "blocked": True}
+
+    as_of_raw = str(args.get("as_of") or "").strip()
+    as_of = date_cls.fromisoformat(as_of_raw) if as_of_raw else None
+    payload = await build_buyer_ar_scorecard(ctx.db, ctx.tenant, as_of=as_of, limit=50)
+    summary = summarize_buyer_payload(payload)
+    top = summary.get("top_buyers") or []
+    names = ", ".join(str(t.get("customer_name") or t.get("customer_id")) for t in top[:3]) or "none"
+    return {
+        "summary": (
+            f"Buyer AR scorecard: {summary.get('buyer_count', 0)} buyers with open AR; "
+            f"{summary.get('critical_count', 0)} critical, {summary.get('watch_count', 0)} watch. "
+            f"Top: {names}."
+        ),
+        "data": summary,
+        "citations": [{"label": "Buyer AR scorecard", "href": "/app/accounts/reports/buyer-ar-scorecard"}],
+    }
+
+
+async def _order_risk(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    """P1-9 / P1-3: open orders ranked by the order-risk score (read-only, flag order_risk_score_enabled).
+
+    The Phase 4 forecast signal is used only when the same rule as the order-risk router allows it.
+    """
+    from app.common.tenant_feature_keys import is_order_risk_score_enabled
+    from app.modules.merch.order_risk_service import MODEL_VERSION, build_order_risk_list
+    from app.modules.merch.routers.order_risk import _use_forecast
+
+    if not is_order_risk_score_enabled(ctx.tenant.feature_flags):
+        return {
+            "summary": "Order risk score is off for this company (order_risk_score_enabled).",
+            "data": {"enabled": False},
+        }
+    try:
+        limit = max(1, min(int(args.get("limit") if args.get("limit") is not None else 10), 20))
+    except (TypeError, ValueError, OverflowError):
+        limit = 10
+    result = await build_order_risk_list(
+        ctx.db,
+        tenant_id=ctx.tenant.id,
+        limit=limit,
+        use_forecast=await _use_forecast(ctx.db, ctx.tenant, ctx.user),
+    )
+    items = [
+        {
+            "order_id": it.order_id,
+            "order_code": str(it.order_code)[:80],
+            "buyer_name": str(it.buyer_name)[:80] if it.buyer_name else None,
+            "delivery_date": it.delivery_date.isoformat() if it.delivery_date else None,
+            "days_to_delivery": it.days_to_delivery,
+            "score": round(float(it.score), 2),
+            "band": str(it.band).upper(),
+            "reasons": [str(r)[:200] for r in (it.reasons or [])[:3]],
+        }
+        for it in result.items
+    ]
+    high = sum(1 for it in items if it["band"] == "HIGH")
+    top = ", ".join(f"{it['order_code']} ({it['band'].lower()}, {it['score']:.2f})" for it in items[:3]) or "none"
+    return {
+        "summary": f"Order risk ({MODEL_VERSION}): {len(items)} top open orders by score, {high} high. Top: {top}.",
+        "data": {"enabled": True, "model_version": MODEL_VERSION, "items": items},
+        "citations": [{"label": "Order risk", "href": "/app/merchandising/control-tower"}],
+    }
+
+
+async def _completion_forecast(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    """P1-4: EWMA completion and shipment delay forecast (read-only, flag completion_forecast_v1).
+
+    One order (order_id) or the open line plans in progress. Dates only when there is enough output history;
+    otherwise the status says INSUFFICIENT_DATA. Other tenants' orders look like "not found".
+    """
+    from app.common.business_date import today_local
+    from app.common.tenant_feature_keys import is_completion_forecast_v1_enabled
+    from app.modules.production.completion_forecast_service import forecast_order, list_line_plan_forecasts
+
+    if not is_completion_forecast_v1_enabled(ctx.tenant.feature_flags):
+        return {
+            "summary": "Completion forecast is off for this company (completion_forecast_v1).",
+            "data": {"enabled": False},
+        }
+    as_of = today_local(ctx.tenant)
+    raw_order = args.get("order_id")
+    if raw_order is not None:
+        # The model may send anything: reject booleans and values outside the database integer range.
+        if isinstance(raw_order, bool):
+            return {"summary": "order_id must be a whole number.", "data": {}}
+        try:
+            order_id = int(raw_order)
+        except (TypeError, ValueError, OverflowError):
+            return {"summary": "order_id must be a whole number.", "data": {}}
+        if not 1 <= order_id <= 2_147_483_647:
+            return {"summary": "Order not found.", "data": {}}
+        result = await forecast_order(ctx.db, ctx.tenant, order_id, as_of=as_of)
+        if result is None:
+            return {"summary": "Order not found.", "data": {}}
+        lines = [
+            {
+                "line_style_config_id": ln["line_style_config_id"],
+                "status": ln["status"],
+                "remaining_qty": ln["remaining_qty"],
+                "daily_rate": ln["daily_rate"],
+                "forecast_end_date": ln["forecast_end_date"],
+                "confidence": ln["confidence"],
+            }
+            for ln in result["lines"][:10]
+        ]
+        summary = (
+            f"Order {order_id} completion forecast: {result['status']}. "
+            f"Forecast end {result['forecast_end_date'] or 'unknown'}, "
+            f"ship target {result['shipment_target_date'] or 'unknown'}, "
+            f"delay {result['delay_days'] if result['delay_days'] is not None else 'unknown'} days."
+        )
+        return {
+            "summary": summary,
+            "data": {
+                "enabled": True,
+                "model_version": result["model_version"],
+                "order_id": order_id,
+                "status": result["status"],
+                "delivery_date": result["delivery_date"],
+                "shipment_target_date": result["shipment_target_date"],
+                "forecast_end_date": result["forecast_end_date"],
+                "delay_days": result["delay_days"],
+                "lines": lines,
+            },
+            "citations": [{"label": "Production planning", "href": "/app/production/planning"}],
+        }
+    result = await list_line_plan_forecasts(ctx.db, ctx.tenant.id, as_of=as_of, line_status="in_progress")
+    items = [
+        {
+            "line_style_config_id": ln["line_style_config_id"],
+            "order_id": ln["order_id"],
+            "status": ln["status"],
+            "remaining_qty": ln["remaining_qty"],
+            "daily_rate": ln["daily_rate"],
+            "forecast_end_date": ln["forecast_end_date"],
+            "confidence": ln["confidence"],
+        }
+        for ln in result["items"][:20]
+    ]
+    insufficient = sum(1 for it in items if it["status"] == "INSUFFICIENT_DATA")
+    return {
+        "summary": (
+            f"Completion forecast ({result['model_version']}): {len(items)} line plans in progress, "
+            f"{insufficient} without enough output history yet."
+        ),
+        "data": {"enabled": True, "model_version": result["model_version"], "items": items},
+        "citations": [{"label": "Production planning", "href": "/app/production/planning"}],
+    }
+
+
+async def _start_readiness(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    """P1-9 / P1-5: material shortage vs line-plan start (read-only, flag start_readiness_alerts_enabled).
+
+    Same dual gate as the GET: inventory (catalog GATE_INVENTORY) plus production.planning.read.
+    Quantities are included only when both gates pass.
+    """
+    from fastapi import HTTPException
+
+    from app.common.business_date import tenant_today
+    from app.common.permissions import assert_soft_permission_allowed
+    from app.common.tenant_feature_keys import is_start_readiness_alerts_enabled
+    from app.modules.inventory.start_readiness_service import (
+        MODEL_VERSION,
+        assess_start_readiness,
+        clamp_window_days,
+        readiness_payload,
+    )
+
+    if not is_start_readiness_alerts_enabled(ctx.tenant.feature_flags):
+        return {
+            "summary": "Start readiness is off for this company (start_readiness_alerts_enabled).",
+            "data": {"enabled": False},
+        }
+    try:
+        await assert_soft_permission_allowed(
+            ctx.db,
+            ctx.user,
+            ctx.tenant.id,
+            permission_key="production.planning.read",
+        )
+    except HTTPException:
+        return {
+            "summary": "Blocked: start readiness needs production planning read as well as inventory access.",
+            "data": {},
+            "blocked": True,
+        }
+
+    days = clamp_window_days(args.get("days"))
+    today = await tenant_today(ctx.db, ctx.tenant.id)
+    items = await assess_start_readiness(ctx.db, ctx.tenant.id, window_days=days, today=today)
+    rows = readiness_payload(items)
+    at_risk = [r for r in rows if r["status"] == "AT_RISK"]
+    lines = []
+    for r in at_risk[:15]:
+        short = [
+            {
+                "item_code": str(s.get("item_code") or "")[:40],
+                "shortfall": str(s.get("shortfall") or "")[:24],
+                "earliest_po_after_start": s.get("earliest_po_after_start"),
+            }
+            for s in (r.get("short_items") or [])[:5]
+        ]
+        lines.append(
+            {
+                "line_code": str(r.get("line_code") or "")[:40],
+                "order_code": str(r.get("order_code") or "")[:40],
+                "start_date": r.get("start_date"),
+                "days_to_start": r.get("days_to_start"),
+                "status": r.get("status"),
+                "short_items": short,
+            }
+        )
+    ready = sum(1 for r in rows if r["status"] == "READY")
+    top = ", ".join(f"{ln['line_code']}/{ln['order_code']}" for ln in lines[:3]) or "none"
+    return {
+        "summary": (
+            f"Start readiness ({MODEL_VERSION}, {days}d): {len(rows)} line plans, "
+            f"{ready} ready, {len(at_risk)} at risk. At risk: {top}."
+        ),
+        "data": {
+            "enabled": True,
+            "model_version": MODEL_VERSION,
+            "window_days": days,
+            "line_plan_count": len(rows),
+            "ready_count": ready,
+            "at_risk_count": len(at_risk),
+            "at_risk": lines,
+        },
+        "citations": [{"label": "Start readiness", "href": "/app/inventory/mrp"}],
+    }
+
+
+async def _btb_cash_coverage(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    """P1-9 / P1-2: BTB maturities that projected cash may not cover (read-only).
+
+    Returns counts and dates only. Cash amounts stay on the finance cash requirement page.
+    """
+    from app.common.tenant_feature_keys import (
+        is_btb_cash_coverage_v1_enabled,
+        is_manufacturing_intelligence_v1_enabled,
+    )
+    from app.modules.merch.alert_rules import BTB_COVERAGE_HORIZON_DAYS, rule_btb_maturity_cash_shortfall
+    from app.modules.mfg_intelligence.finance_gate import may_view_mfg_finance
+    from app.modules.mfg_intelligence.flags import financial_readiness_on
+
+    flags = ctx.tenant.feature_flags
+    if not (
+        is_btb_cash_coverage_v1_enabled(flags)
+        and is_manufacturing_intelligence_v1_enabled(flags)
+        and financial_readiness_on(ctx.tenant)
+    ):
+        return {
+            "summary": "BTB cash coverage check is off for this company (btb_cash_coverage_v1).",
+            "data": {"enabled": False},
+        }
+    # Same strict money gate as the finance cash requirement page (admin/manager, or explicit
+    # finance.access + finance.mis_report.view). Fails closed.
+    if not await may_view_mfg_finance(ctx.db, ctx.user, ctx.tenant):
+        return {"summary": "Blocked: BTB cash coverage is not available to you.", "data": {}, "blocked": True}
+
+    alerts = await rule_btb_maturity_cash_shortfall(ctx.db, ctx.tenant.id, None)
+    items = []
+    for a in alerts:
+        facts = (a.get("evidence_json") or {}).get("facts") or {}
+        items.append(
+            {
+                "reference": str(facts.get("reference") or "")[:80] or None,
+                "due_date": facts.get("due_date"),
+                "severity": a.get("severity"),
+                "date_confidence": facts.get("date_confidence"),
+            }
+        )
+    items.sort(key=lambda it: str(it["due_date"] or "9999-99-99"))
+    count = len(items)
+    horizon = BTB_COVERAGE_HORIZON_DAYS
+    if count:
+        summary = (
+            f"BTB cash coverage ({horizon}d): {count} BTB maturit{'y' if count == 1 else 'ies'} may not be "
+            "covered by projected cash. Amounts are on the cash requirement page."
+        )
+    else:
+        summary = (
+            f"BTB cash coverage ({horizon}d): no BTB maturity is projected to be uncovered. "
+            "An empty result can also mean the forecast could not run."
+        )
+    return {
+        "summary": summary,
+        "data": {"enabled": True, "horizon_days": horizon, "count": count, "items": items[:25]},
+        "citations": [{"label": "Operations control tower", "href": "/app/operations/control-tower"}],
+    }
+
+
 async def _financial_summary(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
     from app.modules.ai_tool.tools import get_financial_summary
 
@@ -383,7 +770,8 @@ async def _search_notes(ctx: AgentContext, args: dict[str, Any]) -> dict[str, An
 
 
 async def _help_articles(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
-    """Keyword search over approved knowledge documents (read-only: no seeding, no extra audit rows)."""
+    """Company knowledge docs, with a Tutorials failsafe for how-to questions when SOPs are empty."""
+    from app.modules.ai_tool.agent.tutorial_search import looks_like_howto, search_tutorials
     from app.modules.ai_tool.retrieval.adapters import SqlKeywordRetrievalAdapter
     from app.modules.ai_tool.retrieval.unstructured_search import filter_hits_by_source
 
@@ -400,8 +788,245 @@ async def _help_articles(ctx: AgentContext, args: dict[str, Any]) -> dict[str, A
         {"title": h.title, "doc_type": h.doc_type, "source_area": h.source_area, "heading": h.heading, "snippet": h.snippet}
         for h in hits
     ]
+    tutorials = search_tutorials(query)
+    tutorial_items = tutorials.get("data", {}).get("items") or []
+    citations = list(tutorials.get("citations") or [])
+    # Prefer in-app Tutorials for how-to (or when the company has no SOP hits).
+    if tutorial_items and (looks_like_howto(query) or not sources):
+        return {
+            "summary": (
+                f"Found {len(tutorial_items)} in-app tutorial(s) for this how-to question."
+                if looks_like_howto(query) or not sources
+                else f"Found {len(sources)} document section(s) and {len(tutorial_items)} tutorial(s)."
+            ),
+            "data": {"sources": sources, "tutorials": tutorial_items, "prefer": "tutorials"},
+            "citations": citations,
+        }
     summary = f"Found {len(sources)} matching document section(s)." if sources else "No matching help document."
-    return {"summary": summary, "data": {"sources": sources}}
+    return {"summary": summary, "data": {"sources": sources, "tutorials": tutorial_items}, "citations": citations}
+
+
+async def _search_tutorials(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    """In-app Help & Tutorials (product guides), not tenant knowledge docs."""
+    from app.modules.ai_tool.agent.tutorial_search import search_tutorials
+
+    return search_tutorials(_focus(args, "query"))
+
+
+async def _consumption_reconciliation(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    """P2-9: quote→BOM→issue consumption recon for one order (read-only; same service as the merch screen)."""
+    from app.modules.merch.routers.consumption_recon import _get_consumption_recon_data
+
+    if isinstance(args.get("order_id"), bool):
+        return {"summary": "order_id must be a whole number.", "data": {}}
+    try:
+        order_id = int(args.get("order_id"))
+    except (TypeError, ValueError, OverflowError):
+        return {"summary": "order_id must be a whole number (find it with search_records kind 'order').", "data": {}}
+    if not 1 <= order_id <= 2_147_483_647:
+        return {"summary": "Order not found.", "data": {}}
+    raw_tol = args.get("tolerance_pct", 5)
+    try:
+        tolerance = float(raw_tol)
+    except (TypeError, ValueError):
+        return {"summary": "tolerance_pct must be a number (default 5).", "data": {}}
+    if not 0 <= tolerance <= 100:
+        return {"summary": "tolerance_pct must be between 0 and 100.", "data": {}}
+
+    data = await _get_consumption_recon_data(order_id, tolerance, ctx.tenant, ctx.db)
+    if data is None:
+        return {"summary": "Order not found.", "data": {}}
+
+    exceeding = sorted(
+        [it for it in data.items if abs(float(it.variance_pct or 0)) >= tolerance],
+        key=lambda it: abs(float(it.variance_pct or 0)),
+        reverse=True,
+    )[:10]
+    top = [
+        {
+            "item_code": it.item_code,
+            "item_name": it.item_name,
+            "planned_qty": it.planned_qty,
+            "actual_qty": it.actual_qty,
+            "variance_pct": it.variance_pct,
+            "material_type": it.material_type,
+        }
+        for it in exceeding
+    ]
+    code = data.order.order_code
+    summary = (
+        f"Order {code}: planned {data.summary.total_planned} vs actual {data.summary.total_actual} "
+        f"({data.summary.overall_variance_pct}% variance); "
+        f"{data.summary.items_exceeding_tolerance} item(s) at or over {tolerance}% tolerance."
+    )
+    return {
+        "summary": summary,
+        "data": {
+            "order_id": order_id,
+            "order_code": code,
+            "tolerance_pct": tolerance,
+            "bom_status": data.bom_status,
+            "overall_variance_pct": data.summary.overall_variance_pct,
+            "items_exceeding_tolerance": data.summary.items_exceeding_tolerance,
+            "total_planned": data.summary.total_planned,
+            "total_actual": data.summary.total_actual,
+            "top_exceeding": top,
+        },
+        "citations": [
+            {
+                "label": "Consumption reconciliation",
+                "href": f"/app/merchandising/consumption-reconciliation?order_id={order_id}",
+            }
+        ],
+    }
+
+
+async def _search_commercial(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.ai_tool.agent.data_reads import search_commercial
+
+    if not await _commercial_module_allowed(ctx):
+        return {"summary": "Blocked: No access to this ERP module.", "data": {}, "blocked": True}
+    kind = str(args.get("kind") or "").strip() or None
+    return await search_commercial(ctx.db, tenant_id=ctx.tenant.id, query=_focus(args, "query"), kind=kind)
+
+
+async def _get_commercial_summary(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.ai_tool.agent.data_reads import get_commercial_summary
+
+    if not await _commercial_module_allowed(ctx):
+        return {"summary": "Blocked: No access to this ERP module.", "data": {}, "blocked": True}
+    kind = str(args.get("kind") or "")
+    try:
+        record_id = int(args.get("record_id"))
+    except (TypeError, ValueError):
+        return {"summary": "record_id must be a number.", "data": {}}
+    return await get_commercial_summary(ctx.db, tenant_id=ctx.tenant.id, kind=kind, record_id=record_id)
+
+
+async def _lc_discrepancy(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    """P2-12 / P1-9: MSC vs PI, order, export case, invoice amounts and packing-list pcs (Decimal, no LLM)."""
+    from app.modules.commercial.erp_lc_discrepancy_service import build_master_contract_discrepancy
+
+    if not await _commercial_module_allowed(ctx):
+        return {"summary": "Blocked: No access to this ERP module.", "data": {}, "blocked": True}
+    try:
+        master_contract_id = int(args.get("master_contract_id"))
+    except (TypeError, ValueError):
+        return {"summary": "master_contract_id must be a number (find it with search_commercial kind master_contract).", "data": {}}
+    if master_contract_id < 1:
+        return {"summary": "master_contract_id must be a positive id.", "data": {}}
+
+    result = await build_master_contract_discrepancy(
+        ctx.db, tenant_id=ctx.tenant.id, master_contract_id=master_contract_id
+    )
+    if not result.get("found"):
+        return {"summary": "Master contract not found in this company.", "data": {}}
+
+    alerts = list(result.get("alerts") or [])[:20]
+    facts = result.get("facts") or {}
+    codes = [a.get("code") for a in alerts if isinstance(a, dict)]
+    if not alerts:
+        summary = (
+            f"No MSC discrepancy above the 2% threshold for "
+            f"{facts.get('reference') or facts.get('lc_number') or f'#{master_contract_id}'}."
+        )
+    else:
+        summary = (
+            f"{len(alerts)} discrepancy alert(s) for "
+            f"{facts.get('reference') or facts.get('lc_number') or f'#{master_contract_id}'}: "
+            + ", ".join(str(c) for c in codes if c)
+        )
+    return {
+        "summary": summary,
+        "data": {
+            "master_contract_id": master_contract_id,
+            "alert_count": len(alerts),
+            "alert_codes": codes,
+            "alerts": alerts,
+            "facts": facts,
+        },
+    }
+
+
+async def _search_inventory_docs(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.ai_tool.agent.data_reads import search_inventory_docs
+
+    kind = str(args.get("kind") or "").strip() or None
+    return await search_inventory_docs(ctx.db, tenant_id=ctx.tenant.id, query=_focus(args, "query"), kind=kind)
+
+
+async def _get_inventory_doc_summary(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.ai_tool.agent.data_reads import get_inventory_doc_summary
+
+    kind = str(args.get("kind") or "")
+    try:
+        record_id = int(args.get("record_id"))
+    except (TypeError, ValueError):
+        return {"summary": "record_id must be a number.", "data": {}}
+    return await get_inventory_doc_summary(ctx.db, tenant_id=ctx.tenant.id, kind=kind, record_id=record_id)
+
+
+async def _get_employee_ops_summary(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.ai_tool.agent.data_reads import get_employee_ops_summary
+
+    try:
+        employee_id = int(args.get("employee_id"))
+    except (TypeError, ValueError):
+        return {"summary": "employee_id must be a number.", "data": {}}
+    return await get_employee_ops_summary(ctx.db, tenant=ctx.tenant, user=ctx.user, employee_id=employee_id)
+
+
+async def _stock_aging_summary(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.ai_tool.agent.analysis_reads import stock_aging_summary
+
+    item_id = args.get("item_id")
+    warehouse_id = args.get("warehouse_id")
+    bucket = str(args.get("bucket") or "").strip() or None
+    return await stock_aging_summary(
+        ctx.db,
+        tenant_id=ctx.tenant.id,
+        item_id=int(item_id) if item_id is not None else None,
+        warehouse_id=int(warehouse_id) if warehouse_id is not None else None,
+        bucket=bucket,
+    )
+
+
+async def _mfg_cost_at_completion(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.ai_tool.agent.analysis_reads import mfg_cost_at_completion
+    from app.modules.mfg_intelligence.finance_gate import may_view_mfg_finance
+
+    if not await may_view_mfg_finance(ctx.db, ctx.user, ctx.tenant):
+        return {"summary": "Blocked: cost figures are not available to you.", "data": {}, "blocked": True}
+    order_id = args.get("order_id")
+    order_code = str(args.get("order_code") or "").strip() or None
+    return await mfg_cost_at_completion(
+        ctx.db,
+        tenant=ctx.tenant,
+        order_id=int(order_id) if order_id is not None else None,
+        order_code=order_code,
+    )
+
+
+async def _mfg_cash_requirement(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.ai_tool.agent.analysis_reads import mfg_cash_requirement
+    from app.modules.mfg_intelligence.finance_gate import may_view_mfg_finance
+
+    if not await may_view_mfg_finance(ctx.db, ctx.user, ctx.tenant):
+        return {"summary": "Blocked: cash figures are not available to you.", "data": {}, "blocked": True}
+    horizon = args.get("horizon_days")
+    return await mfg_cash_requirement(
+        ctx.db,
+        tenant=ctx.tenant,
+        horizon_days=int(horizon) if horizon is not None else None,
+    )
+
+
+async def _mgmt_performance_summary(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    """Uses ViewerScope / finance.mgmt_performance.view — stricter than GATE_FINANCE alone."""
+    from app.modules.ai_tool.agent.analysis_reads import mgmt_performance_summary
+
+    period = str(args.get("period") or "").strip() or None
+    return await mgmt_performance_summary(ctx.db, tenant=ctx.tenant, user=ctx.user, period_text=period)
 
 
 async def _finance_statement_summary(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -468,10 +1093,13 @@ async def _finance_statement_summary(ctx: AgentContext, args: dict[str, Any]) ->
 
 
 def mfg_predictive_tools_enabled(tenant: Tenant) -> bool:
-    """The three Phase 4 tools exist only when mfg_predictive_intelligence_v1 AND mfg_predictive_ai_text_v1 are on."""
-    from app.modules.mfg_intelligence.flags import predictive_ai_text_on
+    """Phase 4 *read* tools need predictive intelligence only (not the LLM wording flag).
 
-    return predictive_ai_text_on(tenant)
+    ``mfg_predictive_ai_text_v1`` still gates Explain / narrative endpoints separately.
+    """
+    from app.modules.mfg_intelligence.flags import predictive_on
+
+    return predictive_on(tenant)
 
 
 def _jsonable(value: Any) -> Any:
@@ -864,6 +1492,98 @@ AGENT_TOOLS: dict[str, AgentTool] = {
             _late_vendors,
         ),
         AgentTool(
+            "get_vendor_scorecard",
+            "Supplier OTD and QC scorecard: on-time delivery rate, rejection rate, and risk band per vendor.",
+            {
+                "type": "object",
+                "properties": {
+                    "days": {
+                        "type": "integer",
+                        "minimum": 7,
+                        "maximum": 365,
+                        "description": "Lookback window in days (default 90).",
+                    },
+                },
+                "additionalProperties": False,
+            },
+            GATE_INVENTORY,
+            _vendor_scorecard,
+        ),
+        AgentTool(
+            "get_buyer_ar_scorecard",
+            "Buyer AR overdue scorecard: open receivables ranked by overdue share (not classic sales DSO). "
+            "Needs tenant flag buyer_ar_scorecard_v1.",
+            {
+                "type": "object",
+                "properties": {
+                    "as_of": {
+                        "type": "string",
+                        "description": "YYYY-MM-DD as-of date, optional (defaults to today).",
+                    },
+                },
+                "additionalProperties": False,
+            },
+            GATE_FINANCE,
+            _buyer_ar_scorecard,
+        ),
+        AgentTool(
+            "get_order_risk",
+            "Open orders ranked by risk score (overdue TNA steps, time to delivery, production forecast when you may see it). "
+            "Needs tenant flag order_risk_score_enabled.",
+            {
+                "type": "object",
+                "properties": {
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 20, "description": "Orders to list (default 10)."},
+                },
+                "additionalProperties": False,
+            },
+            GATE_ORDERS,
+            _order_risk,
+        ),
+        AgentTool(
+            "get_completion_forecast",
+            "Production completion and shipment delay forecast from actual daily output (EWMA). With order_id: that order's "
+            "forecast end, ship target and delay. Without it: line plans in progress. Dates only with enough output history. "
+            "Needs tenant flag completion_forecast_v1.",
+            {
+                "type": "object",
+                "properties": {
+                    "order_id": {"type": "integer", "minimum": 1, "description": "Order to forecast (optional)."},
+                },
+                "additionalProperties": False,
+            },
+            GATE_MFG_PRED,
+            _completion_forecast,
+        ),
+        AgentTool(
+            "get_start_readiness",
+            "Material shortage vs production line start: which line plans starting soon are short of materials "
+            "(on-hand + dedicated holds/pegs + open PO ETA on or before start). Needs flag "
+            "start_readiness_alerts_enabled and both inventory access and production.planning.read.",
+            {
+                "type": "object",
+                "properties": {
+                    "days": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 60,
+                        "description": "Look-ahead window in days (default 14).",
+                    },
+                },
+                "additionalProperties": False,
+            },
+            GATE_INVENTORY,
+            _start_readiness,
+        ),
+        AgentTool(
+            "get_btb_cash_coverage",
+            "BTB (back-to-back LC) maturities that projected cash may not cover. Counts and dates only, no amounts. "
+            "Needs tenant flags btb_cash_coverage_v1, manufacturing_intelligence_v1 and mfg_financial_readiness_v1.",
+            _NO_ARGS,
+            GATE_FINANCE,
+            _btb_cash_coverage,
+        ),
+        AgentTool(
             "get_financial_summary",
             "Finance overview: vouchers by status, cash and reconciliation position.",
             _NO_ARGS,
@@ -873,8 +1593,8 @@ AGENT_TOOLS: dict[str, AgentTool] = {
         AgentTool(
             "finance_statement_summary",
             "Computed figures and plain commentary for one finance report (trial balance, balance sheet, profit and "
-            "loss, cash flow, funds flow, ratios, budget analytics, expense analysis, control tower), optionally "
-            "compared with the previous period or year. Every number comes with a fact id.",
+            "loss, cash flow, funds flow, ratios, budget analytics, expense analysis, control tower, management "
+            "performance), optionally compared with the previous period or year. Every number comes with a fact id.",
             {
                 "type": "object",
                 "properties": {
@@ -962,10 +1682,195 @@ AGENT_TOOLS: dict[str, AgentTool] = {
         ),
         AgentTool(
             "search_help_articles",
-            "Search the company's approved how-to and policy documents (how do I ..., what is the process for ...).",
-            _query_schema("The how-to question."),
+            "Search the company's approved how-to and policy documents (SOPs stored in knowledge), not the product Tutorials library.",
+            _query_schema("The how-to question about company policy or SOP."),
             GATE_KNOWLEDGE,
             _help_articles,
+        ),
+        AgentTool(
+            "search_tutorials",
+            "Search Prime7 in-app Help & Tutorials (how do I create a GRN, use payroll, …). Returns titles and /app/tutorials links.",
+            _query_schema("The how-to question about using the ERP screens."),
+            GATE_KNOWLEDGE,
+            _search_tutorials,
+        ),
+        AgentTool(
+            "get_consumption_reconciliation",
+            "Quote→BOM→issue consumption for one order: planned vs issued qty, overall variance %, and the worst "
+            "items over the tolerance (default 5%). Read-only; same numbers as Merchandising → Consumption reconciliation.",
+            {
+                "type": "object",
+                "properties": {
+                    "order_id": {"type": "integer", "minimum": 1, "description": "Order id."},
+                    "tolerance_pct": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 100,
+                        "description": "Percent tolerance for 'exceeding' items (default 5).",
+                    },
+                },
+                "required": ["order_id"],
+                "additionalProperties": False,
+            },
+            GATE_BOM,
+            _consumption_reconciliation,
+        ),
+        AgentTool(
+            "search_commercial",
+            "Find commercial documents: proforma invoices (PI), master sales contracts / export LCs, BTB LCs, export cases.",
+            _query_schema(
+                "Reference, LC number or buyer name.",
+                {
+                    "kind": {
+                        "type": "string",
+                        "enum": ["proforma_invoice", "master_contract", "btb_lc", "export_case"],
+                        "description": "Optional: only this document kind.",
+                    }
+                },
+            ),
+            GATE_COMMERCIAL,
+            _search_commercial,
+        ),
+        AgentTool(
+            "get_commercial_summary",
+            "Headline facts for one commercial document by kind and id (no money detail beyond status/reference).",
+            {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": ["proforma_invoice", "master_contract", "btb_lc", "export_case"],
+                    },
+                    "record_id": {"type": "integer", "minimum": 1},
+                },
+                "required": ["kind", "record_id"],
+                "additionalProperties": False,
+            },
+            GATE_COMMERCIAL,
+            _get_commercial_summary,
+        ),
+        AgentTool(
+            "get_lc_discrepancy",
+            "Deterministic MSC/export LC check vs linked PI, order, export-case and invoice amounts, and packing-list "
+            "pieces vs order colour×size (2%/5% bands). Decimal rules only — not AI. Needs merch or trade access.",
+            {
+                "type": "object",
+                "properties": {
+                    "master_contract_id": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Master sales contract / export LC id.",
+                    },
+                },
+                "required": ["master_contract_id"],
+                "additionalProperties": False,
+            },
+            GATE_COMMERCIAL,
+            _lc_discrepancy,
+        ),
+        AgentTool(
+            "search_inventory_docs",
+            "Find inventory documents by code: GRN, delivery challan, gate pass, warehouse transfer.",
+            _query_schema(
+                "Document code, e.g. GRN-001.",
+                {
+                    "kind": {
+                        "type": "string",
+                        "enum": ["goods_receiving", "delivery_challan", "gate_pass", "warehouse_transfer"],
+                    }
+                },
+            ),
+            GATE_INVENTORY,
+            _search_inventory_docs,
+        ),
+        AgentTool(
+            "get_inventory_doc_summary",
+            "Headline facts for one inventory document by kind and id.",
+            {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "type": "string",
+                        "enum": ["goods_receiving", "delivery_challan", "gate_pass", "warehouse_transfer"],
+                    },
+                    "record_id": {"type": "integer", "minimum": 1},
+                },
+                "required": ["kind", "record_id"],
+                "additionalProperties": False,
+            },
+            GATE_INVENTORY,
+            _get_inventory_doc_summary,
+        ),
+        AgentTool(
+            "get_employee_ops_summary",
+            "Leave and attendance style summary for one employee (salary only if the user may see payroll).",
+            {
+                "type": "object",
+                "properties": {"employee_id": {"type": "integer", "minimum": 1}},
+                "required": ["employee_id"],
+                "additionalProperties": False,
+            },
+            GATE_HR,
+            _get_employee_ops_summary,
+        ),
+        AgentTool(
+            "stock_aging_summary",
+            "Stock aging by receipt date: bucket totals and oldest open batches (trimmed).",
+            {
+                "type": "object",
+                "properties": {
+                    "item_id": {"type": "integer", "minimum": 1},
+                    "warehouse_id": {"type": "integer", "minimum": 1},
+                    "bucket": {
+                        "type": "string",
+                        "enum": ["0-30", "31-60", "61-90", "91-180", "181-365", "365+"],
+                    },
+                },
+                "additionalProperties": False,
+            },
+            GATE_INVENTORY,
+            _stock_aging_summary,
+        ),
+        AgentTool(
+            "mfg_cost_at_completion",
+            "Estimated cost, revenue and margin at completion for one sales order (needs cost intelligence flag and finance view).",
+            {
+                "type": "object",
+                "properties": {
+                    "order_id": {"type": "integer", "minimum": 1},
+                    "order_code": {"type": "string"},
+                },
+                "additionalProperties": False,
+            },
+            GATE_FINANCE,
+            _mfg_cost_at_completion,
+        ),
+        AgentTool(
+            "mfg_cash_requirement",
+            "Cash requirement forecast for the next weeks (needs financial readiness flag and finance view).",
+            {
+                "type": "object",
+                "properties": {"horizon_days": {"type": "integer", "minimum": 7, "maximum": 180}},
+                "additionalProperties": False,
+            },
+            GATE_FINANCE,
+            _mfg_cash_requirement,
+        ),
+        AgentTool(
+            "mgmt_performance_summary",
+            "Management Performance overview for a month/quarter/FY (needs mgmt_performance_v1 and view permission).",
+            {
+                "type": "object",
+                "properties": {
+                    "period": {
+                        "type": "string",
+                        "description": "Optional, e.g. 2026-11, 2026-Q2, FY2026. Default = current month.",
+                    }
+                },
+                "additionalProperties": False,
+            },
+            GATE_FINANCE,
+            _mgmt_performance_summary,
         ),
         AgentTool(
             "mfg_delivery_forecast",
@@ -1009,7 +1914,7 @@ AGENT_TOOLS: dict[str, AgentTool] = {
 
 
 def openai_tool_specs(tenant: Tenant | None = None) -> list[dict[str, Any]]:
-    """Tools offered to the model. The Phase 4 tools only when both predictive flags are on for `tenant`."""
+    """Tools offered to the model. Phase 4 reads when ``mfg_predictive_intelligence_v1`` is on."""
     show_mfg = tenant is not None and mfg_predictive_tools_enabled(tenant)
     return [
         {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.parameters}}

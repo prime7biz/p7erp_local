@@ -13,6 +13,7 @@ async def get_dashboard_summary(
     tenant_id: int,
     include_finance: bool = True,
     include_hr: bool = True,
+    include_inventory: bool = False,
 ) -> dict:
     orders_count = int(
         (
@@ -31,7 +32,11 @@ async def get_dashboard_summary(
         or 0
     )
     counts = await pending_approval_counts(
-        db, tenant_id=tenant_id, include_finance=include_finance, include_hr=include_hr
+        db,
+        tenant_id=tenant_id,
+        include_finance=include_finance,
+        include_hr=include_hr,
+        include_inventory=include_inventory,
     )
     pending_approvals = sum(counts.values())
     return {

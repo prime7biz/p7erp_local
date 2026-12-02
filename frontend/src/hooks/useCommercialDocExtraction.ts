@@ -3,14 +3,15 @@ import { api, ApiError } from "@/api/client";
 import type {
   ExtractionStatus,
   LcExtractionResponse,
+  PiExtractionResponse,
   ShippingDocExtractionResponse,
 } from "@/types/extraction";
 import { logApiError } from "@/utils/logApiError";
 
-type Kind = "lc" | "shipping";
+type Kind = "lc" | "shipping" | "pi";
 
 /**
- * Thin extraction hook for LC / shipping-doc autofill (Phase 4 MVP).
+ * Thin extraction hook for LC / PI / shipping-doc autofill.
  * Reuses the same status + review pattern as customer/inquiry extraction.
  */
 export function useCommercialDocExtraction(kind: "lc"): {
@@ -24,13 +25,22 @@ export function useCommercialDocExtraction(kind: "shipping"): {
   status: ExtractionStatus;
   error: string | null;
   response: ShippingDocExtractionResponse | null;
+  extract: (file: File, opts?: { type?: "bl" | "awb" | "packing_list"; orderId?: number | null }) => Promise<void>;
+  clear: () => void;
+};
+export function useCommercialDocExtraction(kind: "pi"): {
+  status: ExtractionStatus;
+  error: string | null;
+  response: PiExtractionResponse | null;
   extract: (file: File) => Promise<void>;
   clear: () => void;
 };
 export function useCommercialDocExtraction(kind: Kind) {
   const [status, setStatus] = useState<ExtractionStatus>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [response, setResponse] = useState<LcExtractionResponse | ShippingDocExtractionResponse | null>(null);
+  const [response, setResponse] = useState<
+    LcExtractionResponse | ShippingDocExtractionResponse | PiExtractionResponse | null
+  >(null);
 
   const clear = useCallback(() => {
     setStatus("idle");
@@ -39,12 +49,16 @@ export function useCommercialDocExtraction(kind: Kind) {
   }, []);
 
   const extract = useCallback(
-    async (file: File) => {
+    async (file: File, opts?: { type?: "bl" | "awb" | "packing_list"; orderId?: number | null }) => {
       setError(null);
       setStatus("uploading");
       try {
         const res =
-          kind === "lc" ? await api.extractLcDocument(file) : await api.extractShippingDocument(file);
+          kind === "lc"
+            ? await api.extractLcDocument(file)
+            : kind === "pi"
+              ? await api.extractPiDocument(file)
+              : await api.extractShippingDocument(file, opts);
         setResponse(res);
         const partial =
           res.warnings.length > 0 ||

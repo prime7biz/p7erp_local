@@ -20,17 +20,19 @@ Return JSON with keys:
 Use only information supported by the snippet. If nothing is extractable, return empty suggestions."""
 
 
-def summary_user_prompt(*, profile_json: str, health_json: str) -> str:
+def summary_user_prompt(*, profile_json: str, health_json: str, context_360_json: str = "{}") -> str:
     return f"""Customer profile (JSON):\n{profile_json[:8000]}\n\nOperational snapshot (JSON):\n{health_json[:4000]}\n\n
+Permission-gated Customer 360 context (JSON; omitted sections were denied — do not invent finance or commercial figures):\n{context_360_json[:8000]}\n\n
 Return JSON:
 - summary_text: 2-4 sentences for internal staff (no PII beyond what is in profile)
 - key_facts: array of up to 6 short bullet strings
-- risk_indicators: array of up to 5 short risk/opportunity strings
+- risk_indicators: array of up to 5 short buyer-risk / opportunity strings grounded only in the JSON above
 - profile_grade: one of excellent, good, fair, weak"""
 
 
-def next_actions_user_prompt(*, profile_json: str, health_json: str) -> str:
+def next_actions_user_prompt(*, profile_json: str, health_json: str, context_360_json: str = "{}") -> str:
     return f"""Customer profile (JSON):\n{profile_json[:6000]}\n\nSnapshot (JSON):\n{health_json[:3000]}\n\n
+Permission-gated Customer 360 context (JSON; omitted sections were denied):\n{context_360_json[:6000]}\n\n
 Return JSON:
 - actions: array of up to 8 objects with keys:
   action_type (create_inquiry | create_quotation | assign_followup | finance_review | risk_review | complete_profile),

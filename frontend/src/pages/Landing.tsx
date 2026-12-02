@@ -47,14 +47,14 @@ import {
 const modules: { icon: LucideIcon; title: string; description: string; href: string; motif: ModuleMotif }[] = [
   // Modules with their own solution page link there (src/config/solutionPages.ts); the rest use
   // FeaturesPage section ids (title lowercased, non-letters → "-").
-  { icon: Palette, title: "Merchandising & Styles", description: "Manage style libraries, tech packs, BOMs, and buyer requirements in a centralized hub.", href: "/garment-merchandising-software", motif: "swatches" },
-  { icon: FileText, title: "Order & Commercial", description: "Handle purchase orders, LC documentation, amendments, and commercial correspondence seamlessly.", href: "/back-to-back-lc-management-software", motif: "document" },
+  { icon: Palette, title: "Merchandising & Styles", description: "Manage style libraries, BOMs, samples, TNA, and buyer requirements in a centralized hub.", href: "/garment-merchandising-software", motif: "swatches" },
+  { icon: FileText, title: "Order & Commercial", description: "Handle export LC / MSC, PI, BTB utilization, and commercial documents for garment exporters.", href: "/back-to-back-lc-management-software", motif: "document" },
   { icon: Package, title: "Inventory & Warehouse", description: "Real-time stock tracking, lot traceability, GRN processing, and multi-warehouse management.", href: "/garment-inventory-management-software", motif: "grid" },
   { icon: Factory, title: "Production & WIP", description: "Track cutting, sewing, finishing, and packing with real-time WIP visibility across lines.", href: "/garment-production-management-software", motif: "flow" },
   { icon: Calculator, title: "Accounting & Finance", description: "Double-entry bookkeeping, voucher management, financial statements, and tax compliance.", href: "/garment-accounting-software", motif: "bars" },
   { icon: Users, title: "HR & Payroll", description: "Employee records, attendance, leave management, and automated payroll with compliance.", href: "/features#hr---payroll", motif: "people" },
   { icon: ShieldCheck, title: "Quality Management", description: "Inline, endline, and final inspections with AQL standards, CAPA tracking, and audit reports.", href: "/features#quality-management", motif: "checklist" },
-  { icon: Brain, title: "AI Analytics", description: "Demand forecasting, anomaly detection, smart recommendations powered by machine learning.", href: "/ai-garment-erp", motif: "nodes" },
+  { icon: Brain, title: "AI Analytics", description: "Governed AI assistant, document extraction, and exception alerts with human confirmation — optional predictive packs per company.", href: "/ai-garment-erp", motif: "nodes" },
   { icon: Landmark, title: "Bank Reconciliation", description: "Automated bank statement matching, reconciliation reports, and cash flow monitoring.", href: "/features#banking---reconciliation", motif: "ledger" },
 ];
 
@@ -62,7 +62,7 @@ const faqs = [
   { q: "What is Prime7 ERP?", a: "Prime7 ERP is an AI-powered cloud ERP system designed specifically for garment manufacturers and buying houses. It covers merchandising, production, inventory, LC management, accounting, and HR in one unified platform." },
   { q: "How long does it take to implement Prime7 ERP?", a: "Most factories are up and running within 2-4 weeks. Our team handles data migration, training, and configuration. You can start with core modules and add more as needed." },
   { q: "Is Prime7 ERP suitable for small garment factories?", a: "Yes. Prime7 offers flexible plans for factories of all sizes. The system scales as your business grows." },
-  { q: "Does Prime7 support multi-currency and LC management?", a: "Absolutely. Prime7 has built-in multi-currency support and comprehensive Letter of Credit management including back-to-back LC, amendments, utilization tracking, and document management." },
+  { q: "Does Prime7 support multi-currency and LC management?", a: "Yes. Prime7 has multi-currency support and Letter of Credit management including back-to-back LC, utilization tracking, discrepancy checks, LC performance views, and commercial document management." },
   { q: "Can I try Prime7 ERP before purchasing?", a: "Yes, we offer a free trial with full access to core features. No credit card required." },
 ];
 

@@ -63,6 +63,15 @@ const infrastructure = [
   "Updates are released as versioned builds with a documented rollback path",
 ];
 
+const controls = [
+  "Every business row carries a tenant_id; APIs reject cross-company access",
+  "Optional Postgres Row-Level Security (RLS) can be enabled for an extra database guard",
+  "Fixed-class authority (Super Admin + Class 1–4) is available as a company switch for voucher and gate-pass SoD",
+  "Maker-checker voucher workflow; posted vouchers are never edited — corrections are reversals",
+  "Accounting periods can be locked so posting dates stay in an open period",
+  "Business audit / document history records who changed important records and when",
+];
+
 const privacy = [
   "GDPR-aware privacy design, described in our Privacy Policy",
   "You own your data — export lists to Excel or CSV at any time",
@@ -114,6 +123,17 @@ export function SecurityPage() {
 
       <section className="py-16 lg:py-24 bg-surface-subtle">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2 className="text-3xl font-semibold text-text-primary mb-8 text-center">
+            Controls analysts ask about
+          </h2>
+          <ul className="max-w-3xl mx-auto space-y-3 mb-12">
+            {controls.map((item) => (
+              <li key={item} className="flex items-start gap-2 text-text-secondary">
+                <CheckCircle2 className="w-5 h-5 text-brand-primary flex-shrink-0 mt-0.5" />
+                {item}
+              </li>
+            ))}
+          </ul>
           <div className="grid md:grid-cols-2 gap-8">
             <div className="bg-surface-raised rounded-xl p-6 lg:p-8 border border-border">
               <h3 className="text-xl font-semibold text-text-primary mb-4">Infrastructure</h3>
@@ -157,6 +177,18 @@ export function SecurityPage() {
               className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised px-6 py-3 text-text-primary font-semibold hover:bg-surface-subtle transition-colors"
             >
               Security &amp; Compliance
+            </Link>
+            <Link
+              to="/legal/sla"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised px-6 py-3 text-text-primary font-semibold hover:bg-surface-subtle transition-colors"
+            >
+              SLA
+            </Link>
+            <Link
+              to="/integrations"
+              className="inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-surface-raised px-6 py-3 text-text-primary font-semibold hover:bg-surface-subtle transition-colors"
+            >
+              Integrations &amp; API
             </Link>
             <Link
               to="/legal/privacy"

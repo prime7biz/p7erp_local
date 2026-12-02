@@ -2071,6 +2071,7 @@ It only **adds** what is missing. Records you already have, or have edited, are 
 ## What happens next
 
 - Payroll cannot be finalized while any day in its period is still open, so clear **Missing OUT** before month end.
+- If devices failed for the whole month, HR may use **HR → Attendance → Month-end override** (Settings flag) to enter absent days and OT per employee for payroll instead of daily punches.
 - To change a closed day, use **Regularizations**.
 
 ## Common problems
@@ -2081,8 +2082,8 @@ It only **adds** what is missing. Records you already have, or have edited, are 
 - **"Employee is not active"** → the person was deactivated.`,
       tags: ["HR", "attendance", "manual attendance", "missing out"],
       keywords: ["manual punch", "in time", "out time", "missing out", "device offline", "hajira", "night shift"],
-      lastUpdated: "2026-11-10",
-      relatedAppRoutes: ["/app/hr/attendance/manual"],
+      lastUpdated: "2026-12-02",
+      relatedAppRoutes: ["/app/hr/attendance/manual", "/app/hr/attendance?tab=month-end-override"],
       relatedArticleIds: ["hr-daily-attendance", "hr-attendance-devices", "hr-pay-monthly-run"],
     },
     {

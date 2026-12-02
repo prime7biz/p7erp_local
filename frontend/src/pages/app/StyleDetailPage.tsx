@@ -161,6 +161,12 @@ export function StyleDetailPage() {
           >
             New Inquiry
           </Link>
+          <Link
+            to={`/app/merchandising/tech-packs?style_id=${styleId}`}
+            className="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:bg-surface-subtle"
+          >
+            Tech packs
+          </Link>
           <button
             type="button"
             onClick={() => window.open(`/app/merchandising/styles/${styleId}/print`, "_blank", "noopener,noreferrer")}

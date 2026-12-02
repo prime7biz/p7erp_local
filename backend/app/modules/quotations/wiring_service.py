@@ -36,7 +36,13 @@ from app.common.tenant_feature_keys import (
 from app.database import get_db
 from app.models import Customer, Tenant, User
 from app.models.costing import CurrencyExchangeRate, Item, ItemUnit, QuotationMaterial
-from app.models.inventory import PurchaseOrder, PurchaseOrderItem
+from app.models.inventory import (
+    GoodsReceiving,
+    GoodsReceivingItem,
+    InventoryCostLayer,
+    PurchaseOrder,
+    PurchaseOrderItem,
+)
 from app.models.merch import (
     Bom,
     BomItem,
@@ -59,6 +65,8 @@ MAX_RATES = 20
 MAX_BOOKINGS = 50
 # PO statuses that never count as a real price (not yet agreed, or dropped).
 _PO_EXCLUDED_STATUSES = ("DRAFT", "CANCELLED", "REJECTED")
+# GRN must be received before its receipt price is a trustworthy hint.
+_GRN_HINT_STATUSES = ("RECEIVED",)
 _BOM_STATUS_RANK = ("APPROVED", "FROZEN", "SUBMITTED", "DRAFT")
 
 
@@ -68,7 +76,22 @@ _BOM_STATUS_RANK = ("APPROVED", "FROZEN", "SUBMITTED", "DRAFT")
 def _dec_text(value: Any, places: int = 4) -> str | None:
     if value is None:
         return None
-    return format(Decimal(str(value)).quantize(Decimal(1).scaleb(-places)), "f")
+    try:
+        return format(Decimal(str(value)).quantize(Decimal(1).scaleb(-places)), "f")
+    except Exception:  # noqa: BLE001 - bad string prices are treated as missing
+        return None
+
+
+def _positive_price_text(value: Any, places: int = 4) -> str | None:
+    text = _dec_text(value, places)
+    if text is None:
+        return None
+    try:
+        if Decimal(text) <= 0:
+            return None
+    except Exception:  # noqa: BLE001
+        return None
+    return text
 
 
 def _norm_ccy(value: str | None) -> str | None:
@@ -321,7 +344,12 @@ async def _bookings_block(ctx: _Ctx, quotation_id: int) -> list[dict[str, Any]]:
 async def build_item_price_hints(
     ctx: _Ctx, item_ids: list[int], *, currency: str | None = None, uom: str | None = None
 ) -> list[dict[str, Any]]:
-    """Last PO price + item default / average cost per item. Comparable only if currency AND UOM match."""
+    """Last PO + last RECEIVED GRN receipt price + newest FIFO landed layer cost.
+
+    ``comparable`` is true when at least one of PO / GRN matches the requested currency and UOM
+    (or when no reference currency/UOM was asked and a PO/GRN price exists — still False with
+    NO_REFERENCE so the UI does not silently mix currencies).
+    """
     ids = sorted({i for i in item_ids if i > 0})[:MAX_PRICE_HINT_ITEMS]
     if not ids:
         return []
@@ -373,6 +401,72 @@ async def build_item_price_hints(
         r.item_id: r
         for r in (await ctx.db.execute(select(ranked).where(ranked.c.rn == 1))).all()
     }
+
+    # Latest RECEIVED GRN line with a positive unit_price; currency from linked PO when present.
+    grn_ranked = (
+        select(
+            GoodsReceivingItem.item_id.label("item_id"),
+            GoodsReceivingItem.unit_price.label("unit_price"),
+            GoodsReceiving.id.label("grn_id"),
+            GoodsReceiving.grn_code.label("grn_code"),
+            GoodsReceiving.received_date.label("received_date"),
+            PurchaseOrder.currency.label("currency"),
+            func.row_number()
+            .over(
+                partition_by=GoodsReceivingItem.item_id,
+                order_by=(
+                    GoodsReceiving.received_date.desc().nulls_last(),
+                    GoodsReceiving.id.desc(),
+                    GoodsReceivingItem.id.desc(),
+                ),
+            )
+            .label("rn"),
+        )
+        .join(GoodsReceiving, GoodsReceiving.id == GoodsReceivingItem.goods_receiving_id)
+        .outerjoin(PurchaseOrder, PurchaseOrder.id == GoodsReceiving.purchase_order_id)
+        .where(
+            GoodsReceivingItem.tenant_id == ctx.tenant_id,
+            GoodsReceiving.tenant_id == ctx.tenant_id,
+            GoodsReceivingItem.item_id.in_(list(items)),
+            GoodsReceivingItem.unit_price.isnot(None),
+            func.upper(GoodsReceiving.status).in_(_GRN_HINT_STATUSES),
+        )
+        .subquery()
+    )
+    last_grn_rows = {
+        r.item_id: r
+        for r in (await ctx.db.execute(select(grn_ranked).where(grn_ranked.c.rn == 1))).all()
+    }
+
+    # Newest FIFO cost layer (landed / inventory unit cost) — book currency, informational.
+    layer_ranked = (
+        select(
+            InventoryCostLayer.item_id.label("item_id"),
+            InventoryCostLayer.unit_cost.label("unit_cost"),
+            InventoryCostLayer.layer_date.label("layer_date"),
+            InventoryCostLayer.id.label("layer_id"),
+            func.row_number()
+            .over(
+                partition_by=InventoryCostLayer.item_id,
+                order_by=(
+                    InventoryCostLayer.layer_date.desc().nulls_last(),
+                    InventoryCostLayer.id.desc(),
+                ),
+            )
+            .label("rn"),
+        )
+        .where(
+            InventoryCostLayer.tenant_id == ctx.tenant_id,
+            InventoryCostLayer.item_id.in_(list(items)),
+            InventoryCostLayer.unit_cost > 0,
+        )
+        .subquery()
+    )
+    last_landed = {
+        r.item_id: r
+        for r in (await ctx.db.execute(select(layer_ranked).where(layer_ranked.c.rn == 1))).all()
+    }
+
     want_ccy = _norm_ccy(currency)
     want_uom = (uom or "").strip().upper() or None
     out: list[dict[str, Any]] = []
@@ -383,16 +477,32 @@ async def build_item_price_hints(
         item_uom = units.get(item.unit_id)
         po = last_po.get(item_id)
         po_ccy = _norm_ccy(po.currency) if po is not None else None
-        if po is None:
-            comparable, reason = False, "NO_PO_PRICE"
-        elif want_ccy is None and want_uom is None:
-            comparable, reason = False, "NO_REFERENCE"
-        elif want_ccy is not None and po_ccy != want_ccy:
-            comparable, reason = False, "CURRENCY_MISMATCH"
-        elif want_uom is not None and (item_uom or "").upper() != want_uom:
-            comparable, reason = False, "UOM_MISMATCH"
-        else:
+        grn = last_grn_rows.get(item_id)
+        grn_price = _positive_price_text(grn.unit_price) if grn is not None else None
+        grn_ccy = _norm_ccy(grn.currency) if grn is not None else None
+        if grn is not None and grn_price is None:
+            grn = None  # drop non-positive / unparsable receipt prices
+
+        def _matches(ccy: str | None) -> tuple[bool, str | None]:
+            if want_ccy is None and want_uom is None:
+                return False, "NO_REFERENCE"
+            if want_ccy is not None and ccy != want_ccy:
+                return False, "CURRENCY_MISMATCH"
+            if want_uom is not None and (item_uom or "").upper() != want_uom:
+                return False, "UOM_MISMATCH"
+            return True, None
+
+        po_ok, po_reason = (False, "NO_PO_PRICE") if po is None else _matches(po_ccy)
+        grn_ok, grn_reason = (False, "NO_GRN_PRICE") if grn is None else _matches(grn_ccy)
+        if po_ok or grn_ok:
             comparable, reason = True, None
+        elif po is None and grn is None:
+            comparable, reason = False, "NO_PO_PRICE"
+        else:
+            # Prefer the more specific mismatch from whichever source exists.
+            comparable, reason = False, po_reason if po is not None else grn_reason
+
+        layer = last_landed.get(item_id)
         out.append(
             {
                 "item_id": item.id,
@@ -407,6 +517,22 @@ async def build_item_price_hints(
                     "unit_price": _dec_text(po.unit_price),
                     "currency": po_ccy,
                     "order_date": po.order_date.isoformat() if po.order_date else None,
+                },
+                "last_grn": None
+                if grn is None
+                else {
+                    "grn_id": grn.grn_id,
+                    "grn_code": grn.grn_code,
+                    "unit_price": grn_price,
+                    "currency": grn_ccy,
+                    "received_date": grn.received_date.isoformat() if grn.received_date else None,
+                },
+                "last_landed": None
+                if layer is None
+                else {
+                    "layer_id": layer.layer_id,
+                    "unit_cost": _dec_text(layer.unit_cost),
+                    "layer_date": layer.layer_date.isoformat() if layer.layer_date else None,
                 },
                 "comparable": comparable,
                 "comparable_reason": reason,

@@ -323,7 +323,11 @@ export function LogisticsPage() {
             status={shippingExtract.status}
             error={shippingExtract.error}
             onExtract={(file) => {
-              void shippingExtract.extract(file).catch((e) => logApiError("LogisticsPage.shippingExtract", e));
+              void shippingExtract
+                .extract(file, {
+                  orderId: packForm.order_id || preselectedOrderId || null,
+                })
+                .catch((e) => logApiError("LogisticsPage.shippingExtract", e));
             }}
             onClear={() => {
               shippingExtract.clear();

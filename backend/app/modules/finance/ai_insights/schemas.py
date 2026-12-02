@@ -21,6 +21,7 @@ ReportName = Literal[
     "budget_analytics",
     "expense_analysis",
     "control_tower",
+    "mgmt_performance",
 ]
 Comparison = Literal["none", "previous_period", "previous_year"]
 

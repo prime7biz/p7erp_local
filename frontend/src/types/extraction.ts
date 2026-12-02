@@ -73,6 +73,12 @@ export interface LcExtractionResponse extends Omit<CustomerExtractionResponse, "
   duplicate_warnings?: DuplicateWarning[];
 }
 
+/** Proforma invoice document extraction (no persistence). */
+export interface PiExtractionResponse extends Omit<CustomerExtractionResponse, "duplicate_warnings"> {
+  alerts?: Array<{ severity?: string; code?: string; message?: string }>;
+  duplicate_warnings?: DuplicateWarning[];
+}
+
 /** Shipping document (BL/AWB/packing list) extraction. */
 export interface ShippingDocExtractionResponse extends Omit<CustomerExtractionResponse, "duplicate_warnings"> {
   alerts?: Array<{ severity?: string; code?: string; message?: string }>;

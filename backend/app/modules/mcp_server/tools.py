@@ -3,15 +3,122 @@ from datetime import date, datetime
 from typing import Any
 from uuid import uuid4
 
+from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
-from app.models import User
+from app.models import Tenant, User
 from app.modules.mcp_server import erp_backend
-from app.modules.mcp_server.safety import check_commit_allowed
+from app.modules.mcp_server.safety import (
+    artifact_commit_tool_names,
+    check_commit_allowed,
+    effective_tool_safety,
+)
 from app.modules.mcp_server.tenant_guard import validate_tenant
 
 logger = logging.getLogger(__name__)
+
+
+async def _tenant_feature_flags(tenant_id: int | None) -> dict[str, Any] | None:
+    """Load tenant feature_flags for MCP safety (P2-1 unified registry)."""
+    if tenant_id is None:
+        return None
+    from app.database import AsyncSessionLocal
+
+    async with AsyncSessionLocal() as db:
+        row = await db.get(Tenant, int(tenant_id))
+        if row is None:
+            return None
+        flags = row.feature_flags
+        return flags if isinstance(flags, dict) else {}
+
+
+async def _check_mcp_tool_permission(
+    *,
+    tool_name: str,
+    arguments: dict[str, Any],
+    context_tenant_id: int | None,
+    user: User | None,
+) -> tuple[bool, str | None, dict[str, Any] | None]:
+    """Wave 3 closeout: policy + fail-closed write keys + optional module access.
+
+    Returns ``(allowed, denial_reason, feature_flags)``. Feature flags are returned so
+    the caller can reuse them for ``check_commit_allowed`` without a second DB round-trip.
+    """
+    from app.common.rls import bind_session_tenant
+    from app.database import AsyncSessionLocal
+    from app.modules.ai_tool.erp_tools.registry import get_spec
+    from app.modules.ai_tool.policy_eval import evaluate_ai_safety_for_user
+    from app.modules.ai_tool.screen_context import can_access_module
+
+    settings = get_settings()
+    if user is None:
+        if settings.mcp_require_auth:
+            return False, "Authenticated caller required for MCP tools.", None
+        # Local/dev unauthenticated MCP: still load flags for commit gate when possible.
+        return True, None, await _tenant_feature_flags(context_tenant_id)
+
+    if context_tenant_id is None:
+        return False, "Missing tenant context for MCP permission check.", None
+
+    spec = get_spec(tool_name)
+    if spec is None:
+        return False, "Tool is missing from ErpToolSpec registry.", None
+
+    async with AsyncSessionLocal() as db:
+        try:
+            await bind_session_tenant(db, int(context_tenant_id))
+            tenant = await db.get(Tenant, int(context_tenant_id))
+            if tenant is None or not getattr(tenant, "is_active", True):
+                return False, "Tenant not found or inactive.", None
+            if int(user.tenant_id) != int(tenant.id):
+                return False, "Active tenant context does not match the authenticated user.", None
+
+            flags = tenant.feature_flags if isinstance(tenant.feature_flags, dict) else {}
+            safety = effective_tool_safety(tool_name, arguments, feature_flags=flags)
+            ok, reason = await evaluate_ai_safety_for_user(
+                db,
+                user=user,
+                tenant=tenant,
+                tool_name=tool_name,
+                module=spec.module,
+                safety_class=safety,
+                permission_key=spec.permission_key,
+            )
+            if not ok:
+                return False, reason or "Permission denied.", flags
+
+            if spec.domain_permission_key:
+                if not await can_access_module(db, tenant, user, spec.domain_permission_key):
+                    return False, "No access to this ERP module.", flags
+            return True, None, flags
+        except Exception:
+            logger.exception("mcp_tool_permission_check_failed tool=%s", tool_name)
+            return False, "Permission check failed.", None
+
+
+async def _enforce_mcp_rate_limit(
+    *,
+    tool_name: str,
+    context_tenant_id: int | None,
+    user: User | None,
+    feature_flags: dict[str, Any] | None,
+    arguments: dict[str, Any],
+) -> dict[str, Any] | None:
+    """Return a BLOCKED payload when the shared AI rate limit is exceeded; else None."""
+    from app.modules.ai_tool.guardrails import enforce_route_rate_limit
+
+    safety = effective_tool_safety(tool_name, arguments, feature_flags=feature_flags)
+    category = "read" if safety == "READ_ONLY" else "heavy"
+    tenant_part = str(context_tenant_id or "unknown")
+    user_part = f"u:{user.id}" if user is not None else "anon"
+    key = f"{tenant_part}:mcp:{user_part}"
+    try:
+        await enforce_route_rate_limit(key=key, category=category)
+    except HTTPException as exc:
+        detail = exc.detail if isinstance(exc.detail, str) else "Rate limit exceeded for MCP tools."
+        return {"status": "BLOCKED", "tool_name": tool_name, "message": detail}
+    return None
 
 
 class InquiryItemInput(BaseModel):
@@ -24,6 +131,9 @@ class CreateSalesInquiryInput(BaseModel):
     customer_id: int = Field(ge=1)
     items: list[InquiryItemInput] = Field(min_length=1)
     raw_notes: str = Field(default="", max_length=4000)
+    # Required when tenant flag ai_l4_draft_inquiry_v1 is ON (real DRAFT write).
+    style_id: int | None = Field(default=None, ge=1)
+    style_ref: str | None = Field(default=None, max_length=128)
     human_approval_confirmed: bool = Field(default=False)
     human_approval_token: str = Field(default="", max_length=256)
 
@@ -170,10 +280,44 @@ async def execute_tool_call(
     if not ok_tenant:
         return {"status": "BLOCKED", "tool_name": tool_name, "message": tenant_msg or "Tenant validation failed."}
 
-    ok_commit, commit_msg = check_commit_allowed(tool_name=tool_name, arguments=arguments)
-    if not ok_commit:
+    # Wave 3 closeout: rate limit before permission/DB work so abusive callers burn fewer queries.
+    rate_blocked = await _enforce_mcp_rate_limit(
+        tool_name=tool_name,
+        context_tenant_id=context_tenant_id,
+        user=user,
+        feature_flags=None,
+        arguments=arguments,
+    )
+    if rate_blocked is not None:
+        return rate_blocked
+
+    ok_perm, perm_msg, feature_flags = await _check_mcp_tool_permission(
+        tool_name=tool_name,
+        arguments=arguments,
+        context_tenant_id=context_tenant_id,
+        user=user,
+    )
+    if not ok_perm:
         return {
-            "status": "APPROVAL_REQUIRED",
+            "status": "BLOCKED",
+            "tool_name": tool_name,
+            "message": perm_msg or "Permission denied.",
+        }
+    if feature_flags is None:
+        feature_flags = await _tenant_feature_flags(context_tenant_id)
+
+    ok_commit, commit_msg = check_commit_allowed(
+        tool_name=tool_name, arguments=arguments, feature_flags=feature_flags
+    )
+    if not ok_commit:
+        # P2-1: unified-registry refusal is a hard block, not an approval prompt.
+        status = (
+            "BLOCKED"
+            if commit_msg and "unified ErpToolSpec registry" in commit_msg
+            else "APPROVAL_REQUIRED"
+        )
+        return {
+            "status": status,
             "tool_name": tool_name,
             "message": commit_msg or "Human approval required before commit.",
         }
@@ -183,10 +327,8 @@ async def execute_tool_call(
     data = payload.model_dump()
 
     settings = get_settings()
-    _ARTIFACT_COMMIT_TOOLS = frozenset(
-        {"create_sales_inquiry", "create_financial_voucher", "process_goods_receipt"}
-    )
-    if settings.mcp_commit_uses_artifact and tool_name in _ARTIFACT_COMMIT_TOOLS:
+    artifact_tools = artifact_commit_tool_names(feature_flags=feature_flags)
+    if settings.mcp_commit_uses_artifact and tool_name in artifact_tools:
         from app.common.rls import bind_session_tenant
         from app.database import AsyncSessionLocal
         from app.modules.ai_tool.artifacts.service import create_artifact

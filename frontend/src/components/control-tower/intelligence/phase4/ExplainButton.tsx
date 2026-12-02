@@ -11,7 +11,24 @@ import { actionError, isAiWording } from "./phase4Logic";
  * "Explain" for one finding or one order forecast. Shown only while `mfg_predictive_ai_text_v1` is on (the caller
  * decides). The answer is labelled: "AI wording" (approved AI provider, numbers checked by the server) or "Rule text".
  */
-export function ExplainButton({ subject, recordId }: { subject: ExplainSubject; recordId: number }) {
+const EXPLAIN_LABEL: Record<ExplainSubject, string> = {
+  order: "explain this forecast",
+  finding: "explain this finding",
+  scheduler: "explain this scheduler job",
+  tna: "explain these TNA slips",
+  floor: "explain this floor bottleneck",
+};
+
+export function ExplainButton({
+  subject,
+  recordId,
+  jobId,
+}: {
+  subject: ExplainSubject;
+  recordId: number;
+  /** Optional scheduler job id (row:<id> / order:<id>). */
+  jobId?: string | null;
+}) {
   const [pending, setPending] = useState(false);
   const [result, setResult] = useState<PredictionExplainResponse | null>(null);
   const [error, setError] = useState("");
@@ -21,10 +38,16 @@ export function ExplainButton({ subject, recordId }: { subject: ExplainSubject; 
     setPending(true);
     setError("");
     try {
-      setResult(await mfgPredictiveApi.explainPrediction({ subject, record_id: recordId }));
+      setResult(
+        await mfgPredictiveApi.explainPrediction({
+          subject,
+          record_id: recordId,
+          job_id: jobId ?? undefined,
+        }),
+      );
     } catch (e) {
       logApiError("ExplainButton.explain", e);
-      setError(actionError(e, subject === "order" ? "explain this forecast" : "explain this finding"));
+      setError(actionError(e, EXPLAIN_LABEL[subject] ?? "explain this"));
     } finally {
       setPending(false);
     }

@@ -12,6 +12,7 @@ import { financeApi } from "@/api/finance";
 import { inventoryApi } from "@/api/inventory";
 import { hrApi } from "@/api/hr";
 import { hrAttendanceDevicesApi } from "@/api/hrAttendanceDevices";
+import { hrAttendanceOverrideApi } from "@/api/hrAttendanceOverride";
 import { hrSettingsApi } from "@/api/hrSettings";
 import { authApi } from "@/api/auth";
 import { aiChatApi } from "@/api/aiChat";
@@ -31,6 +32,7 @@ export { financeApi } from "@/api/finance";
 export { inventoryApi } from "@/api/inventory";
 export { hrApi } from "@/api/hr";
 export * from "@/api/hrAttendanceDevices";
+export * from "@/api/hrAttendanceOverride";
 export * from "@/api/hrSettings";
 export { authApi } from "@/api/auth";
 export { aiChatApi } from "@/api/aiChat";
@@ -54,6 +56,7 @@ export const api = {
   ...inventoryApi,
   ...hrApi,
   ...hrAttendanceDevicesApi,
+  ...hrAttendanceOverrideApi,
   ...hrSettingsApi,
   ...authApi,
   ...aiChatApi,

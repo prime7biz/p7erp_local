@@ -9,14 +9,18 @@ import {
   type CostCenterResponse,
   type BillReferenceRow,
   type VoucherPostPreflightResponse,
+  type VoucherEntryAssistRequest,
 } from "@/api/client";
 import { PrintPreviewModal } from "@/components/print/PrintPreviewModal";
 import { VoucherPrintSheets } from "@/components/print/VoucherPrintSheets";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
 import { LinkedRecordsSection, type LinkedRecordRow } from "@/components/app/LinkedRecordsSection";
 import { VoucherHistoryPanel } from "@/components/vouchers/VoucherHistoryPanel";
+import { PostedSnapshotPanel } from "@/components/vouchers/PostedSnapshotPanel";
 import { WorkflowSummaryStrip } from "@/components/app/WorkflowSummaryStrip";
 import { VoucherActionReasonModal } from "@/components/vouchers/VoucherActionReasonModal";
+import { VoucherEntryAssistPanel } from "@/components/vouchers/VoucherEntryAssistPanel";
+import { useVoucherEntryAssist } from "@/hooks/useVoucherEntryAssist";
 import { useAuth } from "@/context/AuthContext";
 import { resolveRole } from "@/lib/roles";
 import { logApiError } from "@/utils/logApiError";
@@ -105,6 +109,13 @@ export function VoucherDetailPage() {
   const [budgetOverrideOpen, setBudgetOverrideOpen] = useState(false);
   const [budgetOverrideReason, setBudgetOverrideReason] = useState("");
   const [posting, setPosting] = useState(false);
+  const [allocPreview, setAllocPreview] = useState<{
+    party_ledger_id: number;
+    proposals: Array<{ bill_id: number; bill_number: string; allocate_amount: string; pending_amount: string }>;
+    payment_amount: string;
+    unallocated_after: string;
+  } | null>(null);
+  const [allocBusy, setAllocBusy] = useState(false);
 
   const latest = useLatestRequest();
   const loadVoucher = useCallback(async () => {
@@ -311,6 +322,26 @@ export function VoucherDetailPage() {
     }
   }
 
+  const assistEnabled = me?.feature_flags?.voucher_entry_assist_enabled !== false;
+
+  const assistRequest = useMemo<VoucherEntryAssistRequest | null>(() => {
+    if (!assistEnabled || !voucher?.voucher_date) return null;
+    return {
+      voucher_type: voucher.voucher_type,
+      voucher_date: voucher.voucher_date,
+      reference: voucher.reference || null,
+      exclude_voucher_id: voucher.id,
+      lines: (voucher.lines || []).map((l) => ({
+        account_id: l.account_id,
+        entry_type: l.entry_type === "CREDIT" ? "CREDIT" : "DEBIT",
+        amount: String(l.amount ?? "0"),
+        notes: l.notes || null,
+      })),
+    };
+  }, [assistEnabled, voucher]);
+
+  const assist = useVoucherEntryAssist(assistRequest);
+
   const debitTotal = useMemo(() => {
     if (!voucher) return 0;
     return sumMoneyBy(voucher.lines.filter((l) => l.entry_type === "DEBIT"), (l) => l.amount);
@@ -388,6 +419,8 @@ export function VoucherDetailPage() {
   if (loading) return <div className="flex min-h-[40vh] items-center justify-center text-sm text-text-muted">Loading voucher...</div>;
   if (!voucher) return <div className="py-16 text-center text-sm text-text-muted">{error ?? "Voucher not found."}</div>;
 
+  const canEditVoucher = voucher.status === "DRAFT" || voucher.status === "REJECTED";
+
   return (
     <div className="space-y-6">
       <AppPageHeader
@@ -435,6 +468,8 @@ export function VoucherDetailPage() {
         </div>
       ) : null}
 
+      <div className={`grid gap-5 ${assistEnabled ? "xl:grid-cols-[minmax(0,1fr)_21rem]" : ""}`}>
+      <div className="space-y-6">
       <LinkedRecordsSection title="Linked records" columns={linkedColumns} />
 
       {/* Approval Stepper */}
@@ -583,12 +618,7 @@ export function VoucherDetailPage() {
           ) : null}
         </div>
         {voucher.status === "POSTED" && voucher.posted_snapshot && typeof voucher.posted_snapshot === "object" ? (
-          <div className="mt-4 rounded-lg border border-border bg-surface-subtle/30 p-3">
-            <h4 className="mb-2 text-xs font-semibold text-text-secondary">Posted snapshot (immutable)</h4>
-            <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] text-text-muted">
-              {JSON.stringify(voucher.posted_snapshot, null, 2)}
-            </pre>
-          </div>
+          <PostedSnapshotPanel snapshot={voucher.posted_snapshot} />
         ) : null}
       </div>
 
@@ -647,6 +677,59 @@ export function VoucherDetailPage() {
         </div>
       </div>
 
+      {allocPreview ? (
+        <div className="rounded-xl border border-brand-primary/20 bg-brand-primary/5 p-4">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-text-primary">Proposed bill allocation (FIFO)</h3>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-surface-subtle"
+                disabled={allocBusy || !allocPreview.proposals.length}
+                onClick={async () => {
+                  try {
+                    setAllocBusy(true);
+                    setError(null);
+                    const allocs = await api.autoAllocatePartyLedger({
+                      party_ledger_id: allocPreview.party_ledger_id,
+                      voucher_id: voucher.id,
+                      method: "FIFO",
+                      bill_ids: allocPreview.proposals.map((p) => p.bill_id),
+                    });
+                    setSuccess(`Allocated ${allocs.length} bill(s).`);
+                    setAllocPreview(null);
+                    await loadVoucher();
+                  } catch (e) {
+                    setError((e as Error).message);
+                  } finally {
+                    setAllocBusy(false);
+                  }
+                }}
+              >
+                {allocBusy ? "Saving…" : "Confirm allocate"}
+              </button>
+              <button
+                type="button"
+                className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-surface-subtle"
+                onClick={() => setAllocPreview(null)}
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+          <p className="mb-2 text-xs text-text-muted">
+            Payment {allocPreview.payment_amount} · left unallocated after preview {allocPreview.unallocated_after}
+          </p>
+          <ul className="space-y-1 text-xs text-text-secondary">
+            {allocPreview.proposals.map((p) => (
+              <li key={p.bill_id} className="rounded border border-border bg-surface-raised px-2 py-1.5">
+                Bill {p.bill_number} · allocate {p.allocate_amount} of pending {p.pending_amount}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
       {/* Bill-Wise Details */}
       {hasBillWiseLines || billRefs.length > 0 ? (
         <div className="rounded-xl border border-border bg-surface-raised p-5">
@@ -658,25 +741,40 @@ export function VoucherDetailPage() {
                 <button
                   type="button"
                   className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-surface-subtle"
+                  disabled={allocBusy || voucher.status !== "POSTED"}
                   onClick={async () => {
                     try {
-                      // FIFO auto-allocate against party ledger (requires party_ledger_enabled)
+                      setError(null);
+                      setSuccess(null);
+                      setAllocBusy(true);
                       const partyLine = (voucher.lines || []).find((l) => l.account_id);
                       if (!partyLine) throw new Error("No party account line on this voucher");
                       const match = await findPartyLedgerByAccount(partyLine.account_id);
                       if (!match) throw new Error("No party ledger linked to this voucher account");
-                      const allocs = await api.autoAllocatePartyLedger({
+                      const preview = await api.proposePartyLedgerAutoAllocate({
                         party_ledger_id: match.id,
                         voucher_id: voucher.id,
                         method: "FIFO",
                       });
-                      setSuccess(`Party ledger FIFO allocated ${allocs.length} bill(s).`);
+                      setAllocPreview({
+                        party_ledger_id: match.id,
+                        proposals: preview.proposals ?? [],
+                        payment_amount: preview.payment_amount,
+                        unallocated_after: preview.unallocated_after,
+                      });
+                      setSuccess(
+                        preview.proposals?.length
+                          ? `Proposed ${preview.proposals.length} bill split(s). Confirm to save — nothing written yet.`
+                          : "No open bills to allocate against.",
+                      );
                     } catch (e) {
                       setError((e as Error).message);
+                    } finally {
+                      setAllocBusy(false);
                     }
                   }}
                 >
-                  Auto-allocate FIFO (party ledger)
+                  {allocBusy ? "Proposing…" : "Propose FIFO allocate"}
                 </button>
               ) : null}
               {voucher.status === "POSTED" && hasBillWiseLines ? (
@@ -898,6 +996,21 @@ export function VoucherDetailPage() {
       ) : null}
 
       <VoucherHistoryPanel voucherId={voucher.id} refreshKey={`${voucher.status}|${voucher.updated_at ?? ""}`} />
+      </div>
+      {assistEnabled ? (
+        <VoucherEntryAssistPanel
+          data={assist.data}
+          loading={assist.loading}
+          error={assist.error}
+          onAddAccount={() => {
+            if (canEditVoucher) navigate(`/app/accounts/vouchers?edit=${voucher.id}`);
+          }}
+          onUseNarration={() => {
+            if (canEditVoucher) navigate(`/app/accounts/vouchers?edit=${voucher.id}`);
+          }}
+        />
+      ) : null}
+      </div>
 
       <VoucherActionReasonModal
         open={pendingAction != null}

@@ -163,6 +163,8 @@ async def _fetch_hr_policy_docs(db: AsyncSession, tenant_id: int) -> list[dict]:
 
 
 async def _fetch_sop_docs(db: AsyncSession, tenant_id: int) -> list[dict]:
+    from app.models.ai_tool import AiKnowledgeChunk
+
     rows: list[dict] = []
     q = await db.execute(
         select(AiKnowledgeDocument).where(
@@ -173,7 +175,23 @@ async def _fetch_sop_docs(db: AsyncSession, tenant_id: int) -> list[dict]:
     )
     for doc in q.scalars().all():
         meta = doc.metadata_json or {}
-        body = str(meta.get("body") or doc.title)[:4000]
+        chunk_rows = list(
+            (
+                await db.execute(
+                    select(AiKnowledgeChunk)
+                    .where(AiKnowledgeChunk.document_id == doc.id)
+                    .order_by(AiKnowledgeChunk.chunk_index, AiKnowledgeChunk.id)
+                    .limit(200)
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if chunk_rows:
+            body = "\n".join((c.content_text or "").strip() for c in chunk_rows if (c.content_text or "").strip())
+        else:
+            body = str(meta.get("body") or doc.title)
+        body = body[:20000]
         rows.append(
             {
                 "source_ref": f"sop:{doc.document_code}",

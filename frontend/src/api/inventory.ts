@@ -72,6 +72,8 @@ import type {
   ReorderConvertResult,
   ReorderSuggestionResponse,
   SerialTrace,
+  DeadStockActionsReport,
+  StartReadinessReport,
   StockAdjustmentCreate,
   StockAdjustmentResponse,
   StockAgingReport,
@@ -1290,6 +1292,19 @@ export const inventoryApi = {
     if (params?.bucket) q.set("bucket", params.bucket);
     const suffix = q.toString() ? `?${q}` : "";
     return request<StockAgingReport>(`/api/v1/inventory/reports/stock-aging${suffix}`);
+  },
+  async getDeadStockActions(params?: { aging_days?: number; idle_days?: number }): Promise<DeadStockActionsReport> {
+    const q = new URLSearchParams();
+    if (params?.aging_days != null) q.set("aging_days", String(params.aging_days));
+    if (params?.idle_days != null) q.set("idle_days", String(params.idle_days));
+    const suffix = q.toString() ? `?${q}` : "";
+    return request<DeadStockActionsReport>(`/api/v1/inventory/reports/dead-stock-actions${suffix}`);
+  },
+  /** P1-5 material shortage vs line start (flag off → `{ enabled: false }`). Needs inventory + planning read. */
+  async getStartReadiness(days = 14): Promise<StartReadinessReport> {
+    const q = new URLSearchParams();
+    q.set("days", String(days));
+    return request<StartReadinessReport>(`/api/v1/inventory/start-readiness?${q}`);
   },
   async listCycleCountSchedule(params?: {
     for_date?: string;

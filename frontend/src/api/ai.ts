@@ -12,6 +12,10 @@ import type {
   AiAnomalyGenerateResponse,
   AiApprovalArtifactCommitResult,
   AiApprovalArtifactResponse,
+  AiUnifiedApprovalDecisionResponse,
+  AiUnifiedApprovalListResponse,
+  AiUnifiedApprovalSource,
+  ApprovalsBriefingResponse,
   AiAutomationRuleRow,
   AiDataQualityScanResponse,
   AiFeedbackResponse,
@@ -23,6 +27,7 @@ import type {
   AiGovernanceProposal,
   AiKnowledgeDocumentResponse,
   AiKnowledgeQueryResponse,
+  AiKnowledgeUploadResponse,
   AiOpsOverviewResponse,
   AiQuickActionsResponse,
   AiReportRunResponse,
@@ -119,6 +124,64 @@ export const aiApi = {
     if (params?.limit != null) q.set("limit", String(params.limit));
     const suffix = q.toString() ? `?${q.toString()}` : "";
     return request<AiKnowledgeDocumentResponse[]>(`/api/v1/ai-tool/knowledge/documents${suffix}`);
+  },
+  async aiUploadKnowledgeDocument(data: {
+    title: string;
+    body: string;
+    document_code?: string | null;
+    doc_type?: string;
+    source_area?: string;
+    version_tag?: string | null;
+  }): Promise<AiKnowledgeUploadResponse> {
+    return request<AiKnowledgeUploadResponse>("/api/v1/ai-tool/knowledge/documents", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+  async aiUploadKnowledgeFile(data: {
+    file: File;
+    title?: string;
+    doc_type?: string;
+    source_area?: string;
+    version_tag?: string | null;
+  }): Promise<AiKnowledgeUploadResponse> {
+    const fd = new FormData();
+    fd.append("file", data.file);
+    if (data.title?.trim()) fd.append("title", data.title.trim());
+    if (data.doc_type) fd.append("doc_type", data.doc_type);
+    if (data.source_area) fd.append("source_area", data.source_area);
+    if (data.version_tag) fd.append("version_tag", data.version_tag);
+    return request<AiKnowledgeUploadResponse>("/api/v1/ai-tool/knowledge/documents/upload-file", {
+      method: "POST",
+      body: fd,
+    });
+  },
+  async aiGetPredictionAccuracy(params?: {
+    capability?: string;
+    since?: string;
+  }): Promise<{
+    enabled: boolean;
+    prediction_count: number;
+    outcome_count: number;
+    pct_with_outcomes: number | null;
+    enough_outcomes: boolean;
+    mae_days: number | null;
+    mean_error_days: number | null;
+    error_sample_count: number;
+    on_time_pct: number | null;
+    on_time_sample_count: number;
+    metric_note?: string | null;
+  }> {
+    const q = new URLSearchParams();
+    if (params?.capability) q.set("capability", params.capability);
+    if (params?.since) q.set("since", params.since);
+    const suffix = q.toString() ? `?${q.toString()}` : "";
+    return request(`/api/v1/ai-tool/accuracy${suffix}`);
+  },
+  async aiDeactivateKnowledgeDocument(documentId: number): Promise<AiKnowledgeDocumentResponse> {
+    return request<AiKnowledgeDocumentResponse>(`/api/v1/ai-tool/knowledge/documents/${documentId}`, {
+      method: "DELETE",
+    });
   },
   async aiListActionRuns(params?: { limit?: number }): Promise<AiActionRunResponse[]> {
     const q = new URLSearchParams();
@@ -219,6 +282,41 @@ export const aiApi = {
       method: "POST",
       body: JSON.stringify({ reason: data.reason }),
     });
+  },
+  async getApprovalsBriefing(): Promise<ApprovalsBriefingResponse> {
+    return request<ApprovalsBriefingResponse>("/api/v1/ai-tool/approvals-briefing");
+  },
+  async aiListUnifiedApprovals(params?: {
+    status?: "pending" | "all";
+    limit?: number;
+  }): Promise<AiUnifiedApprovalListResponse> {
+    const q = new URLSearchParams();
+    if (params?.status) q.set("status", params.status);
+    if (params?.limit != null) q.set("limit", String(params.limit));
+    const suffix = q.toString() ? `?${q.toString()}` : "";
+    return request<AiUnifiedApprovalListResponse>(`/api/v1/ai-tool/approvals${suffix}`);
+  },
+  async aiDecideUnifiedApproval(
+    source: AiUnifiedApprovalSource,
+    recordId: number,
+    decision: "approve" | "reject",
+    data?: {
+      comments?: string | null;
+      exception_key?: string | null;
+      confirmation_token?: string | null;
+    },
+  ): Promise<AiUnifiedApprovalDecisionResponse> {
+    return request<AiUnifiedApprovalDecisionResponse>(
+      `/api/v1/ai-tool/approvals/${source}/${recordId}/${decision}`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          comments: data?.comments ?? null,
+          exception_key: data?.exception_key ?? null,
+          confirmation_token: data?.confirmation_token ?? null,
+        }),
+      },
+    );
   },
   async getHrAttendanceAnalysis(params?: { department_id?: number; days?: number }): Promise<Record<string, unknown>> {
     const q = new URLSearchParams();
@@ -352,13 +450,24 @@ export const aiApi = {
       body: fd,
     });
   },
+  async extractPiDocument(file: File): Promise<import("@/types/extraction").PiExtractionResponse> {
+    const fd = new FormData();
+    fd.append("file", file);
+    return request("/api/v1/ai-extract/pi", {
+      method: "POST",
+      body: fd,
+    });
+  },
   async extractShippingDocument(
     file: File,
-    opts?: { type?: "bl" | "awb" | "packing_list" },
+    opts?: { type?: "bl" | "awb" | "packing_list"; orderId?: number | null },
   ): Promise<ShippingDocExtractionResponse> {
     const fd = new FormData();
     fd.append("file", file);
-    const q = opts?.type ? `?type=${encodeURIComponent(opts.type)}` : "";
+    const params = new URLSearchParams();
+    if (opts?.type) params.set("type", opts.type);
+    if (opts?.orderId != null && opts.orderId > 0) params.set("order_id", String(opts.orderId));
+    const q = params.toString() ? `?${params.toString()}` : "";
     return request<ShippingDocExtractionResponse>(`/api/v1/ai-extract/shipping-doc${q}`, {
       method: "POST",
       body: fd,

@@ -89,7 +89,8 @@ async def build_executive_kpi_snapshot(db: AsyncSession, tenant_id: int) -> dict
             await db.execute(
                 select(func.count()).select_from(ManufacturingDowntimeEvent).where(
                     ManufacturingDowntimeEvent.tenant_id == tenant_id,
-                    func.lower(ManufacturingDowntimeEvent.status).in_(["open", "investigating"]),
+                    # Open = not yet ended (the model has no status column; see execution_router.py).
+                    ManufacturingDowntimeEvent.ended_at.is_(None),
                 )
             )
         ).scalar()
@@ -119,16 +120,41 @@ async def build_executive_kpi_snapshot(db: AsyncSession, tenant_id: int) -> dict
     }
 
 
+def _rules_ai_brief(snapshot: dict[str, Any]) -> str:
+    """Deterministic brief when the LLM is empty or fails the numeric guard (Wave 1B)."""
+    return "\n".join(
+        [
+            f"- Active orders: {snapshot.get('active_orders', 'n/a')}.",
+            f"- Pending approvals: {snapshot.get('pending_approvals_total', 'n/a')}.",
+            f"- Orders past delivery (open): {snapshot.get('orders_past_delivery_open', 'n/a')}.",
+            f"- Open trade cases: {snapshot.get('open_trade_cases', 'n/a')}.",
+            "- Clear overdue deliveries and the oldest approvals first.",
+        ]
+    )
+
+
 async def generate_ai_brief(db: AsyncSession, tenant_id: int) -> dict[str, Any]:
+    from app.modules.ai_tool.narrative_guard import check_numbers
+
     snapshot = await build_executive_kpi_snapshot(db, tenant_id)
     prompt = (
         "You advise a garment factory owner using P7 ERP. Using this JSON snapshot, write a 5-bullet "
-        "executive brief (each line starting with '- ') on priorities and risks. Max 180 words.\n\n"
+        "executive brief (each line starting with '- ') on priorities and risks. Max 180 words. "
+        "Use ONLY numbers from the JSON — never invent counts.\n\n"
         f"{json.dumps(snapshot, default=str)}"
     )
-    brief = await generate_text_for_tenant(db, tenant_id, None, "brief", prompt)
+    raw = await generate_text_for_tenant(db, tenant_id, None, "brief", prompt)
+    rules = _rules_ai_brief(snapshot)
+    source = "rules"
+    brief = rules
+    if raw and str(raw).strip():
+        guard = check_numbers(str(raw), snapshot)
+        if guard.passed:
+            brief = str(raw).strip()
+            source = "ai"
     return {
-        "brief": brief or "AI brief is unavailable (check GEMINI_API_KEY in Docker environment).",
+        "brief": brief,
+        "source": source,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "kpi_snapshot": snapshot,
     }

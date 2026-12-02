@@ -1,7 +1,9 @@
 import type { AiToolInvocationResult } from "@/api/client";
+import { isPreviewNotSaved } from "@/pages/app/ai/components/aiResponseCardLogic";
 
 export function AiResponseCard({ item }: { item: AiToolInvocationResult }) {
   const data = item.data || {};
+  const previewOnly = isPreviewNotSaved(item);
   const appliedFilters = Array.isArray((data as { applied_filters?: unknown }).applied_filters)
     ? ((data as { applied_filters: unknown[] }).applied_filters.filter((x): x is string => typeof x === "string"))
     : [];
@@ -45,8 +47,18 @@ export function AiResponseCard({ item }: { item: AiToolInvocationResult }) {
     <div className="rounded-lg border border-border bg-surface-subtle p-3">
       <div className="flex items-center justify-between gap-2">
         <div className="text-sm font-semibold text-text-primary">{item.tool_name}</div>
-        <div className="rounded-full bg-surface-raised px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
-          {item.source_area}
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          {previewOnly ? (
+            <div
+              className="rounded-full border border-status-warning/30 bg-status-warning-subtle px-2 py-0.5 text-[11px] font-semibold text-status-warning-foreground"
+              title="This result is a draft. Nothing was posted or saved in the ERP."
+            >
+              Preview — not saved
+            </div>
+          ) : null}
+          <div className="rounded-full bg-surface-raised px-2 py-0.5 text-[11px] font-semibold text-text-secondary">
+            {item.source_area}
+          </div>
         </div>
       </div>
       <p className="mt-1 text-sm text-text-secondary">{item.summary}</p>

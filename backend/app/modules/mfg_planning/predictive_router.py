@@ -66,8 +66,19 @@ class DecisionIn(_In):
 
 
 class ExplainIn(_In):
-    subject: Literal["order", "finding"]
-    record_id: int = Field(..., ge=1)
+    """Wave 1B also accepts scheduler / tna / floor (same numeric-checked wording path)."""
+
+    subject: Literal["order", "finding", "scheduler", "tna", "floor"]
+    record_id: int = Field(
+        ...,
+        ge=1,
+        description="order_id (order/scheduler/tna), finding_id (finding), or line_id (floor)",
+    )
+    job_id: str | None = Field(
+        default=None,
+        max_length=64,
+        description="Optional scheduler job id (row:<id> / order:<id>) when subject=scheduler",
+    )
 
 
 def _decision_out(row: Any, finding: MfgPredictiveFinding, replayed: bool) -> dict[str, Any]:
@@ -153,6 +164,118 @@ async def _finding_subject(db: AsyncSession, tenant: Tenant, user: User, finding
     return px.finding_subject(finding, order_code, line_code)
 
 
+_TNA_DONE = ("completed", "approved", "cancelled")
+_FLOOR_KINDS = ("CAPACITY_OVERLOAD", "LINE_IDLE", "OUTPUT_DROP", "QUALITY_SPIKE")
+
+
+async def _scheduler_subject(
+    db: AsyncSession, tenant: Tenant, order_id: int, job_id: str | None
+) -> px.ExplainSubject:
+    from app.modules.mfg_intelligence.flags import require_scheduler_enabled
+    from app.modules.mfg_intelligence.scheduler_service import (
+        build_scheduler_params,
+        load_scheduler_inputs,
+        run_scheduler,
+    )
+
+    require_scheduler_enabled(tenant)
+    order = await _get_order(db, tenant.id, order_id)
+    params = build_scheduler_params()
+    inputs = await load_scheduler_inputs(db, tenant, params, today=today_local(tenant))
+    payload = run_scheduler(inputs)
+    jobs = list(payload.get("jobs") or [])
+    job: dict[str, Any] | None = None
+    if job_id:
+        job = next((j for j in jobs if str(j.get("job_id")) == job_id and int(j.get("order_id") or 0) == order.id), None)
+    if job is None:
+        # Prefer the order-level job, else first row job for this order.
+        for prefer in (f"order:{order.id}",):
+            job = next((j for j in jobs if str(j.get("job_id")) == prefer), None)
+            if job:
+                break
+        if job is None:
+            job = next((j for j in jobs if int(j.get("order_id") or 0) == order.id), None)
+    if job is None:
+        # Still explain with an empty placement so the UI gets rules text (order exists).
+        job = {
+            "order_id": order.id,
+            "order_code": order.order_code,
+            "status": "UNSCHEDULED",
+            "reason_codes": ["JOB_NOT_IN_PREVIEW"],
+            "alternatives": [],
+        }
+    if not job.get("order_code"):
+        job = {**job, "order_code": order.order_code}
+    return px.scheduler_job_subject(job)
+
+
+async def _tna_subject(db: AsyncSession, tenant: Tenant, order_id: int) -> px.ExplainSubject:
+    from app.models.merch import OrderFollowupAction
+
+    order = await _get_order(db, tenant.id, order_id)
+    as_of = today_local(tenant)
+    rows = (
+        await db.execute(
+            select(OrderFollowupAction)
+            .where(
+                OrderFollowupAction.tenant_id == tenant.id,
+                OrderFollowupAction.order_id == order.id,
+                OrderFollowupAction.is_active.is_(True),
+                OrderFollowupAction.planned_date.isnot(None),
+                OrderFollowupAction.planned_date < as_of,
+                OrderFollowupAction.status.notin_(_TNA_DONE),
+            )
+            .order_by(OrderFollowupAction.planned_date.asc(), OrderFollowupAction.id.asc())
+            .limit(20)
+        )
+    ).scalars().all()
+    slips = [
+        {
+            "title": r.title,
+            "action_type": r.action_type,
+            "planned_date": r.planned_date,
+            "is_mandatory": bool(r.is_mandatory),
+            "days_late": (as_of - r.planned_date).days if r.planned_date else None,
+            "status": r.status,
+        }
+        for r in rows
+    ]
+    return px.tna_slip_subject(order.order_code or "the order", slips)
+
+
+async def _floor_subject(db: AsyncSession, tenant: Tenant, line_id: int) -> px.ExplainSubject:
+    line = (
+        await db.execute(
+            select(SewingLine).where(SewingLine.tenant_id == tenant.id, SewingLine.id == line_id)
+        )
+    ).scalar_one_or_none()
+    if line is None:
+        raise HTTPException(status_code=404, detail="Line not found")
+    rows = (
+        await db.execute(
+            select(MfgPredictiveFinding)
+            .where(
+                MfgPredictiveFinding.tenant_id == tenant.id,
+                MfgPredictiveFinding.line_id == line.id,
+                MfgPredictiveFinding.status == "OPEN",
+                MfgPredictiveFinding.kind.in_(_FLOOR_KINDS),
+            )
+            .order_by(MfgPredictiveFinding.priority.asc(), MfgPredictiveFinding.id.asc())
+            .limit(20)
+        )
+    ).scalars().all()
+    findings = [
+        {
+            "kind": f.kind,
+            "severity": f.severity,
+            "days_affected": (f.payload or {}).get("days_affected") if isinstance(f.payload, dict) else 0,
+            "payload": f.payload if isinstance(f.payload, dict) else {},
+        }
+        for f in rows
+    ]
+    return px.floor_bottleneck_subject(line.line_code or f"line {line.id}", findings)
+
+
 @router.post("/predictive/explain", dependencies=[Depends(rate_limit_dependency("heavy"))])
 async def explain_prediction(
     body: ExplainIn,
@@ -188,8 +311,17 @@ async def explain_prediction(
         await enforce_ai_daily_tenant_quota(tenant_id=tid)
         forecast = (await forecast_deliveries(db, tenant, [order], today=as_of, include_details=True))[0]
         subject = px.order_subject(forecast)
-    else:
+    elif body.subject == "finding":
         subject = await _finding_subject(db, tenant, user, body.record_id)
+        await enforce_ai_daily_tenant_quota(tenant_id=tid)
+    elif body.subject == "scheduler":
+        subject = await _scheduler_subject(db, tenant, body.record_id, body.job_id)
+        await enforce_ai_daily_tenant_quota(tenant_id=tid)
+    elif body.subject == "tna":
+        subject = await _tna_subject(db, tenant, body.record_id)
+        await enforce_ai_daily_tenant_quota(tenant_id=tid)
+    else:  # floor
+        subject = await _floor_subject(db, tenant, body.record_id)
         await enforce_ai_daily_tenant_quota(tenant_id=tid)
 
     from app.common.gemini_client import generate_text_for_tenant

@@ -163,6 +163,9 @@ class PayrollPeriodOut(BaseModel):
     finalized_at: str | None
     created_at: str
     updated_at: str
+    attendance_override_active: bool = False
+    attendance_override_sheet_id: int | None = None
+    attendance_override_class1_status: str | None = None
 
 
 class PayrollRunCreate(BaseModel):
@@ -186,6 +189,9 @@ class PayrollRunOut(BaseModel):
     created_by: int | None
     created_at: str
     updated_at: str
+    attendance_override_active: bool = False
+    attendance_override_sheet_id: int | None = None
+    attendance_override_class1_status: str | None = None
 
 
 class PayrollRunLineUpsert(BaseModel):
@@ -353,6 +359,9 @@ class PayrollAutoCalculatePreviewOut(BaseModel):
     warnings: list[str] = []
     lop_applied: bool = False
     ot_from_salary: bool = False
+    attendance_override_active: bool = False
+    attendance_override_sheet_id: int | None = None
+    attendance_override_class1_status: str | None = None
 
 
 class PayrollAutoCalculateApplyOut(BaseModel):

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { api, type StockAgingReport } from "@/api/client";
+import { api, type DeadStockActionsReport, type StockAgingReport } from "@/api/client";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
 import { useLatestRequest } from "@/hooks/useLatestRequest";
 import { logApiError } from "@/utils/logApiError";
@@ -8,8 +8,24 @@ export function StockAgingPage() {
   const [report, setReport] = useState<StockAgingReport | null>(null);
   const [bucket, setBucket] = useState("");
   const [error, setError] = useState("");
+  const [deadStock, setDeadStock] = useState<DeadStockActionsReport | null>(null);
 
   const latest = useLatestRequest();
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getDeadStockActions()
+      .then((res) => {
+        if (!cancelled) setDeadStock(res);
+      })
+      .catch((e) => {
+        logApiError("StockAgingPage.deadStock", e);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     const token = latest.begin();
@@ -94,6 +110,72 @@ export function StockAgingPage() {
           <p className="mt-3 text-xs text-gray-500">
             Slow-moving (&gt;180d): {report.slow_moving_value_180_plus} · Total: {report.total_value}
           </p>
+        </div>
+      ) : null}
+
+      {deadStock?.enabled ? (
+        <div className="rounded-lg border border-gray-200 bg-white p-4" data-testid="dead-stock-actions">
+          <h2 className="text-sm font-semibold">Dead-stock actions (suggestions only)</h2>
+          <p className="mt-1 text-xs text-gray-500">
+            Batches at least {deadStock.aging_days ?? 90} days old, with no issue for {deadStock.idle_days ?? 90} days
+            (or never issued), and not already needed by an open order. Nothing changes here: decide and act in the
+            usual screens.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2 text-sm">
+            {deadStock.by_action.map((a) => (
+              <span
+                key={a.action_code}
+                className={
+                  a.severity === "high"
+                    ? "rounded-full border border-red-200 bg-red-50 px-3 py-1 text-red-800"
+                    : "rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-amber-900"
+                }
+              >
+                {a.label}: {a.row_count} batch{a.row_count === 1 ? "" : "es"} · {a.value}
+              </span>
+            ))}
+          </div>
+          {deadStock.row_count === 0 ? (
+            <p className="mt-3 text-sm text-gray-500">No dead-stock batches right now.</p>
+          ) : (
+            <div className="mt-3 overflow-x-auto">
+              <table className="min-w-full text-left text-sm">
+                <thead className="border-b bg-gray-50 text-xs text-gray-500">
+                  <tr>
+                    <th className="px-3 py-2">Item</th>
+                    <th className="px-3 py-2">Batch</th>
+                    <th className="px-3 py-2 text-right">Days</th>
+                    <th className="px-3 py-2 text-right">Value</th>
+                    <th className="px-3 py-2 text-right">Open demand</th>
+                    <th className="px-3 py-2">Last issued</th>
+                    <th className="px-3 py-2">Suggested action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {deadStock.rows.map((r) => (
+                    <tr key={r.batch_id} className="border-b border-gray-100">
+                      <td className="px-3 py-2">
+                        {r.item_code} — {r.item_name}
+                      </td>
+                      <td className="px-3 py-2">{r.batch_number}</td>
+                      <td className="px-3 py-2 text-right">{r.days_in_stock}</td>
+                      <td className="px-3 py-2 text-right">{r.value}</td>
+                      <td className="px-3 py-2 text-right" title="Open hard order demand for this item (all batches)">
+                        {r.open_hard_demand_qty}
+                      </td>
+                      <td className="px-3 py-2">
+                        {r.never_issued ? "Never issued" : `${r.last_outflow_date} (${r.days_since_outflow} days ago)`}
+                      </td>
+                      <td className="px-3 py-2">{r.action_label}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {deadStock.truncated ? (
+                <p className="mt-2 text-xs text-gray-500">Showing the 500 largest rows only.</p>
+              ) : null}
+            </div>
+          )}
         </div>
       ) : null}
 

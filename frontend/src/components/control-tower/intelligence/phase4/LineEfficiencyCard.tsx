@@ -8,6 +8,7 @@ import { formatDate, formatPercent } from "../formatDecimal";
 import { Chip, PanelCard, ReasonChips } from "../IntelligenceUi";
 import { EmptyState, ErrorBox, inputCls, labelCls, secondaryBtn } from "../phase2/Phase2Ui";
 import { humanizeCode, warningLabel } from "../reasonLabels";
+import { ExplainButton } from "./ExplainButton";
 import {
   confidenceLabel,
   confidenceTone,
@@ -40,7 +41,7 @@ function EstimateCells({ e }: { e: EfficiencyEstimate }) {
 }
 
 /** Empirical (recorded) efficiency per sewing line next to the planned efficiency. */
-export function LineEfficiencyCard({ factoryUnit }: { factoryUnit?: string }) {
+export function LineEfficiencyCard({ factoryUnit, aiText = false }: { factoryUnit?: string; aiText?: boolean }) {
   const [dateTo, setDateTo] = useState("");
   const [showFamilies, setShowFamilies] = useState(false);
   const future = dateTo !== "" && dateTo > todayLocalISO();
@@ -114,6 +115,11 @@ export function LineEfficiencyCard({ factoryUnit }: { factoryUnit?: string }) {
                           {l.factory_unit ? ` · ${l.factory_unit}` : ""}
                           {l.last_production_date ? ` · last ${formatDate(l.last_production_date)}` : ""}
                         </div>
+                        {aiText ? (
+                          <div className="mt-1">
+                            <ExplainButton subject="floor" recordId={l.line_id} />
+                          </div>
+                        ) : null}
                       </td>
                       <td className="px-2 py-1 text-right" title={excluded ? `Days left out: ${excluded}` : undefined}>
                         {l.production_days}

@@ -12,7 +12,7 @@ Single reference for what’s done, what’s next, and in what order. Aligns wit
 - **Done (backend + frontend):** Merchandising core (customers, inquiries, quotations, orders, styles, BOM, pipeline, alerts, consumption reconciliation); Inventory (items, units, warehouses, PO, GRN, delivery challans, gate passes, process/mfg orders, consumption control, reconciliation, stock summary/ledger); Manufacturing (samples requests, TNA, production planning, shop floor, quality dashboard/inspections/CAPA, IE); Finance/Accounts (chart of accounts, vouchers, banking, reports, periods, profitability, etc.); HR (departments, designations, employees, attendance, leave, payroll, performance, recruitment, ESS, reports); Settings (users, roles, audit, currency, config, backup); Reports (merchandising overview only).
 - **Done (since roadmap):** Commercial (export cases, proforma invoices, BTB LCs) – backend + frontend; Reports – Purchase Orders, GRN Summary, Sales Orders (backend + frontend); Settings – tenant page, activity-logs (reuses Audit), pricing page, cheque-templates page (backend stubs + frontend).
 - **Done (A4):** Quality – Lab Tests page (quality checks with check_type=lab), Returns page (material returns list); backend: check_type filter on quality checks, GET list material returns.
-- **Done (A5):** AI tools – dedicated pages for Assistant, Automation, and Predictions (coming-soon state; no backend yet).
+- **Done (A5):** AI tools – Assistant, Automation, and Predictions pages under `/app/ai` with live backend (`ai_tool`, `governed_ai`, agent mode, unified approvals). Early scaffold used coming-soon placeholders; those are no longer the product state.
 - **Done (A6):** Workflow/approvals – All Approvals page has quick links (Voucher, Leave, Payroll, Purchase & AP); dashboard KPI “Pending Approvals” uses real count (vouchers, payment runs, recons, leave, payroll) and links to /app/approvals.
 - **Done (A7):** Logistics – dedicated coming-soon page (import/export tracking, shipment, document management).
 - **Done (Trade Expansion):** Trade Cases + Logistics Shipments + Trade Documents + Stage Transition + Trade Control Tower + Trade alert rules and margin endpoint.
@@ -48,7 +48,7 @@ Single reference for what’s done, what’s next, and in what order. Aligns wit
 | **A2** | Reports: implement key report pages (e.g. PO, GRN, sales orders, LC outstanding, BTB maturity, production, QC, payroll, shipments, gate passes, challans) with backend where needed. | `frontend/src/pages/app/`, `backend/app/modules/reports/` | After A1 Frontend |
 | **A3** | Settings: tenant settings, activity logs (Audit), pricing, cheque templates – done (backend stubs + real pages). | `frontend/src/pages/settings/`, `backend/app/modules/settings/` | After B3 |
 | **A4** | Quality: lab-tests and returns pages – done (Lab Tests uses quality checks with type=lab; Returns lists material returns; backend check_type filter + GET material-returns). | `frontend/src/pages/app/manufacturing/`, `backend/app/modules/manufacturing/` | After B3 |
-| **A5** | AI tools: assistant, automation, predictions – done (dedicated coming-soon pages under `frontend/src/pages/app/ai/`). | `frontend/src/pages/app/ai/` | After B3 |
+| **A5** | AI tools: assistant, automation, predictions – live (chat agent, automation inbox, predictions/governed AI; flag-gated). | `frontend/src/pages/app/ai/`, `backend/app/modules/ai_tool/`, `governed_ai/` | After B3 |
 | **A6** | Workflow: approvals – done (quick links on All Approvals; dashboard pending count from vouchers, payment runs, recons, leave, payroll; Pending Approvals card links to /app/approvals). | `frontend/src/pages/app/AllApprovalsPage.tsx`, `backend/app/modules/dashboard/router.py` | After B3 |
 | **A7** | Logistics: done (dedicated coming-soon page at `frontend/src/pages/app/logistics/LogisticsPage.tsx`). | `frontend/src/pages/app/logistics/` | After A1 Backend |
 | **A8** | Parties & Document Flow: done (dedicated coming-soon pages). | `frontend/src/pages/app/parties/`, `frontend/src/pages/app/flow/` | After A1 Frontend |
@@ -75,7 +75,7 @@ Single reference for what’s done, what’s next, and in what order. Aligns wit
 ## What's next (optional)
 
 - **Build verification:** Run B1–B3 locally (see below) to confirm backend and frontend build.
-- **Coming-soon to full features:** Replace coming-soon pages with real backend + UI for AI (assistant, automation, predictions), Logistics, Parties, Document Flow, and the 11 report sub-pages (LC Outstanding, BTB Maturity, etc.).
+- **Coming-soon to full features:** Logistics, Parties, Document Flow, and remaining report sub-pages still have lighter/coming-soon UI in places. AI Assistant / Automation / Predictions already have real backend + UI (see A5).
 - **Reference extras:** Register approval status (PENDING/APPROVED/REJECTED); public `/modules/*` and `/resources` pages; workflow-tasks/notifications if matching PrimeX topnav.
 
 ---

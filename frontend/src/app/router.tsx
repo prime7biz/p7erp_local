@@ -48,6 +48,15 @@ const SecurityCompliancePage = lazyRoute("SecurityCompliancePage", () =>
 const TrustCenterPage = lazyRoute("TrustCenterPage", () => import("@/pages/legal/TrustCenterPage").then((m) => m.TrustCenterPage));
 const HowItWorksPage = lazyRoute("HowItWorksPage", () => import("@/pages/public/HowItWorksPage").then((m) => m.HowItWorksPage));
 const SecurityPage = lazyRoute("SecurityPage", () => import("@/pages/public/SecurityPage").then((m) => m.SecurityPage));
+const IntegrationsPage = lazyRoute("IntegrationsPage", () =>
+  import("@/pages/public/IntegrationsPage").then((m) => m.IntegrationsPage),
+);
+const ChangelogPage = lazyRoute("ChangelogPage", () =>
+  import("@/pages/public/ChangelogPage").then((m) => m.ChangelogPage),
+);
+const GettingStartedPublicPage = lazyRoute("GettingStartedPublicPage", () =>
+  import("@/pages/public/GettingStartedPublicPage").then((m) => m.GettingStartedPublicPage),
+);
 const SolutionPage = lazyRoute("SolutionPage", () => import("@/pages/public/SolutionPage").then((m) => m.SolutionPage));
 const ErpComparisonPage = lazyRoute("ErpComparisonPage", () =>
   import("@/pages/public/ErpComparisonPage").then((m) => m.ErpComparisonPage),
@@ -283,6 +292,9 @@ export function AppRouter() {
         <Route path="/trust-center" element={<PublicLayout><TrustCenterPage /></PublicLayout>} />
         <Route path="/how-it-works" element={<PublicLayout><HowItWorksPage /></PublicLayout>} />
         <Route path="/security" element={<PublicLayout><SecurityPage /></PublicLayout>} />
+        <Route path="/integrations" element={<PublicLayout><IntegrationsPage /></PublicLayout>} />
+        <Route path="/changelog" element={<PublicLayout><ChangelogPage /></PublicLayout>} />
+        <Route path="/getting-started" element={<PublicLayout><GettingStartedPublicPage /></PublicLayout>} />
         {SOLUTION_PAGE_PATHS.map((path) => (
           <Route key={path} path={path} element={<PublicLayout><SolutionPage path={path} /></PublicLayout>} />
         ))}

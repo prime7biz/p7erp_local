@@ -1,6 +1,11 @@
 # AI Tool Implementation Status
 
-Last updated: 2026-03-13
+> **Superseded for planning.** This note describes the 2026-03 AI module phases and understates later work
+> (agent mode, governed exception agents, Wave 0–2 copilots/schedulers, Redis AI limits). Prefer
+> `docs/ai-strategy/AI_DEVELOPMENT_MASTER_PLAN.md` and `docs/ai-strategy/01-existing-ai-architecture.md`
+> for current architecture and wave status. Kept only as a historical checklist.
+
+Last updated: 2026-03-13 (banner added 2026-12-01)
 
 ## Implemented phases
 

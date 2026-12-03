@@ -1,9 +1,13 @@
-/** Same-origin `/api` on Docker admin UI (:5174) when a build baked `http://localhost:8000`. */
+/** Same-origin `/api` on Docker admin UI (:5174) when a build baked `http://localhost:8000`.
+ * Also force relative `/api` on the live Platform Admin host so CORS is not required.
+ */
 function resolveApiBase(): string {
   const configured = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim() ?? "";
   if (typeof window === "undefined") return configured;
   const { hostname, port } = window.location;
-  if ((hostname !== "localhost" && hostname !== "127.0.0.1") || port !== "5174") return configured;
+  const host = hostname.toLowerCase();
+  if (host === "platform.prime7erp.com") return "";
+  if ((host !== "localhost" && host !== "127.0.0.1") || port !== "5174") return configured;
   if (!configured) return configured;
   try {
     const u = new URL(configured);

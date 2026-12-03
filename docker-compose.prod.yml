@@ -291,6 +291,30 @@ services:
       restart_policy:
         condition: on-failure
 
+  # Platform Admin UI (platform.prime7erp.com). Host Nginx proxies 443 → 127.0.0.1:5174.
+  # Keep this internal port; never map host 80/443 from the container.
+  frontend-admin:
+    image: ${FRONTEND_ADMIN_IMAGE:-your-dockerhub-user/p7erp-frontend-admin:latest}
+    restart: always
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "5174:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80 || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    deploy:
+      update_config:
+        order: start-first
+        failure_action: rollback
+        delay: 10s
+      restart_policy:
+        condition: on-failure
+
   watchtower:
     image: containrrr/watchtower
     container_name: watchtower

@@ -38,6 +38,7 @@ DEPLOY_POLL_SECONDS="${DEPLOY_POLL_SECONDS:-5}"
 DEPLOY_HEALTH_ATTEMPTS="${DEPLOY_HEALTH_ATTEMPTS:-36}"
 NEW_BACKEND="prime7biz/p7erp-backend:${TAG}"
 NEW_FRONTEND="prime7biz/p7erp-frontend:${TAG}"
+NEW_FRONTEND_ADMIN="prime7biz/p7erp-frontend-admin:${TAG}"
 
 cd "${APP_DIR}"
 
@@ -77,11 +78,17 @@ read_env_value() {  # file key -> value (empty if missing)
   grep "^$2=" "$1" 2>/dev/null | tail -n1 | cut -d= -f2- || true
 }
 
-write_release_pins() {  # backend frontend version: atomic replace of the three pin lines
-  local backend="$1" frontend="$2" version="$3" tmp
+write_release_pins() {  # backend frontend [admin] version: atomic replace of the pin lines
+  local backend="$1" frontend="$2" version="$3" admin="${4:-}"
+  local tmp
   tmp="${APP_DIR}/.env.tmp.$$"
-  grep -v -E '^(BACKEND_IMAGE|FRONTEND_IMAGE|APP_VERSION)=' .env > "${tmp}" || true
-  printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\nAPP_VERSION=%s\n' "${backend}" "${frontend}" "${version}" >> "${tmp}"
+  grep -v -E '^(BACKEND_IMAGE|FRONTEND_IMAGE|FRONTEND_ADMIN_IMAGE|APP_VERSION)=' .env > "${tmp}" || true
+  {
+    printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\nAPP_VERSION=%s\n' "${backend}" "${frontend}" "${version}"
+    if [[ -n "${admin}" ]]; then
+      printf 'FRONTEND_ADMIN_IMAGE=%s\n' "${admin}"
+    fi
+  } >> "${tmp}"
   chmod --reference=.env "${tmp}" 2>/dev/null || chmod 600 "${tmp}"
   mv -f "${tmp}" .env
 }
@@ -179,9 +186,15 @@ PREV_PINS_AVAILABLE=0
 prev_backend="$(read_env_value .env BACKEND_IMAGE)"
 prev_frontend="$(read_env_value .env FRONTEND_IMAGE)"
 prev_version="$(read_env_value .env APP_VERSION)"
+prev_frontend_admin="$(read_env_value .env FRONTEND_ADMIN_IMAGE)"
 if [[ -n "${prev_backend}" && -n "${prev_frontend}" ]]; then
   tmp=".env.previous-release.tmp.$$"
-  printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\nAPP_VERSION=%s\n' "${prev_backend}" "${prev_frontend}" "${prev_version}" > "${tmp}"
+  {
+    printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\nAPP_VERSION=%s\n' "${prev_backend}" "${prev_frontend}" "${prev_version}"
+    if [[ -n "${prev_frontend_admin}" ]]; then
+      printf 'FRONTEND_ADMIN_IMAGE=%s\n' "${prev_frontend_admin}"
+    fi
+  } > "${tmp}"
   mv -f "${tmp}" .env.previous-release
   PREV_PINS_AVAILABLE=1
   echo "==> previous release saved in .env.previous-release (${prev_version:-unknown})"
@@ -193,7 +206,8 @@ restore_previous_pins() {
   write_release_pins \
     "$(read_env_value .env.previous-release BACKEND_IMAGE)" \
     "$(read_env_value .env.previous-release FRONTEND_IMAGE)" \
-    "$(read_env_value .env.previous-release APP_VERSION)"
+    "$(read_env_value .env.previous-release APP_VERSION)" \
+    "$(read_env_value .env.previous-release FRONTEND_ADMIN_IMAGE)"
 }
 
 # --- failure handling after the pins changed -----------------------------------------------
@@ -212,8 +226,8 @@ release_failed() {
       echo "CRITICAL: could not restore .env from .env.previous-release. Fix .env by hand before starting services." >&2
       exit 1
     fi
-    if ! dc up -d --no-deps backend worker beat frontend; then
-      echo "CRITICAL: could not start the previous release. Run: docker compose -f ${COMPOSE_FILE} up -d --no-deps backend worker beat frontend" >&2
+    if ! dc up -d --no-deps backend worker beat frontend frontend-admin; then
+      echo "CRITICAL: could not start the previous release. Run: docker compose -f ${COMPOSE_FILE} up -d --no-deps backend worker beat frontend frontend-admin" >&2
       exit 1
     fi
     if wait_for_backend; then
@@ -230,9 +244,9 @@ release_failed() {
     Recovery (on the server, as primeadmin):
       1. Check state:            docker compose -f ${COMPOSE_FILE} ps
       2. Restore the pre-release database backup (docs/erp-modernization/BACKUP_RESTORE_RUNBOOK.md).
-      3. Copy BACKEND_IMAGE, FRONTEND_IMAGE and APP_VERSION from .env.previous-release into .env.
+      3. Copy BACKEND_IMAGE, FRONTEND_IMAGE, FRONTEND_ADMIN_IMAGE and APP_VERSION from .env.previous-release into .env.
       4. Start the previous application services:
-         docker compose -f ${COMPOSE_FILE} up -d --no-deps backend worker beat frontend
+         docker compose -f ${COMPOSE_FILE} up -d --no-deps backend worker beat frontend frontend-admin
 EOF
   exit 1
 }
@@ -258,6 +272,7 @@ trap restore_before_pin_change EXIT
 echo "==> pull new application images (backend image also serves worker and beat)"
 docker pull "${NEW_BACKEND}"
 docker pull "${NEW_FRONTEND}"
+docker pull "${NEW_FRONTEND_ADMIN}"
 
 # --- 2. infrastructure must be healthy before anything is touched ----------------------------
 
@@ -303,7 +318,7 @@ dc stop --timeout 60 worker
 # --- 5. change the image pins (atomic) -------------------------------------------------------
 
 echo "==> write release pins to .env (atomic)"
-write_release_pins "${NEW_BACKEND}" "${NEW_FRONTEND}" "${TAG}"
+write_release_pins "${NEW_BACKEND}" "${NEW_FRONTEND}" "${TAG}" "${NEW_FRONTEND_ADMIN}"
 PRE_MUTATION=0
 
 # --- 6. backend (applies migrations on start) -----------------------------------------------
@@ -345,6 +360,12 @@ if [[ -z "${frontend_ver}" ]]; then
   echo "WARNING: frontend has no version.json (image built before the mobile app work); skipped" >&2
 elif [[ "${frontend_ver}" != "${TAG}" ]]; then
   release_failed "frontend reports version '${frontend_ver}', expected '${TAG}'"
+fi
+
+echo "==> replace frontend-admin (platform.prime7erp.com → :5174)"
+dc up -d --no-deps frontend-admin || release_failed "could not start the frontend-admin container"
+if ! dc exec -T frontend-admin wget -qO /dev/null http://127.0.0.1/ >/dev/null 2>&1; then
+  release_failed "frontend-admin container is not serving pages"
 fi
 
 echo "==> alembic current"

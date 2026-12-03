@@ -164,7 +164,7 @@ export function Login() {
               <img
                 src={onCompanyHost ? brandLogo : "/images/logo.png"}
                 alt={brandName}
-                className="h-12 w-auto mx-auto lg:mx-0 mb-4 object-contain max-w-[200px]"
+                className="h-12 w-auto max-w-full object-contain mx-auto lg:mx-0 mb-4"
               />
               <h2 className="text-2xl font-bold text-text-primary">
                 {onCompanyHost ? `Sign in to ${brandName}` : "Welcome Back"}

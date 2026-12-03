@@ -48,7 +48,7 @@ export function ResetPasswordPage() {
     <div className="min-h-screen flex flex-col justify-center px-6 py-10 bg-gradient-to-b from-surface-subtle to-surface-raised">
       <div className="w-full max-w-md mx-auto space-y-6">
         <div className="text-center">
-          <img src="/images/logo.png" alt="Prime7 ERP" className="h-10 w-auto mx-auto mb-3" />
+          <img src="/images/logo.png" alt="Prime7 ERP" className="h-10 w-auto max-w-full object-contain mx-auto mb-3" />
           <h1 className="text-xl font-bold text-text-primary">Set a new password</h1>
           <p className="text-sm text-text-secondary mt-1">Choose a strong password for your account</p>
         </div>

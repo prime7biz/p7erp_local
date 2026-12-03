@@ -226,7 +226,7 @@ export function SignUp() {
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_70%_20%,rgba(249,115,22,0.06),transparent)] pointer-events-none" aria-hidden="true" />
           <div className="w-full max-w-md space-y-6 relative z-10">
             <div className="text-center mb-6">
-              <img src="/images/logo.png" alt="Prime7 ERP" className="mx-auto h-14 w-auto mb-2" />
+              <img src="/images/logo.png" alt="Prime7 ERP" className="mx-auto h-14 w-auto max-w-full object-contain mb-2" />
             </div>
             <div className="bg-white rounded-xl shadow-lg border border-border-subtle p-8">
               <div className="text-center mb-6">
@@ -342,7 +342,7 @@ export function SignUp() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_70%_60%_at_70%_20%,rgba(249,115,22,0.05),transparent)] pointer-events-none" aria-hidden="true" />
         <div className="w-full max-w-lg space-y-4 py-6 relative z-10">
           <div className="text-center mb-4">
-            <img src="/images/logo.png" alt="Prime7 ERP" className="mx-auto h-12 w-auto mb-2" />
+            <img src="/images/logo.png" alt="Prime7 ERP" className="mx-auto h-12 w-auto max-w-full object-contain mb-2" />
             <p className="text-text-muted text-xs">Garment Manufacturing ERP</p>
           </div>
 

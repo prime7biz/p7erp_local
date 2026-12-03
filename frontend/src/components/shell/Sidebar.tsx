@@ -118,7 +118,7 @@ export function Sidebar({
       <div className="h-14 border-b border-border bg-surface-subtle flex items-center justify-between px-3">
         {!isCollapsed && (
           <Link to="/app" className="flex items-center gap-2">
-            <img src="/images/logo.png" alt="Prime7 ERP" className="h-8 w-auto" />
+            <img src="/images/logo.png" alt="Prime7 ERP" className="h-8 w-auto max-w-full object-contain" />
           </Link>
         )}
         <SidebarTooltip label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"} enabled={isCollapsed}>

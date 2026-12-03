@@ -11,7 +11,7 @@ export function LoginPrerenderSummary() {
   return (
     <main className="min-h-screen flex items-center justify-center bg-white px-6 py-12">
       <div className="max-w-xl w-full">
-        <img src="/images/logo.png" alt="Prime7 ERP" className="h-12 w-auto mb-6" width={120} height={48} />
+        <img src="/images/logo.png" alt="Prime7 ERP" className="h-12 w-auto max-w-full object-contain mb-6" width={215} height={48} />
         <h1 className="text-3xl font-bold text-gray-900 mb-3">Prime7ERP Login</h1>
         <p className="text-base text-gray-700 mb-6">
           Sign in to Prime7 ERP at prime7erp.com/login with your company code, your username or email, and your

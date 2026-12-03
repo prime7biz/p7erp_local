@@ -12,6 +12,7 @@ import { lazyRoute } from "@/app/lazyRoute";
 const Landing = lazyRoute("Landing", () => import("@/pages/Landing").then((m) => m.Landing));
 const UnifiedLoginPage = lazy(() => import("@/pages/UnifiedLoginPage").then((m) => ({ default: m.UnifiedLoginPage })));
 const SignUp = lazy(() => import("@/pages/SignUp").then((m) => ({ default: m.SignUp })));
+const AuthHandoffPage = lazy(() => import("@/pages/AuthHandoffPage").then((m) => ({ default: m.AuthHandoffPage })));
 const UnifiedForgotPasswordPage = lazy(() =>
   import("@/pages/UnifiedForgotPasswordPage").then((m) => ({ default: m.UnifiedForgotPasswordPage })),
 );
@@ -19,6 +20,9 @@ const StaffAcceptInvitePage = lazy(() =>
   import("@/pages/StaffAcceptInvitePage").then((m) => ({ default: m.StaffAcceptInvitePage })),
 );
 const ResetPasswordPage = lazy(() => import("@/pages/ResetPasswordPage").then((m) => ({ default: m.ResetPasswordPage })));
+const CompanyHostMarketingRedirect = lazy(() =>
+  import("@/components/auth/CompanyHostMarketingRedirect").then((m) => ({ default: m.CompanyHostMarketingRedirect })),
+);
 const PublicLayout = lazyRoute("PublicLayout", () => import("@/components/public/PublicLayout").then((m) => m.PublicLayout));
 const FeaturesPage = lazyRoute("FeaturesPage", () => import("@/pages/public/FeaturesPage").then((m) => m.FeaturesPage));
 const PricingPage = lazyRoute("PricingPage", () => import("@/pages/public/PricingPage").then((m) => m.PricingPage));
@@ -268,6 +272,9 @@ export function AppRouter() {
   return (
     <>
       <ScrollToTop />
+      <Suspense fallback={null}>
+        <CompanyHostMarketingRedirect />
+      </Suspense>
       <Routes>
         <Route path="/" element={<PublicLayout><Landing /></PublicLayout>} />
         <Route path="/features" element={<PublicLayout><FeaturesPage /></PublicLayout>} />
@@ -308,6 +315,7 @@ export function AppRouter() {
         {PWA_ENABLED ? <Route path="/install" element={<PublicLayout><InstallAppPage /></PublicLayout>} /> : null}
         <Route path="/account-deletion" element={<PublicLayout><AccountDeletionPage /></PublicLayout>} />
         <Route path="/login" element={<UnifiedLoginPage />} />
+        <Route path="/auth/handoff" element={<AuthHandoffPage />} />
         <Route path="/forgot-password" element={<UnifiedForgotPasswordPage />} />
         <Route path="/accept-invite" element={<StaffAcceptInvitePage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />

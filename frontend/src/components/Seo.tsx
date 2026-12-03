@@ -5,7 +5,8 @@ import { getArticleBySlug, ORGANIZATION_AUTHOR } from "@/data/resourcesArticles"
 import { resourceArticleDateToIsoDate, resourceArticleDateToIsoDateTime } from "@/utils/resourceArticleDates";
 import { breadcrumbJsonLd } from "@/utils/seoBreadcrumbs";
 import { jsonLd } from "@/utils/jsonLd";
-import { getRobotsMetaContent } from "@/utils/seoRobots";
+import { getRobotsMetaContent, ROBOTS_NOINDEX } from "@/utils/seoRobots";
+import { isLikelyCompanyLoginHost } from "@/lib/companyLoginHost";
 import { HERO_IMAGE_SIZES, HERO_IMAGE_WEBP_SRC, HERO_IMAGE_WEBP_SRCSET } from "@/config/heroImage";
 
 /** Base URL for canonical and Open Graph. Set via VITE_SITE_URL or default for production. */
@@ -126,7 +127,9 @@ export function Seo() {
   const articleSlug = articleMatch?.[1];
   const article = articleSlug ? getArticleBySlug(articleSlug) : null;
   const canonicalUrl = `${SITE_URL}${pathname === "/" ? "" : pathname}`;
-  const robotsContent = getRobotsMetaContent(pathname);
+  const onCompanyHost =
+    typeof window !== "undefined" && isLikelyCompanyLoginHost(window.location.hostname);
+  const robotsContent = onCompanyHost ? ROBOTS_NOINDEX : getRobotsMetaContent(pathname);
   const crumbs = breadcrumbJsonLd(SITE_URL, pathname);
 
   const articleOgAlt = article

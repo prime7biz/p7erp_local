@@ -34,6 +34,13 @@ from app.modules.production.factory_profile_service import (
     normalize_factory_profile,
 )
 from app.modules.tenant.schemas import TenantCreate, TenantResponse
+from app.modules.company_login.claim import (
+    SlugConflictError,
+    claim_login_subdomain,
+    slug_conflict_http,
+    store_requested_login_subdomain,
+)
+from app.modules.company_login.host import company_login_urls_enabled
 
 router = APIRouter(prefix="/tenants", tags=["tenants"])
 
@@ -176,6 +183,21 @@ async def create_tenant(
     )
     db.add(tenant)
     await db.flush()
+
+    # Milestone 3: Instant Free BH claims login_subdomain; pending factory stores requested only.
+    if company_login_urls_enabled() and body.login_subdomain:
+        try:
+            if freemium_on and is_factory:
+                await store_requested_login_subdomain(tenant, body.login_subdomain)
+            elif freemium_on and is_buying_house:
+                await claim_login_subdomain(db, tenant, body.login_subdomain, clear_requested=True)
+            elif not freemium_on:
+                # Non-freemium public create: claim immediately when kill-switch on.
+                await claim_login_subdomain(db, tenant, body.login_subdomain, clear_requested=True)
+        except SlugConflictError as exc:
+            raise slug_conflict_http(exc) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     for role in _seed_system_roles(tenant.id):
         db.add(role)

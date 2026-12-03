@@ -131,6 +131,8 @@ export const platformApi = {
     /** Company legal country (decides the legal pack). */
     legal_country_code?: string | null;
     factory_profile?: string | null;
+    /** Preferred company login slug (Free BH claims; pending factory stores as requested). */
+    login_subdomain?: string | null;
   }): Promise<TenantResponse> {
     return request<TenantResponse>("/api/v1/tenants", { method: "POST", body: JSON.stringify(data) });
   },

@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Helmet } from "react-helmet-async";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 // Small modules only, so the login page does not download every API method.
 import { authApi } from "@/api/auth";
@@ -7,6 +8,8 @@ import { safeInternalPath } from "@/utils/safeUrl";
 import { logApiError } from "@/utils/logApiError";
 import { externalLogin, setExtAuth } from "@/api/externalClient";
 import { useAuth } from "@/context/AuthContext";
+import { useCompanyHostResolve } from "@/hooks/useCompanyHostResolve";
+import { applyHandoffIfPresent } from "@/lib/companyLogin";
 import { portalHomePath } from "@/lib/externalAccess";
 import { isExternalPrincipalType, type ExternalPrincipalType } from "@/types/externalAccess";
 import { PasswordFieldInput } from "@/components/auth/PasswordFieldInput";
@@ -53,6 +56,9 @@ export function UnifiedLoginPage() {
   const [availableRoles, setAvailableRoles] = useState<string[] | null>(null);
   const navigate = useNavigate();
   const { refetch } = useAuth();
+  const companyHost = useCompanyHostResolve();
+  const companyBranding = companyHost.status === "resolved" ? companyHost.branding : null;
+  const onCompanyHost = Boolean(companyBranding);
 
   useEffect(() => {
     if (isExternalPrincipalType(roleParam) || roleParam === "admin") {
@@ -61,6 +67,7 @@ export function UnifiedLoginPage() {
   }, [roleParam]);
 
   async function resolveTenantHint() {
+    if (onCompanyHost) return;
     const code = companyCode.trim().toUpperCase();
     if (!code) {
       setTenantHint(null);
@@ -86,13 +93,17 @@ export function UnifiedLoginPage() {
     e.preventDefault();
     setError("");
     const code = companyCode.trim().toUpperCase();
-    if (!code || !email.trim() || !password) {
-      setError("Company code, email and password are required");
+    if ((!onCompanyHost && !code) || !email.trim() || !password) {
+      setError(onCompanyHost ? "Email and password are required" : "Company code, email and password are required");
       return;
     }
     setLoading(true);
     try {
       if (isExternalPrincipalType(loginRole)) {
+        if (!code) {
+          setError("Company code is required for portal sign-in");
+          return;
+        }
         const res = await externalLogin({
           company_code: code,
           email: email.trim(),
@@ -106,17 +117,28 @@ export function UnifiedLoginPage() {
       }
 
       const res = await authApi.login({
-        company_code: code,
+        ...(code ? { company_code: code } : {}),
         email: email.trim(),
         password,
         login_as: loginRole === "admin" ? "admin" : "staff",
       });
-      localStorage.setItem("lastCompanyCode", code);
+      if (code) localStorage.setItem("lastCompanyCode", code);
+      if (applyHandoffIfPresent(res)) return;
       const tid = res.tenant_id ?? 0;
       setAuth(res.access_token, tid);
-      await refetch();
+      const me = await refetch();
       const next = safeInternalPath(searchParams.get("next"));
-      navigate(next && next.startsWith("/app") ? next : "/app", { replace: true });
+      if (next && next.startsWith("/app")) {
+        navigate(next, { replace: true });
+        return;
+      }
+      const grants = (me?.module_grants || []).map((g) => String(g).toLowerCase());
+      const onlyEss =
+        me?.authority_classes_enabled === true &&
+        grants.includes("ess") &&
+        !grants.includes("hr") &&
+        !me?.is_tenant_super_admin;
+      navigate(onlyEss ? "/app/hr/my" : "/app", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Invalid credentials");
     } finally {
@@ -138,8 +160,18 @@ export function UnifiedLoginPage() {
       : roleOptions.filter((o) => availableRoles.includes(o.value));
   const safeRoleOptions = filteredRoleOptions.length > 0 ? filteredRoleOptions : roleOptions;
 
+  const brandName = companyBranding?.tenant_name || "Prime7 ERP";
+  const brandLogo = companyBranding?.logo_url || "/images/logo.png";
+
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
+      {onCompanyHost ? (
+        <Helmet>
+          <meta name="robots" content="noindex, nofollow" />
+          <title>{brandName} – Sign in</title>
+        </Helmet>
+      ) : null}
+      {!onCompanyHost ? (
       <div className="hidden lg:flex lg:w-[55%] relative overflow-hidden">
         <picture>
           <source srcSet="/images/auth-bg-login.webp" type="image/webp" />
@@ -178,11 +210,25 @@ export function UnifiedLoginPage() {
           </div>
         </div>
       </div>
+      ) : null}
 
       <div className="flex-1 flex flex-col">
         <div className="lg:hidden bg-gradient-to-r from-brand-primary to-brand-primary/90 px-6 py-5 flex items-center justify-center gap-3">
-          <img src="/images/logo-white.svg" alt="Prime7 ERP" className="h-10 w-auto" />
-          <span className="text-white font-semibold text-lg">Prime7 ERP</span>
+          {onCompanyHost ? (
+            <>
+              {companyBranding?.logo_url ? (
+                <img src={companyBranding.logo_url} alt="" className="h-10 w-auto max-w-[160px] object-contain" />
+              ) : (
+                <Building2 className="h-8 w-8 text-white" />
+              )}
+              <span className="text-white font-semibold text-lg truncate">{brandName}</span>
+            </>
+          ) : (
+            <>
+              <img src="/images/logo-white.svg" alt="Prime7 ERP" className="h-10 w-auto" />
+              <span className="text-white font-semibold text-lg">Prime7 ERP</span>
+            </>
+          )}
         </div>
         <div className="flex-1 flex items-center justify-center relative px-6 py-10 bg-gradient-to-b from-surface-subtle to-surface-raised min-h-[60vh]">
           <div
@@ -191,9 +237,19 @@ export function UnifiedLoginPage() {
           />
           <div className="w-full max-w-md space-y-6 relative z-10">
             <div className="text-center lg:text-left">
-              <img src="/images/logo.png" alt="Prime7 ERP" className="h-12 w-auto mx-auto lg:mx-0 mb-4" />
-              <h2 className="text-2xl font-bold text-text-primary">Welcome Back</h2>
-              <p className="text-sm text-text-secondary mt-1">Sign in with company code, role, email, and password</p>
+              <img
+                src={onCompanyHost ? brandLogo : "/images/logo.png"}
+                alt={brandName}
+                className="h-12 w-auto mx-auto lg:mx-0 mb-4 object-contain max-w-[200px]"
+              />
+              <h2 className="text-2xl font-bold text-text-primary">
+                {onCompanyHost ? `Sign in to ${brandName}` : "Welcome Back"}
+              </h2>
+              <p className="text-sm text-text-secondary mt-1">
+                {onCompanyHost
+                  ? "Sign in with your email and password"
+                  : "Sign in with company code, role, email, and password"}
+              </p>
               <p className="text-xs text-text-muted mt-1">Fields marked with ** are mandatory.</p>
             </div>
 
@@ -218,6 +274,7 @@ export function UnifiedLoginPage() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-5">
+              {!onCompanyHost ? (
               <div className="space-y-1.5">
                 <label htmlFor="companyCode" className="text-text-secondary text-sm font-medium">
                   Company Code **
@@ -237,6 +294,7 @@ export function UnifiedLoginPage() {
                 </div>
                 {tenantHint ? <p className="text-xs text-text-muted">Organization: {tenantHint}</p> : null}
               </div>
+              ) : null}
 
               <div className="space-y-1.5">
                 <label htmlFor="loginRole" className="text-text-secondary text-sm font-medium">
@@ -308,14 +366,17 @@ export function UnifiedLoginPage() {
               </button>
             </form>
 
+            {!onCompanyHost ? (
             <div className="text-center text-sm text-text-muted">
               Don&apos;t have an account?{" "}
               <Link to="/signup" className="text-brand-primary hover:text-brand-primary/80 font-medium">
                 Register your company
               </Link>
             </div>
+            ) : null}
 
             <div className="text-center pt-2 space-y-2">
+              {!onCompanyHost ? (
               <div className="flex flex-wrap justify-center gap-x-3 gap-y-1 text-xs text-text-muted max-w-sm mx-auto">
                 <Link to="/legal/terms" className="hover:text-brand-primary transition-colors">
                   Terms
@@ -342,7 +403,9 @@ export function UnifiedLoginPage() {
                   Delete account
                 </Link>
               </div>
+              ) : null}
               <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+                {!onCompanyHost ? (
                 <Link
                   to="/"
                   className="text-sm text-text-muted hover:text-brand-primary transition-colors inline-flex items-center gap-1.5"
@@ -350,6 +413,7 @@ export function UnifiedLoginPage() {
                   <ArrowLeft className="h-3.5 w-3.5" />
                   Back to Website
                 </Link>
+                ) : null}
                 <InstallAppLink
                   from="login_footer"
                   label="Install the app"

@@ -197,6 +197,22 @@ async def activate_factory_tenant(
     if version is not None:
         sub.plan_version_id = version.id
 
+    # Milestone 3: claim login_subdomain from body override or requested_login_subdomain.
+    from app.modules.company_login.claim import SlugConflictError, claim_login_subdomain, slug_conflict_http
+    from app.modules.company_login.host import company_login_urls_enabled
+
+    if company_login_urls_enabled():
+        slug_raw = body.get("login_subdomain") or tenant.requested_login_subdomain
+        if slug_raw:
+            try:
+                await claim_login_subdomain(db, tenant, str(slug_raw), clear_requested=True)
+            except SlugConflictError as exc:
+                raise slug_conflict_http(exc) from exc
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        else:
+            tenant.requested_login_subdomain = None
+
     await log_admin_action(
         db,
         admin_id=ctx.admin.id,
@@ -461,6 +477,21 @@ async def soft_delete_tenant(
         raise HTTPException(status_code=404, detail="Tenant not found")
     t.deleted_at = datetime.utcnow()
     t.is_active = False
+    # Free company-login slug so soft-delete does not park the unique index forever.
+    released_slug = (t.login_subdomain or "").strip().lower() or None
+    t.login_subdomain = None
+    t.requested_login_subdomain = None
+    if released_slug:
+        from app.models.company_login import LoginSlugHistory
+
+        db.add(
+            LoginSlugHistory(
+                tenant_id=t.id,
+                slug=released_slug,
+                held_until=datetime.utcnow(),
+                released_at=datetime.utcnow(),
+            )
+        )
     await log_admin_action(
         db,
         admin_id=ctx.admin.id,
@@ -468,6 +499,7 @@ async def soft_delete_tenant(
         target_tenant_id=tenant_id,
         resource="tenant",
         ip_address=client_ip(request),
+        details=f"released_login_subdomain={released_slug or '-'}",
     )
     await db.commit()
     return None

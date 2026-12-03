@@ -57,6 +57,7 @@ from app.external_access.feature_flags import (
 )
 from app.modules.auth.schemas import (
     ForgotPasswordRequest,
+    HandoffRedeemRequest,
     MessageResponse,
     RegisterRequest,
     ResetPasswordRequest,
@@ -65,6 +66,8 @@ from app.modules.auth.schemas import (
     TokenResponse,
     UserResponse,
 )
+from app.modules.company_login.handoff import issue_handoff_code, redeem_handoff_code
+from app.modules.company_login.host import company_login_urls_enabled, extract_slug_from_host
 from app.modules.staff_invite.schemas import AcceptStaffInviteRequest
 from app.modules.staff_invite.service import accept_staff_invitation
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -234,14 +237,17 @@ async def login(
             detail="Use POST /api/external/auth/login for customer or financier portal access",
         )
 
-    if not company_code and tenant_id is None:
+    host_slug = extract_slug_from_host(request.headers.get("host")) if company_login_urls_enabled() else None
+    host_tenant_id = getattr(request.state, "company_login_tenant_id", None)
+
+    if not company_code and tenant_id is None and host_tenant_id is None:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Provide company_code or tenant_id")
     if not username and not email:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Provide email or username")
 
     await enforce_login_rate_limit(
         request,
-        company_key=company_code or str(tenant_id or ""),
+        company_key=company_code or str(tenant_id or host_tenant_id or host_slug or ""),
         scope="staff",
     )
 
@@ -264,6 +270,20 @@ async def login(
             )
         )
         tenant = tenant_result.scalar_one_or_none()
+    elif host_tenant_id is not None:
+        # Company slug host: allow login without company_code when Host maps to an active tenant.
+        tenant_result = await db.execute(
+            select(Tenant).where(
+                Tenant.id == int(host_tenant_id),
+                Tenant.is_active.is_(True),
+                Tenant.deleted_at.is_(None),
+            )
+        )
+        tenant = tenant_result.scalar_one_or_none()
+    # When Host is a company slug, company_code / tenant_id must match that Host tenant.
+    if tenant is not None and host_tenant_id is not None and int(tenant.id) != int(host_tenant_id):
+        await verify_password_constant_time(password, None)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     if not tenant:
         await verify_password_constant_time(password, None)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
@@ -428,7 +448,15 @@ async def login(
         tenant_id=tenant.id,
         session_id=sid,
     )
-    return TokenResponse(access_token=token, tenant_id=tenant.id)
+    handoff = await issue_handoff_code(
+        db,
+        tenant=tenant,
+        user=user,
+        session_id=sid,
+        session_version=session_version,
+        impersonator_admin_id=getattr(request.state, "impersonator_admin_id", None),
+    )
+    return TokenResponse(access_token=token, tenant_id=tenant.id, handoff=handoff)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
@@ -476,6 +504,7 @@ async def accept_staff_invite_public(
 ):
     """Public: accept staff invitation and return internal JWT (same as login)."""
     await enforce_login_rate_limit(request, company_key="staff_invite", scope="staff_invite")
+    host_tenant_id = getattr(request.state, "company_login_tenant_id", None)
     user, tenant = await accept_staff_invitation(
         db,
         token=body.token,
@@ -483,6 +512,9 @@ async def accept_staff_invite_public(
         first_name=body.first_name,
         last_name=body.last_name,
     )
+    # Defense-in-depth: invite accept on a company slug host must match that Host tenant.
+    if host_tenant_id is not None and int(tenant.id) != int(host_tenant_id):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
     background_tasks.add_task(
         _send_email_quietly,
         "Staff welcome",
@@ -527,7 +559,27 @@ async def accept_staff_invite_public(
         tenant_id=tenant.id,
         session_id=sid,
     )
-    return TokenResponse(access_token=token, tenant_id=tenant.id)
+    handoff = await issue_handoff_code(
+        db,
+        tenant=tenant,
+        user=user,
+        session_id=sid,
+        session_version=session_version,
+        impersonator_admin_id=None,
+    )
+    return TokenResponse(access_token=token, tenant_id=tenant.id, handoff=handoff)
+
+
+@router.post("/handoff/redeem", response_model=TokenResponse)
+async def redeem_company_login_handoff(
+    request: Request,
+    body: HandoffRedeemRequest,
+    db: AsyncSession = Depends(get_db),
+):
+    """Public: exchange a single-use handoff code on the matching company slug host only."""
+    await enforce_login_rate_limit(request, company_key="handoff_redeem", scope="handoff_redeem")
+    data = await redeem_handoff_code(db, code=body.code, host=request.headers.get("host"))
+    return TokenResponse(**data)
 
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)

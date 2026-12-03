@@ -34,7 +34,7 @@ export { hrApi } from "@/api/hr";
 export * from "@/api/hrAttendanceDevices";
 export * from "@/api/hrAttendanceOverride";
 export * from "@/api/hrSettings";
-export { authApi } from "@/api/auth";
+export { authApi, companyLoginApi } from "@/api/auth";
 export { aiChatApi } from "@/api/aiChat";
 export { merchApi } from "@/api/merch";
 export { productionApi } from "@/api/production";

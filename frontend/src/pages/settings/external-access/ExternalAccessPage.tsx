@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "@/api/client";
 import type { ExternalAccessOverview, ExternalFeatureFlagsPatch } from "@/types/externalAccess";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
+import { CompanyLoginSettingsCard } from "@/components/settings/CompanyLoginSettingsCard";
 import { Button } from "@/components/ui/button";
 import { listPageErrorClass } from "@/components/app/listPageLayout";
 
@@ -47,6 +48,9 @@ export function ExternalAccessPage() {
         description="Customer, financier and supplier portals — enable per tenant, then invite users from the sub-pages."
       />
       {err ? <div className={listPageErrorClass}>{err}</div> : null}
+      <div className="mt-6 grid gap-4 md:grid-cols-2">
+        <CompanyLoginSettingsCard />
+      </div>
       {o ? (
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <div className="rounded-xl border border-border bg-surface-raised p-4">

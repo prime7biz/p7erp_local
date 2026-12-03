@@ -83,4 +83,49 @@ export const authApi = {
     if (!tid) throw new Error("No tenant");
     return request<MeResponse>("/api/v1/auth/me", { tenantId: Number(tid) });
   },
+  /** Exchange a one-time handoff code on the company slug host (no nested handoff in response). */
+  async redeemHandoff(code: string): Promise<TokenResponse> {
+    return requestPublic<TokenResponse>("/api/v1/auth/handoff/redeem", {
+      method: "POST",
+      body: JSON.stringify({ code: code.trim() }),
+    });
+  },
+};
+
+export type SubdomainCheckStatus = "available" | "taken" | "reserved" | "invalid";
+
+export type SubdomainCheckResponse = {
+  status: SubdomainCheckStatus;
+  suggestions?: string[] | null;
+};
+
+export type SubdomainResolveResponse = {
+  tenant_name: string;
+  logo_url?: string | null;
+};
+
+export type CompanyLoginSettingsResponse = {
+  login_subdomain: string | null;
+  host: string | null;
+  enabled: boolean;
+};
+
+/** Public subdomain helpers (Milestone 3). Kill-switch off → resolve 404 / check invalid. */
+export const companyLoginApi = {
+  async checkSubdomain(slug: string): Promise<SubdomainCheckResponse> {
+    const q = encodeURIComponent(slug.trim());
+    return requestPublic<SubdomainCheckResponse>(`/api/v1/public/subdomains/check?slug=${q}`);
+  },
+  async resolveSubdomain(): Promise<SubdomainResolveResponse> {
+    return requestPublic<SubdomainResolveResponse>("/api/v1/public/subdomains/resolve");
+  },
+  async getCompanyLoginSettings(): Promise<CompanyLoginSettingsResponse> {
+    return request<CompanyLoginSettingsResponse>("/api/v1/settings/company-login");
+  },
+  async updateCompanyLoginSlug(login_subdomain: string): Promise<CompanyLoginSettingsResponse> {
+    return request<CompanyLoginSettingsResponse>("/api/v1/settings/company-login", {
+      method: "PUT",
+      body: JSON.stringify({ login_subdomain: login_subdomain.trim().toLowerCase() }),
+    });
+  },
 };

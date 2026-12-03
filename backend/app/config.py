@@ -287,6 +287,9 @@ class Settings(BaseSettings):
     freemium_past_due_grace_days: int = 7
     freemium_data_export_max_per_day: int = 3
     freemium_data_export_ttl_hours: int = 48
+    # Milestone 3: personal company login URLs (default OFF — fully inert until enabled).
+    company_login_urls_enabled: bool = False
+    company_login_base_domain: str = "prime7erp.com"
     billing_seller_legal_name: str = "Prime7 ERP"
     billing_seller_address: str = ""
     billing_seller_vat_bin: str = ""

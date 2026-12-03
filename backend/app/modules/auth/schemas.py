@@ -57,10 +57,21 @@ class ForgotPasswordRequest(BaseModel):
     company_code: str | None = None
 
 
+class HandoffPayload(BaseModel):
+    host: str
+    code: str
+
+
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
     tenant_id: int | None = None  # So frontend can set X-Tenant-Id without calling /me
+    # Milestone 3: optional single-use handoff when company login URLs are enabled.
+    handoff: HandoffPayload | None = None
+
+
+class HandoffRedeemRequest(BaseModel):
+    code: str = Field(min_length=8, max_length=128)
 
 
 class UserResponse(BaseModel):

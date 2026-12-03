@@ -12,6 +12,7 @@ const NOINDEX_EXACT = new Set([
   "/forgot-password",
   "/reset-password",
   "/accept-invite",
+  "/auth/handoff",
   "/verify/proforma",
   "/install",
   "/account-deletion",

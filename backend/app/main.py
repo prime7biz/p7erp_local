@@ -131,6 +131,9 @@ from app.common.gzip_middleware import SelectiveGZipMiddleware
 from app.common.request_logger import RequestLoggingMiddleware
 from app.common.rate_limiter import TenantRateLimitMiddleware
 from app.common.legacy_verify_redirect import LegacyVerifyRedirectMiddleware
+from app.modules.company_login.middleware import CompanyLoginHostMiddleware
+from app.modules.company_login.public_router import router as company_login_public_router
+from app.modules.company_login.settings_router import router as company_login_settings_router
 settings = get_settings()
 logger = logging.getLogger(__name__)
 
@@ -264,6 +267,8 @@ app = FastAPI(
 
 app.add_middleware(RequestLoggingMiddleware)
 app.add_middleware(ExternalAuditMiddleware)
+# Host↔JWT binding on company slug hosts (inert when COMPANY_LOGIN_URLS_ENABLED is false).
+app.add_middleware(CompanyLoginHostMiddleware)
 # Added before the rate limiter so it runs inside it: legacy QR scans still count against the per-IP limit.
 app.add_middleware(LegacyVerifyRedirectMiddleware, api_v1_prefix=settings.api_v1_prefix)
 app.add_middleware(TenantRateLimitMiddleware)
@@ -294,6 +299,8 @@ app.include_router(marketing_public_router, prefix=settings.api_v1_prefix)
 app.include_router(billing_catalog_public_router, prefix=settings.api_v1_prefix)
 app.include_router(billing_seat_upgrade_router, prefix=settings.api_v1_prefix)
 app.include_router(document_verify_public_router, prefix=settings.api_v1_prefix)
+app.include_router(company_login_public_router, prefix=settings.api_v1_prefix)
+app.include_router(company_login_settings_router, prefix=settings.api_v1_prefix)
 app.include_router(saved_views_router, prefix=settings.api_v1_prefix)
 app.include_router(global_search_router, prefix=settings.api_v1_prefix)
 app.include_router(notifications_router, prefix=settings.api_v1_prefix)

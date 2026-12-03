@@ -36,7 +36,18 @@ def _cookie_secure(samesite: str) -> bool:
 
 
 def _cookie_domain() -> str | None:
-    return (get_settings().auth_cookie_domain or "").strip() or None
+    """Host-only when empty. Fail closed if company login URLs are on and domain is a parent cookie domain."""
+    domain = (get_settings().auth_cookie_domain or "").strip() or None
+    if domain and bool(get_settings().company_login_urls_enabled):
+        base = (get_settings().company_login_base_domain or "prime7erp.com").strip().lower().lstrip(".")
+        normalized = domain.lower()
+        # Leading-dot parent of the company base (e.g. .prime7erp.com) would leak cookies across slugs.
+        if normalized == f".{base}" or normalized == base:
+            raise RuntimeError(
+                "AUTH_COOKIE_DOMAIN must not be a parent of COMPANY_LOGIN_BASE_DOMAIN while "
+                "COMPANY_LOGIN_URLS_ENABLED is true (use host-only cookies)"
+            )
+    return domain
 
 
 def has_csrf_header(request: Request) -> bool:
@@ -57,12 +68,19 @@ def read_external_refresh_cookie(request: Request) -> str | None:
 
 def set_external_refresh_cookie(response: Response, token: str) -> None:
     samesite = _cookie_samesite()
+    try:
+        domain = _cookie_domain()
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
     response.set_cookie(
         key=EXTERNAL_REFRESH_COOKIE_NAME,
         value=token,
         max_age=int(get_settings().external_jwt_refresh_expire_days) * 86400,
         path=EXTERNAL_REFRESH_COOKIE_PATH,
-        domain=_cookie_domain(),
+        domain=domain,
         secure=_cookie_secure(samesite),
         httponly=True,
         samesite=samesite,
@@ -71,10 +89,17 @@ def set_external_refresh_cookie(response: Response, token: str) -> None:
 
 def clear_external_refresh_cookie(response: Response) -> None:
     samesite = _cookie_samesite()
+    try:
+        domain = _cookie_domain()
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=str(exc),
+        ) from exc
     response.delete_cookie(
         key=EXTERNAL_REFRESH_COOKIE_NAME,
         path=EXTERNAL_REFRESH_COOKIE_PATH,
-        domain=_cookie_domain(),
+        domain=domain,
         secure=_cookie_secure(samesite),
         httponly=True,
         samesite=samesite,

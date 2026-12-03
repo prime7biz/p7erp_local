@@ -31,6 +31,9 @@ class Tenant(Base):
     logo: Mapped[str | None] = mapped_column(String(512), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     company_code: Mapped[str | None] = mapped_column(String(20), unique=True, nullable=True)
+    # Milestone 3: personal company login host slug (unique when set). Pending factories use requested_*.
+    login_subdomain: Mapped[str | None] = mapped_column(String(40), unique=True, nullable=True)
+    requested_login_subdomain: Mapped[str | None] = mapped_column(String(40), nullable=True)
     # First public signup records which legal/trust document bundle version the tenant accepted.
     legal_acceptance_version: Mapped[str | None] = mapped_column(String(64), nullable=True)
     legal_accepted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

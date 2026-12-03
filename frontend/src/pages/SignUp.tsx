@@ -1,12 +1,21 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import "@/i18n";
 import { LanguageSwitcher } from "@/i18n/LanguageSwitcher";
 import { api, setAuth } from "@/api/client";
 import type { TenantType } from "@/api/client";
+import { companyLoginApi, type SubdomainCheckStatus } from "@/api/auth";
 import { getLegalPack, type LegalPackResponse } from "@/api/freemium";
 import { phonePlaceholder } from "@/lib/phoneHints";
+import {
+  applyHandoffIfPresent,
+  companyLoginBaseDomain,
+  isValidLoginSlugFormat,
+  normalizeLoginSlug,
+  suggestSlugFromCompanyName,
+} from "@/lib/companyLogin";
+import { logApiError } from "@/utils/logApiError";
 import { PasswordFieldInput } from "@/components/auth/PasswordFieldInput";
 import {
   User,
@@ -46,6 +55,13 @@ export function SignUp() {
   const typeFromQuery = useMemo(() => parseTenantType(searchParams.get("tenant_type")), [searchParams]);
 
   const [companyName, setCompanyName] = useState("");
+  const [loginSlug, setLoginSlug] = useState("");
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [slugStatus, setSlugStatus] = useState<SubdomainCheckStatus | "checking" | null>(null);
+  const [slugSuggestions, setSlugSuggestions] = useState<string[]>([]);
+  /** When kill-switch is off, check returns invalid for well-formed slugs — hide slug UI. */
+  const [slugFeatureOff, setSlugFeatureOff] = useState(false);
+  const slugCheckSeq = useRef(0);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -66,6 +82,9 @@ export function SignUp() {
   // DPA is clicked-to-accept only when the API says so; otherwise it is link/download only.
   const dpaAcceptOnline = Boolean(pack?.dpa_e_accept_allowed) && !packBlocked;
   const [error, setError] = useState("");
+  const showSlugUi = Boolean(companyName.trim()) && !slugFeatureOff;
+  const slugOk = !showSlugUi || slugStatus === "available";
+  const loginBaseDomain = companyLoginBaseDomain();
 
   // Legal pack follows the company legal country (not the billing country).
   useEffect(() => {
@@ -92,6 +111,59 @@ export function SignUp() {
       cancelled = true;
     };
   }, [country]);
+
+  // Auto-suggest slug from company name until the user edits it.
+  useEffect(() => {
+    if (slugTouched || slugFeatureOff) return;
+    const suggestion = suggestSlugFromCompanyName(companyName)[0] || normalizeLoginSlug(companyName);
+    setLoginSlug(suggestion);
+  }, [companyName, slugTouched, slugFeatureOff]);
+
+  // Debounced live availability check (~400ms).
+  useEffect(() => {
+    if (slugFeatureOff || !companyName.trim()) {
+      setSlugStatus(null);
+      setSlugSuggestions([]);
+      return;
+    }
+    const slug = normalizeLoginSlug(loginSlug);
+    if (!slug) {
+      setSlugStatus("invalid");
+      setSlugSuggestions([]);
+      return;
+    }
+    if (!isValidLoginSlugFormat(slug)) {
+      setSlugStatus("invalid");
+      setSlugSuggestions([]);
+      return;
+    }
+    const seq = ++slugCheckSeq.current;
+    setSlugStatus("checking");
+    const timer = window.setTimeout(() => {
+      companyLoginApi
+        .checkSubdomain(slug)
+        .then((res) => {
+          if (seq !== slugCheckSeq.current) return;
+          // Kill-switch off returns invalid for every well-formed slug.
+          if (res.status === "invalid" && isValidLoginSlugFormat(slug)) {
+            setSlugFeatureOff(true);
+            setSlugStatus(null);
+            setSlugSuggestions([]);
+            return;
+          }
+          setSlugStatus(res.status);
+          setSlugSuggestions(res.suggestions || []);
+        })
+        .catch((e) => {
+          logApiError("SignUp.checkSubdomain", e);
+          if (seq !== slugCheckSeq.current) return;
+          setSlugStatus(null);
+          setSlugSuggestions([]);
+        });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [loginSlug, companyName, slugFeatureOff]);
+
   const [loading, setLoading] = useState(false);
   const [successData, setSuccessData] = useState<{
     companyCode: string;
@@ -122,8 +194,13 @@ export function SignUp() {
       setError(t("signup.errDpa"));
       return;
     }
+    if (showSlugUi && slugStatus !== "available") {
+      setError("Choose an available company login address before registering.");
+      return;
+    }
     setLoading(true);
     try {
+      const slug = showSlugUi ? normalizeLoginSlug(loginSlug) : undefined;
       const tenant = await api.createTenant({
         name: companyName.trim(),
         tenant_type: businessType,
@@ -131,6 +208,7 @@ export function SignUp() {
         address: address.trim() || undefined,
         country_code: country || undefined,
         legal_country_code: country || undefined,
+        ...(slug ? { login_subdomain: slug } : {}),
       });
       await api.register({
         tenant_id: tenant.id,
@@ -165,6 +243,7 @@ export function SignUp() {
         password,
         login_as: "admin",
       });
+      if (applyHandoffIfPresent(res)) return;
       setAuth(res.access_token, res.tenant_id ?? tenant.id);
       setSuccessData({
         companyCode: tenant.company_code ?? String(tenant.id),
@@ -401,6 +480,62 @@ export function SignUp() {
                       />
                     </div>
                   </div>
+                  {showSlugUi ? (
+                    <div>
+                      <label htmlFor="loginSlug" className="block text-sm font-medium text-text-secondary">
+                        Company login address
+                      </label>
+                      <div className="mt-1 flex items-stretch rounded-md border border-border bg-white focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20">
+                        <input
+                          id="loginSlug"
+                          type="text"
+                          autoComplete="off"
+                          spellCheck={false}
+                          className="min-w-0 flex-1 rounded-l-md px-3 py-2.5 font-mono text-sm lowercase outline-none"
+                          value={loginSlug}
+                          onChange={(e) => {
+                            setSlugTouched(true);
+                            setLoginSlug(normalizeLoginSlug(e.target.value));
+                          }}
+                          aria-describedby="loginSlugHelp"
+                        />
+                        <span className="inline-flex items-center border-l border-border px-3 text-xs text-text-muted whitespace-nowrap">
+                          .{loginBaseDomain}
+                        </span>
+                      </div>
+                      <p id="loginSlugHelp" className="mt-1 text-xs text-text-muted">
+                        {slugStatus === "checking" && "Checking availability…"}
+                        {slugStatus === "available" && (
+                          <span className="text-green-700">Available — your team will sign in at this address.</span>
+                        )}
+                        {slugStatus === "taken" && <span className="text-status-danger-foreground">Already taken.</span>}
+                        {slugStatus === "reserved" && (
+                          <span className="text-status-danger-foreground">Not allowed. Choose a different address.</span>
+                        )}
+                        {slugStatus === "invalid" && (
+                          <span className="text-status-danger-foreground">Use 3–40 letters, numbers, or hyphens.</span>
+                        )}
+                        {!slugStatus && "Pick a short address for your company login URL."}
+                      </p>
+                      {slugSuggestions.length > 0 && slugStatus !== "available" ? (
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          {slugSuggestions.map((s) => (
+                            <button
+                              key={s}
+                              type="button"
+                              className="rounded-md border border-border px-2 py-1 text-xs text-text-secondary hover:bg-surface-subtle"
+                              onClick={() => {
+                                setSlugTouched(true);
+                                setLoginSlug(s);
+                              }}
+                            >
+                              {s}
+                            </button>
+                          ))}
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label htmlFor="firstName" className="block text-sm font-medium text-text-secondary">First Name</label>
@@ -626,7 +761,14 @@ export function SignUp() {
 
               <button
                 type="submit"
-                disabled={loading || !acceptedLegalTerms || packBlocked || (dpaAcceptOnline && !acceptDpa)}
+                disabled={
+                  loading ||
+                  !acceptedLegalTerms ||
+                  packBlocked ||
+                  (dpaAcceptOnline && !acceptDpa) ||
+                  !slugOk ||
+                  slugStatus === "checking"
+                }
                 className="w-full py-3 rounded-md bg-primary hover:bg-primary/90 text-white font-medium disabled:opacity-60 disabled:cursor-not-allowed transition-colors mt-2"
               >
                 {loading ? t("signup.creating") : t("signup.register")}

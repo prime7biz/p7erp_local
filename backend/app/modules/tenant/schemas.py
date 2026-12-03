@@ -14,6 +14,8 @@ class TenantCreate(BaseModel):
     timezone: str | None = Field(default=None, max_length=64)
     factory_profile: str | None = Field(default=None, max_length=32)
     plan_code: str | None = Field(default=None, max_length=64)
+    # Milestone 3: preferred company login slug (claimed for Free BH; requested-only for pending factory).
+    login_subdomain: str | None = Field(default=None, max_length=40)
 
 
 class TenantResponse(BaseModel):

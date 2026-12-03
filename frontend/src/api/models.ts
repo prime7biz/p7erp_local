@@ -91,10 +91,18 @@ export interface StaffInviteCreateResponse {
   invite_token_plain?: string | null;
 }
 
+/** Optional single-use handoff after shared login when company login URLs are enabled. */
+export interface TokenHandoffPayload {
+  host: string;
+  code: string;
+}
+
 export interface TokenResponse {
   access_token: string;
   token_type: string;
   tenant_id?: number; // Set by backend when logging in so we can set X-Tenant-Id
+  /** Present when the tenant has a company login host — FE must clear apex auth and navigate (do not setAuth). */
+  handoff?: TokenHandoffPayload | null;
 }
 
 export interface ActiveAnnouncementItem {

@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api, setAuth } from "@/api/client";
 import { authApi } from "@/api/auth";
 import { useAuth } from "@/context/AuthContext";
+import { applyHandoffIfPresent } from "@/lib/companyLogin";
 import { PasswordFieldInput } from "@/components/auth/PasswordFieldInput";
 import { AlertCircle, ArrowLeft } from "lucide-react";
 
@@ -42,6 +43,7 @@ export function StaffAcceptInvitePage() {
         first_name: firstName.trim() || undefined,
         last_name: lastName.trim() || undefined,
       });
+      if (applyHandoffIfPresent(res)) return;
       const tid = res.tenant_id ?? 0;
       setAuth(res.access_token, tid);
       await refetch();

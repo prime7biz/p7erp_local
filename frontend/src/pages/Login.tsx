@@ -1,10 +1,13 @@
 import { useState, type FormEvent } from "react";
+import { Helmet } from "react-helmet-async";
 import { useNavigate, Link, useSearchParams } from "react-router-dom";
 // Small modules only, so the login page does not download every API method.
 import { authApi } from "@/api/auth";
 import { setAuth } from "@/api/core";
 import { safeInternalPath } from "@/utils/safeUrl";
 import { useAuth } from "@/context/AuthContext";
+import { useCompanyHostResolve } from "@/hooks/useCompanyHostResolve";
+import { applyHandoffIfPresent } from "@/lib/companyLogin";
 import { PasswordFieldInput } from "@/components/auth/PasswordFieldInput";
 import {
   User,
@@ -42,23 +45,29 @@ export function Login() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { refetch } = useAuth();
+  const companyHost = useCompanyHostResolve();
+  const companyBranding = companyHost.status === "resolved" ? companyHost.branding : null;
+  const onCompanyHost = Boolean(companyBranding);
+  const brandName = companyBranding?.tenant_name || "Prime7 ERP";
+  const brandLogo = companyBranding?.logo_url || "/images/logo.png";
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError("");
     const code = companyCode.trim().toUpperCase();
-    if (!code || !username.trim() || !password) {
-      setError("Company code, username and password are required");
+    if ((!onCompanyHost && !code) || !username.trim() || !password) {
+      setError(onCompanyHost ? "Username and password are required" : "Company code, username and password are required");
       return;
     }
     setLoading(true);
     try {
       const res = await authApi.login({
-        company_code: code,
+        ...(code ? { company_code: code } : {}),
         username: username.trim(),
         password,
       });
-      localStorage.setItem("lastCompanyCode", code);
+      if (code) localStorage.setItem("lastCompanyCode", code);
+      if (applyHandoffIfPresent(res)) return;
       const tid = res.tenant_id ?? (Number.isFinite(Number(code)) ? Number(code) : 0);
       setAuth(res.access_token, tid);
       const me = await refetch();
@@ -84,7 +93,14 @@ export function Login() {
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row">
-      {/* Left panel - branded background */}
+      {onCompanyHost ? (
+        <Helmet>
+          <meta name="robots" content="noindex, nofollow" />
+          <title>{brandName} – Sign in</title>
+        </Helmet>
+      ) : null}
+      {/* Left panel - branded background (hidden on company host) */}
+      {!onCompanyHost ? (
       <div className="hidden lg:flex lg:w-[55%] relative overflow-hidden">
         <img src="/images/auth-bg-login.png" alt="" className="absolute inset-0 w-full h-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-br from-gray-900/85 via-gray-900/70 to-brand-primary/30" />
@@ -120,20 +136,42 @@ export function Login() {
           </div>
         </div>
       </div>
+      ) : null}
 
       {/* Right panel - form */}
       <div className="flex-1 flex flex-col">
         <div className="lg:hidden bg-gradient-to-r from-brand-primary to-brand-primary/90 px-6 py-5 flex items-center justify-center gap-3">
-          <img src="/images/logo-white.svg" alt="Prime7 ERP" className="h-10 w-auto" />
-          <span className="text-white font-semibold text-lg">Prime7 ERP</span>
+          {onCompanyHost ? (
+            <>
+              {companyBranding?.logo_url ? (
+                <img src={companyBranding.logo_url} alt="" className="h-10 w-auto max-w-[160px] object-contain" />
+              ) : (
+                <Building2 className="h-8 w-8 text-white" />
+              )}
+              <span className="text-white font-semibold text-lg truncate">{brandName}</span>
+            </>
+          ) : (
+            <>
+              <img src="/images/logo-white.svg" alt="Prime7 ERP" className="h-10 w-auto" />
+              <span className="text-white font-semibold text-lg">Prime7 ERP</span>
+            </>
+          )}
         </div>
         <div className="flex-1 flex items-center justify-center relative px-6 py-10 bg-gradient-to-b from-surface-subtle to-surface-raised min-h-[60vh]">
           <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_50%_at_50%_0%,rgba(249,115,22,0.06),transparent)] pointer-events-none" aria-hidden="true" />
           <div className="w-full max-w-md space-y-6 relative z-10">
             <div className="text-center lg:text-left">
-              <img src="/images/logo.png" alt="Prime7 ERP" className="h-12 w-auto mx-auto lg:mx-0 mb-4" />
-              <h2 className="text-2xl font-bold text-text-primary">Welcome Back</h2>
-              <p className="text-sm text-text-secondary mt-1">Sign in to your company account</p>
+              <img
+                src={onCompanyHost ? brandLogo : "/images/logo.png"}
+                alt={brandName}
+                className="h-12 w-auto mx-auto lg:mx-0 mb-4 object-contain max-w-[200px]"
+              />
+              <h2 className="text-2xl font-bold text-text-primary">
+                {onCompanyHost ? `Sign in to ${brandName}` : "Welcome Back"}
+              </h2>
+              <p className="text-sm text-text-secondary mt-1">
+                {onCompanyHost ? "Sign in with your username and password" : "Sign in to your company account"}
+              </p>
               <p className="text-xs text-text-muted mt-1">Fields marked with ** are mandatory.</p>
             </div>
 
@@ -158,6 +196,7 @@ export function Login() {
             )}
 
             <form onSubmit={handleSubmit} className="space-y-5">
+              {!onCompanyHost ? (
               <div className="space-y-1.5">
                 <label htmlFor="companyCode" className="text-text-secondary text-sm font-medium">Company Code **</label>
                 <div className="relative mt-1">
@@ -173,6 +212,7 @@ export function Login() {
                   />
                 </div>
               </div>
+              ) : null}
 
               <div className="space-y-1.5">
                 <label htmlFor="username" className="text-text-secondary text-sm font-medium">Username **</label>

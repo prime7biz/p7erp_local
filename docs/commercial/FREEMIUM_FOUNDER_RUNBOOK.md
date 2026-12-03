@@ -6,7 +6,7 @@ Pilot: 2026-12-03. Pilot-only. Existing tenants stay unchanged unless you turn o
 
 | Switch | Where | Default | Effect |
 |--------|--------|---------|--------|
-| `FREEMIUM_CATALOG_ENABLED` | backend env / `freemium_catalog_enabled` | `false` | Public Free BH signup + pending factory signup + catalog seed |
+| `FREEMIUM_CATALOG_ENABLED` | backend env via compose (`docker-compose*.yml`) / `freemium_catalog_enabled` | `false` | Public Free BH signup + pending factory signup + catalog seed. Server `.env` alone is not enough — compose must pass the key. |
 | `commercial_freemium_v1` | tenant `feature_flags` | off | Seat + plan feature enforcement for that tenant |
 | `PLAN_ENFORCEMENT_ENABLED` | backend env | `false` | Global seat/subscription enforcement (legacy) |
 | `TRUSTED_GEO_PROXY_CIDRS` | backend env | empty | Fail-closed: ignore `X-P7-Client-Country` until set to the host Nginx hop |

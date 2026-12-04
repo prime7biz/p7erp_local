@@ -88,6 +88,7 @@ from app.modules.commercial.router import router as commercial_router
 from app.modules.commercial.lc_performance_router import router as lc_performance_router
 from app.modules.parties.router import router as parties_router
 from app.modules.ai_tool.router import router as ai_tool_router
+from app.modules.ai_tool.enterprise_router import router as ai_enterprise_router
 from app.modules.ai_extract.router import router as ai_extract_router
 from app.modules.erp_ai_phases.router import router as erp_ai_phases_router
 from app.modules.tna_unified.router import router as tna_unified_router
@@ -546,6 +547,11 @@ app.include_router(
 )
 app.include_router(
     ai_tool_router,
+    prefix=settings.api_v1_prefix,
+    dependencies=[Depends(require_internal_permission("ai.access"))],
+)
+app.include_router(
+    ai_enterprise_router,
     prefix=settings.api_v1_prefix,
     dependencies=[Depends(require_internal_permission("ai.access"))],
 )

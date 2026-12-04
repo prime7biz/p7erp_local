@@ -277,6 +277,18 @@ export const en = {
     errLegal: "Please accept the Terms, the Privacy Policy and the AI disclaimer to register",
     errDpa: "Please accept the DPA to register",
   },
+  aiChat: {
+    toolProgress: "Checking {{label}}…",
+    provenance: {
+      verified_actual: "Verified actual",
+      calculated: "Calculated",
+      estimated: "Estimated",
+      forecast: "Forecast",
+      hypothetical: "Hypothetical scenario",
+      recommendation: "Recommendation",
+      unavailable: "Unavailable",
+    },
+  },
 };
 
 type Shape<T> = { [K in keyof T]: T[K] extends string ? string : Shape<T[K]> };

@@ -427,6 +427,7 @@ from app.models.commercial import (
     ProformaReceiptAllocation,
 )
 from app.models.parties import Intermediary, CustomerIntermediary
+from app.models.ai_enterprise import AiCacheModuleVersion, AiCacheVersionOutbox, AiDecisionCase  # noqa: F401
 from app.models.ai_tool import (
     AiSession,
     AiMessage,

@@ -11,7 +11,6 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.common.gemini_client import generate_text_for_tenant
-from app.config import get_settings
 from app.models import AiWeeklyReport
 from app.modules.dashboard.ai_services import build_executive_kpi_snapshot
 
@@ -173,8 +172,11 @@ def delta_for_report(
 async def get_weekly_report_status(
     db: AsyncSession, tenant_id: int,
 ) -> dict[str, Any]:
-    s = get_settings()
-    gemini = bool(s.gemini_enabled and (s.gemini_api_key or "").strip())
+    from app.modules.ai_tool.llm_provider.openrouter_provider import is_tenant_text_ai_configured
+
+    # Field name kept for API compatibility; value means any tenant-text provider is ready
+    # (OpenRouter and/or direct Gemini), not Gemini-only.
+    text_ai_ready = is_tenant_text_ai_configured()
     today = date.today()
     week_start, week_end = iso_week_bounds(today)
     current_row = await get_report_by_week(db, tenant_id, week_start)
@@ -197,7 +199,7 @@ async def get_weekly_report_status(
     if next_scheduled_utc <= now_utc:
         next_scheduled_utc = next_scheduled_utc + timedelta(days=7)
     return {
-        "gemini_configured": gemini,
+        "gemini_configured": text_ai_ready,
         "current_week_start": week_start,
         "current_week_end": week_end,
         "has_current_week_report": current_row is not None,
@@ -232,8 +234,10 @@ async def upsert_weekly_report(
     force: bool = False,
     target_date: date | None = None,
 ) -> tuple[AiWeeklyReport | None, GenerateStatus]:
-    s = get_settings()
-    if not s.gemini_enabled or not (s.gemini_api_key or "").strip():
+    from app.modules.ai_tool.llm_provider.openrouter_provider import is_tenant_text_ai_configured
+
+    # Status token kept for API compatibility; triggers when neither OpenRouter nor Gemini is ready.
+    if not is_tenant_text_ai_configured():
         return None, "skipped_no_gemini"
 
     ref = target_date or date.today()

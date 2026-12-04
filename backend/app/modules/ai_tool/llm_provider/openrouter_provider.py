@@ -23,6 +23,20 @@ def openrouter_is_configured() -> bool:
     return True
 
 
+def is_tenant_text_ai_configured() -> bool:
+    """True when OpenRouter tenant text and/or direct Gemini can generate narrative text.
+
+    Weekly reports, planning narration, and similar features must use this — not Gemini-only —
+    because production often runs OpenRouter with ``GEMINI_ENABLED=false``.
+    """
+    s = get_settings()
+    openrouter_ok = bool(
+        getattr(s, "openrouter_tenant_text_enabled", False) and openrouter_is_configured()
+    )
+    gemini_ok = bool(s.gemini_enabled and (s.gemini_api_key or "").strip())
+    return openrouter_ok or gemini_ok
+
+
 class OpenRouterLlmProvider(BaseLlmProvider):
     """Primary cloud model via OpenRouter; falls back to Ollama on failure or empty output."""
 

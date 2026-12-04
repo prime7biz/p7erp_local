@@ -179,6 +179,7 @@ PERMISSION_AI_MAINTENANCE_PREDICT = "ai.maintenance_predict"
 PERMISSION_AI_LINE_BALANCE = "ai.line_balance"
 PERMISSION_AI_TOOLS_FINANCE_READ = "ai.tools.finance.read"
 PERMISSION_AI_TOOLS_HR_READ = "ai.tools.hr.read"
+PERMISSION_AI_TOOLS_PAYROLL_READ = "ai.tools.payroll.read"
 
 MATERIAL_CONTROL_GOVERNANCE_KEYS: list[dict[str, str]] = [
     {
@@ -813,6 +814,11 @@ MATERIAL_CONTROL_GOVERNANCE_KEYS: list[dict[str, str]] = [
     {
         "key": PERMISSION_AI_TOOLS_HR_READ,
         "label": "AI assistant: read HR data — required for non-manager roles",
+        "group": "AI",
+    },
+    {
+        "key": PERMISSION_AI_TOOLS_PAYROLL_READ,
+        "label": "AI assistant: read payroll / salary-cost figures — required for non-manager roles",
         "group": "AI",
     },
     {

@@ -44,6 +44,22 @@ def message_text_from_chat_response(data: dict[str, Any]) -> str | None:
         return None
 
 
+def apply_privacy_preferences(body: dict[str, Any]) -> dict[str, Any]:
+    """R1-6: add ``provider: {"data_collection": "deny"}`` to an OpenRouter request body (in place).
+
+    Keeps any provider preferences already in the body. Switch off with
+    ``OPENROUTER_DATA_COLLECTION_DENY=false``.
+    """
+    if not bool(getattr(get_settings(), "openrouter_data_collection_deny", True)):
+        return body
+    provider = body.get("provider")
+    if not isinstance(provider, dict):
+        provider = {}
+    provider.setdefault("data_collection", "deny")
+    body["provider"] = provider
+    return body
+
+
 @dataclass
 class OpenRouterChatResult:
     text: str | None
@@ -72,6 +88,14 @@ async def openrouter_chat_completion(
     if not api_key or not model:
         return OpenRouterChatResult(None, None, None, None, None, "not_configured", 0)
 
+    # Enterprise AI Phase 6: per-tenant circuit breaker (off unless ai_circuit_breaker_enabled; needs
+    # tenant_id in log_context). Fail closed with a clear error; never raises.
+    from app.modules.ai_tool.ops import circuit_breaker as _cb
+
+    cb_tenant = _cb.tenant_id_from_log_context(log_context)
+    if await _cb.breaker_is_open(cb_tenant):
+        return OpenRouterChatResult(None, model, None, None, None, "circuit_open: " + _cb.BREAKER_OPEN_MESSAGE, 0)
+
     url = f"{base}/chat/completions"
     timeout = float(max(15, s.ai_timeout_chat_seconds + 15))
     headers: dict[str, str] = {
@@ -94,6 +118,19 @@ async def openrouter_chat_completion(
         "max_tokens": max_tokens,
         "messages": messages,
     }
+    # Flash (non-lite) Gemini models may spend completion budget on hidden reasoning and return
+    # empty content when max_tokens is tiny. Reserve an explicit reasoning budget when configured.
+    model_l = model.lower()
+    reasoning_budget = int(getattr(s, "openrouter_reasoning_max_tokens", 0) or 0)
+    if (
+        reasoning_budget > 0
+        and "gemini" in model_l
+        and "flash" in model_l
+        and "lite" not in model_l
+        and max_tokens >= 128
+    ):
+        body["reasoning"] = {"max_tokens": min(reasoning_budget, max(64, max_tokens // 4))}
+    apply_privacy_preferences(body)
     try:
         client = get_shared_async_client("openrouter", timeout=timeout)
         log_feat = "tier1"
@@ -120,8 +157,10 @@ async def openrouter_chat_completion(
                 **(log_context or {}),
             },
         )
+        await _cb.record_failure(cb_tenant)
         return OpenRouterChatResult(None, model, None, None, None, f"{type(exc).__name__}: {exc}", latency_ms)
 
+    await _cb.record_success(cb_tenant)
     latency_ms = int((time.perf_counter() - t0) * 1000)
     pt, ct, tt = parse_openai_compatible_usage(data)
     text = message_text_from_chat_response(data)
@@ -236,6 +275,7 @@ async def openrouter_chat_completion_stream(
         "messages": messages,
         "stream": True,
     }
+    apply_privacy_preferences(body)
     t0 = time.perf_counter()
     try:
         client = get_shared_async_client("openrouter", timeout=timeout)

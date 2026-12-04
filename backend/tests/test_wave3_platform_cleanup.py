@@ -51,9 +51,16 @@ async def test_step_limit_failed_run_charges_budget_when_flag_on(db_session_inte
 
     await db.refresh(budget)
     usage = (
-        await db.execute(select(AiUsageLog).where(AiUsageLog.tenant_id == tenant.id, AiUsageLog.feature == "ai_agent"))
+        await db.execute(
+            select(AiUsageLog).where(
+                AiUsageLog.tenant_id == tenant.id,
+                AiUsageLog.feature.in_(("ai_agent", "non_billable:ai_agent")),
+            )
+        )
     ).scalars().all()
     assert len(usage) == 1
+    # Failed / step-limit runs are stored as non-billable for invoices, but still meter tokens when the charge flag is on.
+    assert usage[0].feature == "non_billable:ai_agent"
     assert usage[0].prompt_tokens == 20  # 2 steps × 10 from FakeModel
     assert usage[0].completion_tokens == 10
     assert budget.current_month_tokens == before_tokens + 30
@@ -91,13 +98,14 @@ async def test_unknown_system_task_fails_closed(db_session_integration):
 
 def test_merged_registry_includes_agent_tools_and_commit_specs():
     specs = merged_specs()
-    assert len(AGENT_TOOLS) == 45
+    # Catalog grows with Release 1 / Phase 2–6 tools; keep a floor, not a fixed count.
+    assert len(AGENT_TOOLS) >= 45
     for name in AGENT_TOOLS:
         assert name in specs
         assert specs[name].safety_class == "READ_ONLY"
     for name in commit_required_names():
         assert specs[name].safety_class == "COMMIT_REQUIRED"
-    assert len(list_specs()) >= 45 + len(commit_required_names())
+    assert len(list_specs()) >= len(AGENT_TOOLS) + len(commit_required_names())
 
 
 @pytest.mark.asyncio

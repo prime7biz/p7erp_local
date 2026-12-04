@@ -1,6 +1,9 @@
 """Curated OpenRouter model slugs for operators (set ``OPENROUTER_MODEL`` to one at a time).
 
 Pricing and free-tier availability change; confirm at https://openrouter.ai/models before production.
+
+Note: ``google/gemini-2.5-flash`` was retired on OpenRouter (HTTP 404 since 2026-12-01).
+Do not pin it. Primary default is ``google/gemini-3.8-flash``.
 """
 
 from __future__ import annotations
@@ -17,9 +20,24 @@ class OpenRouterModelPreset(TypedDict):
 # Single env var OPENROUTER_MODEL (or PAID_LLM_MODEL for paid escalation) — pick one slug.
 OPENROUTER_MODEL_PRESETS: Final[list[OpenRouterModelPreset]] = [
     {
+        "slug": "google/gemini-3.8-flash",
+        "label": "Gemini 3.8 Flash (paid / credits)",
+        "notes": "Application default in config/docker (Enterprise AI Release 1). Primary reasoning model.",
+    },
+    {
+        "slug": "google/gemini-3.5-flash",
+        "label": "Gemini 3.5 Flash (paid / credits)",
+        "notes": "Alternate Flash workhorse if 3.8 is unavailable. Confirm pricing on OpenRouter.",
+    },
+    {
         "slug": "google/gemini-2.5-flash-lite",
         "label": "Gemini 2.5 Flash Lite (paid / credits)",
-        "notes": "Usually fewer 429s than :free models; confirm pricing on OpenRouter.",
+        "notes": "Optional light secondary for low-complexity classification/formatting after benchmark proof.",
+    },
+    {
+        "slug": "google/gemini-3.1-flash-lite",
+        "label": "Gemini 3.1 Flash Lite (paid / credits)",
+        "notes": "Newer lite option; benchmark before promoting over 2.5-flash-lite.",
     },
     {
         "slug": "openai/gpt-4o",
@@ -29,7 +47,7 @@ OPENROUTER_MODEL_PRESETS: Final[list[OpenRouterModelPreset]] = [
     {
         "slug": "google/gemma-4-31b-it:free",
         "label": "Gemma 4 31B Instruct (free)",
-        "notes": "Application default in config/docker; general instruct.",
+        "notes": "Legacy free-tier option only. Agent mode skips :free unless AI_AGENT_ALLOW_FREE_MODEL=true.",
     },
     {
         "slug": "google/gemma-4-26b-a4b-it:free",

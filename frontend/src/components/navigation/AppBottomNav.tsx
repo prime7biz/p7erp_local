@@ -15,7 +15,8 @@ import { financeTabPaletteRoutes } from "@/components/finance/hubs/financeNaviga
 import { readOpenMenuSection, useOpenMenuSection } from "@/components/shell/menuOpenSection";
 import { isMobileUiV2Enabled } from "@/lib/mobileUi";
 import { mobileMenuSections, pickMobileTabs } from "./mobileNavLogic";
-import { ChevronDown, Landmark, ScanBarcode, Search, Settings, Timer, TriangleAlert, Users, X } from "lucide-react";
+import { useAiChatContext } from "@/context/AiChatContext";
+import { ChevronDown, Landmark, ScanBarcode, Search, Settings, Sparkles, Timer, TriangleAlert, Users, X } from "lucide-react";
 
 function isPathMatch(pathname: string, basePath: string): boolean {
   return pathname === basePath || pathname.startsWith(`${basePath}/`);
@@ -111,6 +112,7 @@ export function AppBottomNav({
   moduleGrants?: string[] | null;
 }) {
   const location = useLocation();
+  const { setWidgetOpen } = useAiChatContext();
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const [drawerSearch, setDrawerSearch] = useState("");
   // One module open at a time, shared with the desktop sidebar; it stays open until the user
@@ -543,12 +545,27 @@ export function AppBottomNav({
             </div>
 
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 pb-4">
-              {!drawerSearch.trim() && shortcuts.length > 0 && (
+              {!drawerSearch.trim() && (shortcuts.length > 0 || mobileV2) && (
                 <section className="rounded-xl border border-border bg-surface-raised p-3">
                   <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-text-muted">
                     {mobileV2 ? "Shortcuts" : "Mobile shortcuts"}
                   </h3>
-                  <div className="space-y-1">{shortcuts.map(renderDrawerLink)}</div>
+                  <div className="space-y-1">
+                    {mobileV2 && (
+                      <button
+                        type="button"
+                        className={drawerLinkClass}
+                        onClick={() => {
+                          closeMore(false);
+                          setWidgetOpen(true);
+                        }}
+                      >
+                        <Sparkles className="h-4 w-4 shrink-0 text-brand-primary" />
+                        Ask AI
+                      </button>
+                    )}
+                    {shortcuts.map(renderDrawerLink)}
+                  </div>
                 </section>
               )}
               {!isSearching && !mobileV2 && renderPortalsSection()}

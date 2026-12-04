@@ -122,7 +122,7 @@ services:
       OPENROUTER_ENABLED: ${OPENROUTER_ENABLED:-true}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       # More slugs: docs/OPENROUTER.md — nvidia/nemotron-3-super-120b-a12b:free, x-ai/grok-4.1-fast, Gemma :free variants
-      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-google/gemma-4-31b-it:free}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-google/gemini-3.8-flash}
       OPENROUTER_TIER1_PREFERRED: ${OPENROUTER_TIER1_PREFERRED:-true}
       OPENROUTER_TENANT_TEXT_ENABLED: ${OPENROUTER_TENANT_TEXT_ENABLED:-true}
       # AI chat agent mode (tenant flag ai_agent_mode_enabled). Empty model = OPENROUTER_MODEL; ":free" models are skipped.

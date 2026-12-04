@@ -55,7 +55,7 @@ export function AiWeeklyReportsPage() {
             onClick={() => void s.generate({ force: false })}
             disabled={s.loading || s.generating || !s.status?.gemini_configured}
             className="inline-flex items-center gap-1 rounded-lg border border-border bg-surface-raised px-2.5 py-1.5 text-xs text-text-primary hover:bg-surface-subtle disabled:opacity-50"
-            title={!s.status?.gemini_configured ? "Configure Gemini on the server first" : "Create report for the current week if missing"}
+            title={!s.status?.gemini_configured ? "Configure OpenRouter or Gemini on the server first" : "Create report for the current week if missing"}
           >
             <Calendar className="h-3.5 w-3.5" />
             Generate this week

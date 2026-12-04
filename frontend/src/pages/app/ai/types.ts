@@ -47,4 +47,8 @@ export interface AiAssistantMessageMeta {
     draft_action?: string;
     note?: string;
   }>;
+  /** Structured KPI / table / source blocks (Instant Answer + agent metric tools). */
+  ui_blocks?: Array<Record<string, unknown>>;
+  /** Instant Answer Box metadata when mode is instant_metric. */
+  metric?: { metric_id?: string; label?: string; provenance?: string; latency_ms?: number };
 }

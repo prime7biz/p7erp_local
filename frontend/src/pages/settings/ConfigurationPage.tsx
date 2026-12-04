@@ -1170,6 +1170,61 @@ export function ConfigurationPage() {
                 "Smarter Ask AI (✦ drawer, Ctrl+K Ask AI, PO/BTB Ask AI chips): looks up orders, stock, production, finance and HR with read-only tools, only what each user may see. Needs AI_AGENT_MODEL on the server; never posts or edits data.",
               ],
               [
+                "ai_instant_answer_v1",
+                "AI Instant Answer (zero-token KPIs)",
+                "When the question matches a known company figure (open orders, stock value, AR/AP due, salary cost, capacity), answer from the Metric Registry with no AI model call — KPI cards only, still filtered by the user's ERP permissions. Off by default.",
+              ],
+              [
+                "ai_spec_cache_v1",
+                "AI analytical spec cache (Phase 2)",
+                "Remembers the exact same analytical question for a few minutes (Redis, per company and per user permissions) so repeat questions are instant. Never matches by similarity. Off by default.",
+              ],
+              [
+                "ai_analytical_query_v1",
+                "AI analytical queries (Phase 2)",
+                "Lets the assistant run a checked, read-only query on a known company metric for a period (today, this month, last month…). No SQL; only the fixed metric list. Off by default.",
+              ],
+              [
+                "ai_diagnostic_advisor_v1",
+                "AI diagnostic advisor (Phase 2)",
+                "Adds 'verified causes', 'co-movements' and clearly labelled 'hypotheses' under analytical answers. Hypotheses never contain invented numbers. Off by default.",
+              ],
+              [
+                "ai_predictive_forecast_v1",
+                "AI cash ladder and statistical forecast (Phase 3)",
+                "Shows weekly cash buckets labelled committed / scheduled / statistical and lets the daily forecast job write predictions to the accuracy log. Needs the cash requirement switch. Off by default.",
+              ],
+              [
+                "ai_whatif_v1",
+                "AI what-if scenarios (Phase 4)",
+                "Assistant can try 'what if salary +5%, fabric +10%, efficiency -3%, 2 days delay' on numbers you give it. Results are marked Hypothetical and nothing is saved. Off by default.",
+              ],
+              [
+                "ai_ortools_v1",
+                "AI bounded optimizer (Phase 4)",
+                "Advice-only allocation of a quantity across lines with capacity limits (needs OR-Tools on the server). Nothing is saved. Off by default.",
+              ],
+              [
+                "ai_proactive_monitors_v1",
+                "AI proactive monitors (Phase 5)",
+                "A short, de-duplicated list of production anomalies, cash runway and overdue bills, each with a plain impact sentence. Read-only. Off by default.",
+              ],
+              [
+                "ai_exec_briefing_v1",
+                "AI daily briefing (Phase 5)",
+                "A role-aware morning summary of key figures and alerts, built only from figures each user may already see. No AI model call. Off by default.",
+              ],
+              [
+                "ai_decision_lifecycle_v1",
+                "AI decision cases (Phase 5)",
+                "Track an AI-suggested decision through 10 steps (detected to closed). A different person must approve than who proposed. Records status only; never posts or edits ERP data. Off by default.",
+              ],
+              [
+                "ai_token_invoice_v1",
+                "AI usage statement and ops summary (Phase 6)",
+                "Admin-only monthly AI token usage export (CSV/JSON, billable vs non-billable) and an AI ops summary. Nothing is invoiced automatically. Off by default.",
+              ],
+              [
                 "ai_untrusted_tool_data_v1",
                 "AI assistant data hardening",
                 "Before the AI assistant reads ERP data, it hides bank, identity, salary and payslip fields inside tool results and removes chat control text. Turn on with agent mode; users with permission still see these fields in the ERP screens.",

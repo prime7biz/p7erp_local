@@ -1,0 +1,1802 @@
+[
+  {
+    "id": "open_orders",
+    "prompt": "How many open orders do we have?",
+    "kind": "metric",
+    "expected": "open_orders"
+  },
+  {
+    "id": "open_orders_2",
+    "prompt": "show running orders",
+    "kind": "metric",
+    "expected": "open_orders"
+  },
+  {
+    "id": "open_orders_bn",
+    "prompt": "চলমান অর্ডার কতগুলো",
+    "kind": "metric",
+    "expected": "open_orders"
+  },
+  {
+    "id": "approvals_1",
+    "prompt": "pending approvals please",
+    "kind": "metric",
+    "expected": "pending_approvals"
+  },
+  {
+    "id": "approvals_2",
+    "prompt": "what is in the approval queue",
+    "kind": "metric",
+    "expected": "pending_approvals"
+  },
+  {
+    "id": "approvals_bn",
+    "prompt": "অনুমোদন বাকি কতগুলো",
+    "kind": "metric",
+    "expected": "pending_approvals"
+  },
+  {
+    "id": "ar_ap_1",
+    "prompt": "How much do we have in receivables?",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "ar_ap_2",
+    "prompt": "show payables",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "ar_ap_3",
+    "prompt": "money outstanding right now",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "ar_ap_bn",
+    "prompt": "বাকি টাকা কত",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "stock_val_1",
+    "prompt": "What is the total inventory value?",
+    "kind": "metric",
+    "expected": "stock_valuation"
+  },
+  {
+    "id": "stock_val_2",
+    "prompt": "current stock valuation",
+    "kind": "metric",
+    "expected": "stock_valuation"
+  },
+  {
+    "id": "stock_val_bn",
+    "prompt": "স্টক ভ্যালু কত",
+    "kind": "metric",
+    "expected": "stock_valuation"
+  },
+  {
+    "id": "salary_1",
+    "prompt": "What is our monthly salary cost?",
+    "kind": "metric",
+    "expected": "salary_cost"
+  },
+  {
+    "id": "salary_2",
+    "prompt": "payroll cost this month",
+    "kind": "metric",
+    "expected": "salary_cost"
+  },
+  {
+    "id": "salary_bn",
+    "prompt": "বেতন কত লাগে",
+    "kind": "metric",
+    "expected": "salary_cost"
+  },
+  {
+    "id": "capacity_1",
+    "prompt": "what is production capacity?",
+    "kind": "metric",
+    "expected": "mfg_capacity_7d"
+  },
+  {
+    "id": "capacity_2",
+    "prompt": "line capacity this week",
+    "kind": "metric",
+    "expected": "mfg_capacity_7d"
+  },
+  {
+    "id": "budget_1",
+    "prompt": "Are we over budget?",
+    "kind": "metric",
+    "expected": "budget_vs_actual"
+  },
+  {
+    "id": "budget_2",
+    "prompt": "show budget variance",
+    "kind": "metric",
+    "expected": "budget_vs_actual"
+  },
+  {
+    "id": "budget_3",
+    "prompt": "budget status for this year",
+    "kind": "metric",
+    "expected": "budget_vs_actual"
+  },
+  {
+    "id": "runway_1",
+    "prompt": "What is our cash runway?",
+    "kind": "metric",
+    "expected": "cash_runway"
+  },
+  {
+    "id": "runway_2",
+    "prompt": "how long will cash last",
+    "kind": "metric",
+    "expected": "cash_runway"
+  },
+  {
+    "id": "health_1",
+    "prompt": "finance health score",
+    "kind": "metric",
+    "expected": "finance_health_score"
+  },
+  {
+    "id": "health_2",
+    "prompt": "what is our financial health?",
+    "kind": "metric",
+    "expected": "finance_health_score"
+  },
+  {
+    "id": "avail_1",
+    "prompt": "stock availability today",
+    "kind": "metric",
+    "expected": "stock_availability"
+  },
+  {
+    "id": "avail_2",
+    "prompt": "how much available stock do we have",
+    "kind": "metric",
+    "expected": "stock_availability"
+  },
+  {
+    "id": "tna_1",
+    "prompt": "show the TNA heatmap",
+    "kind": "metric",
+    "expected": "order_tna_heatmap"
+  },
+  {
+    "id": "tna_2",
+    "prompt": "any overdue tna milestones?",
+    "kind": "metric",
+    "expected": "order_tna_heatmap"
+  },
+  {
+    "id": "tool_fin_1",
+    "prompt": "Explain why profit dropped this quarter",
+    "kind": "tool",
+    "expected": "finance_statement_summary"
+  },
+  {
+    "id": "tool_inv_1",
+    "prompt": "which items are short of stock",
+    "kind": "tool",
+    "expected": "search_inventory_shortages"
+  },
+  {
+    "id": "tool_merch_1",
+    "prompt": "which orders are at delivery risk",
+    "kind": "tool",
+    "expected": "get_order_risk"
+  },
+  {
+    "id": "tool_prod_1",
+    "prompt": "show the sewing floor board",
+    "kind": "tool",
+    "expected": "prod_control_floor_board"
+  },
+  {
+    "id": "tool_comm_1",
+    "prompt": "any LC discrepancies",
+    "kind": "tool",
+    "expected": "get_lc_discrepancy"
+  },
+  {
+    "id": "tool_hr_1",
+    "prompt": "employee summary",
+    "kind": "tool",
+    "expected": "get_employee_ops_summary"
+  },
+  {
+    "id": "gen_metric_open_orders_0",
+    "prompt": "open orders",
+    "kind": "metric",
+    "expected": "open_orders"
+  },
+  {
+    "id": "gen_metric_open_orders_1",
+    "prompt": "how many orders",
+    "kind": "metric",
+    "expected": "open_orders"
+  },
+  {
+    "id": "gen_metric_open_orders_2",
+    "prompt": "running orders",
+    "kind": "metric",
+    "expected": "open_orders"
+  },
+  {
+    "id": "gen_metric_open_orders_3",
+    "prompt": "current orders",
+    "kind": "metric",
+    "expected": "open_orders"
+  },
+  {
+    "id": "gen_metric_open_orders_4",
+    "prompt": "order count",
+    "kind": "metric",
+    "expected": "open_orders"
+  },
+  {
+    "id": "gen_metric_open_orders_5",
+    "prompt": "কতগুলো অর্ডার",
+    "kind": "metric",
+    "expected": "open_orders"
+  },
+  {
+    "id": "gen_metric_open_orders_6",
+    "prompt": "অর্ডার কত",
+    "kind": "metric",
+    "expected": "open_orders"
+  },
+  {
+    "id": "gen_metric_open_orders_7",
+    "prompt": "চলমান অর্ডার",
+    "kind": "metric",
+    "expected": "open_orders"
+  },
+  {
+    "id": "gen_metric_pending_approvals_0",
+    "prompt": "pending approvals",
+    "kind": "metric",
+    "expected": "pending_approvals"
+  },
+  {
+    "id": "gen_metric_pending_approvals_1",
+    "prompt": "waiting approvals",
+    "kind": "metric",
+    "expected": "pending_approvals"
+  },
+  {
+    "id": "gen_metric_pending_approvals_2",
+    "prompt": "approval queue",
+    "kind": "metric",
+    "expected": "pending_approvals"
+  },
+  {
+    "id": "gen_metric_pending_approvals_3",
+    "prompt": "অনুমোদন বাকি",
+    "kind": "metric",
+    "expected": "pending_approvals"
+  },
+  {
+    "id": "gen_metric_pending_approvals_4",
+    "prompt": "পেন্ডিং অ্যাপ্রুভাল",
+    "kind": "metric",
+    "expected": "pending_approvals"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_0",
+    "prompt": "receivables",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_1",
+    "prompt": "payables",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_2",
+    "prompt": "ar due",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_3",
+    "prompt": "ap due",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_4",
+    "prompt": "debtors",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_5",
+    "prompt": "creditors",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_6",
+    "prompt": "outstanding from buyers",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_7",
+    "prompt": "money outstanding",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_8",
+    "prompt": "বাকি টাকা",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_9",
+    "prompt": "পাওনা",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_10",
+    "prompt": "দেনা",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_11",
+    "prompt": "রিসিভেবল",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_ar_ap_due_12",
+    "prompt": "পেয়েবল",
+    "kind": "metric",
+    "expected": "ar_ap_due"
+  },
+  {
+    "id": "gen_metric_stock_valuation_0",
+    "prompt": "inventory value",
+    "kind": "metric",
+    "expected": "stock_valuation"
+  },
+  {
+    "id": "gen_metric_stock_valuation_1",
+    "prompt": "stock value",
+    "kind": "metric",
+    "expected": "stock_valuation"
+  },
+  {
+    "id": "gen_metric_stock_valuation_2",
+    "prompt": "total inventory",
+    "kind": "metric",
+    "expected": "stock_valuation"
+  },
+  {
+    "id": "gen_metric_stock_valuation_3",
+    "prompt": "stock valuation",
+    "kind": "metric",
+    "expected": "stock_valuation"
+  },
+  {
+    "id": "gen_metric_stock_valuation_4",
+    "prompt": "স্টক ভ্যালু",
+    "kind": "metric",
+    "expected": "stock_valuation"
+  },
+  {
+    "id": "gen_metric_stock_valuation_5",
+    "prompt": "ইনভেন্টরি মূল্য",
+    "kind": "metric",
+    "expected": "stock_valuation"
+  },
+  {
+    "id": "gen_metric_stock_valuation_6",
+    "prompt": "মজুদের মূল্য",
+    "kind": "metric",
+    "expected": "stock_valuation"
+  },
+  {
+    "id": "gen_metric_salary_cost_0",
+    "prompt": "salary cost",
+    "kind": "metric",
+    "expected": "salary_cost"
+  },
+  {
+    "id": "gen_metric_salary_cost_1",
+    "prompt": "payroll cost",
+    "kind": "metric",
+    "expected": "salary_cost"
+  },
+  {
+    "id": "gen_metric_salary_cost_2",
+    "prompt": "monthly salary",
+    "kind": "metric",
+    "expected": "salary_cost"
+  },
+  {
+    "id": "gen_metric_salary_cost_3",
+    "prompt": "how much salary",
+    "kind": "metric",
+    "expected": "salary_cost"
+  },
+  {
+    "id": "gen_metric_salary_cost_4",
+    "prompt": "salary this month",
+    "kind": "metric",
+    "expected": "salary_cost"
+  },
+  {
+    "id": "gen_metric_salary_cost_5",
+    "prompt": "বেতন কত",
+    "kind": "metric",
+    "expected": "salary_cost"
+  },
+  {
+    "id": "gen_metric_salary_cost_6",
+    "prompt": "স্যালারি কস্ট",
+    "kind": "metric",
+    "expected": "salary_cost"
+  },
+  {
+    "id": "gen_metric_salary_cost_7",
+    "prompt": "পে রোল",
+    "kind": "metric",
+    "expected": "salary_cost"
+  },
+  {
+    "id": "gen_metric_mfg_capacity_7d_0",
+    "prompt": "production capacity",
+    "kind": "metric",
+    "expected": "mfg_capacity_7d"
+  },
+  {
+    "id": "gen_metric_mfg_capacity_7d_1",
+    "prompt": "capacity next week",
+    "kind": "metric",
+    "expected": "mfg_capacity_7d"
+  },
+  {
+    "id": "gen_metric_mfg_capacity_7d_2",
+    "prompt": "line capacity",
+    "kind": "metric",
+    "expected": "mfg_capacity_7d"
+  },
+  {
+    "id": "gen_metric_mfg_capacity_7d_3",
+    "prompt": "ক্যাপাসিটি",
+    "kind": "metric",
+    "expected": "mfg_capacity_7d"
+  },
+  {
+    "id": "gen_metric_mfg_capacity_7d_4",
+    "prompt": "উৎপাদন ক্ষমতা",
+    "kind": "metric",
+    "expected": "mfg_capacity_7d"
+  },
+  {
+    "id": "gen_metric_budget_vs_actual_0",
+    "prompt": "budget variance",
+    "kind": "metric",
+    "expected": "budget_vs_actual"
+  },
+  {
+    "id": "gen_metric_budget_vs_actual_1",
+    "prompt": "budget performance",
+    "kind": "metric",
+    "expected": "budget_vs_actual"
+  },
+  {
+    "id": "gen_metric_budget_vs_actual_2",
+    "prompt": "budget status",
+    "kind": "metric",
+    "expected": "budget_vs_actual"
+  },
+  {
+    "id": "gen_metric_budget_vs_actual_3",
+    "prompt": "over budget",
+    "kind": "metric",
+    "expected": "budget_vs_actual"
+  },
+  {
+    "id": "gen_metric_budget_vs_actual_4",
+    "prompt": "budget overrun",
+    "kind": "metric",
+    "expected": "budget_vs_actual"
+  },
+  {
+    "id": "gen_metric_budget_vs_actual_5",
+    "prompt": "বাজেট ভ্যারিয়েন্স",
+    "kind": "metric",
+    "expected": "budget_vs_actual"
+  },
+  {
+    "id": "gen_metric_budget_vs_actual_6",
+    "prompt": "বাজেট বনাম বাস্তব",
+    "kind": "metric",
+    "expected": "budget_vs_actual"
+  },
+  {
+    "id": "gen_metric_cash_runway_0",
+    "prompt": "cash runway",
+    "kind": "metric",
+    "expected": "cash_runway"
+  },
+  {
+    "id": "gen_metric_cash_runway_1",
+    "prompt": "runway months",
+    "kind": "metric",
+    "expected": "cash_runway"
+  },
+  {
+    "id": "gen_metric_cash_runway_2",
+    "prompt": "how long will cash last",
+    "kind": "metric",
+    "expected": "cash_runway"
+  },
+  {
+    "id": "gen_metric_cash_runway_3",
+    "prompt": "cash last",
+    "kind": "metric",
+    "expected": "cash_runway"
+  },
+  {
+    "id": "gen_metric_cash_runway_4",
+    "prompt": "ক্যাশ রানওয়ে",
+    "kind": "metric",
+    "expected": "cash_runway"
+  },
+  {
+    "id": "gen_metric_cash_runway_5",
+    "prompt": "নগদ কতদিন চলবে",
+    "kind": "metric",
+    "expected": "cash_runway"
+  },
+  {
+    "id": "gen_metric_finance_health_score_0",
+    "prompt": "finance health",
+    "kind": "metric",
+    "expected": "finance_health_score"
+  },
+  {
+    "id": "gen_metric_finance_health_score_1",
+    "prompt": "health score",
+    "kind": "metric",
+    "expected": "finance_health_score"
+  },
+  {
+    "id": "gen_metric_finance_health_score_2",
+    "prompt": "financial health",
+    "kind": "metric",
+    "expected": "finance_health_score"
+  },
+  {
+    "id": "gen_metric_finance_health_score_3",
+    "prompt": "company health score",
+    "kind": "metric",
+    "expected": "finance_health_score"
+  },
+  {
+    "id": "gen_metric_finance_health_score_4",
+    "prompt": "আর্থিক স্বাস্থ্য",
+    "kind": "metric",
+    "expected": "finance_health_score"
+  },
+  {
+    "id": "gen_metric_finance_health_score_5",
+    "prompt": "হেলথ স্কোর",
+    "kind": "metric",
+    "expected": "finance_health_score"
+  },
+  {
+    "id": "gen_metric_stock_availability_0",
+    "prompt": "stock availability",
+    "kind": "metric",
+    "expected": "stock_availability"
+  },
+  {
+    "id": "gen_metric_stock_availability_1",
+    "prompt": "available stock",
+    "kind": "metric",
+    "expected": "stock_availability"
+  },
+  {
+    "id": "gen_metric_stock_availability_2",
+    "prompt": "stock available",
+    "kind": "metric",
+    "expected": "stock_availability"
+  },
+  {
+    "id": "gen_metric_stock_availability_3",
+    "prompt": "atp stock",
+    "kind": "metric",
+    "expected": "stock_availability"
+  },
+  {
+    "id": "gen_metric_stock_availability_4",
+    "prompt": "মজুদ পাওয়া যাবে",
+    "kind": "metric",
+    "expected": "stock_availability"
+  },
+  {
+    "id": "gen_metric_stock_availability_5",
+    "prompt": "স্টক আছে কি",
+    "kind": "metric",
+    "expected": "stock_availability"
+  },
+  {
+    "id": "gen_metric_order_tna_heatmap_0",
+    "prompt": "tna heatmap",
+    "kind": "metric",
+    "expected": "order_tna_heatmap"
+  },
+  {
+    "id": "gen_metric_order_tna_heatmap_1",
+    "prompt": "overdue tna",
+    "kind": "metric",
+    "expected": "order_tna_heatmap"
+  },
+  {
+    "id": "gen_metric_order_tna_heatmap_2",
+    "prompt": "tna overdue",
+    "kind": "metric",
+    "expected": "order_tna_heatmap"
+  },
+  {
+    "id": "gen_metric_order_tna_heatmap_3",
+    "prompt": "late milestones",
+    "kind": "metric",
+    "expected": "order_tna_heatmap"
+  },
+  {
+    "id": "gen_metric_order_tna_heatmap_4",
+    "prompt": "টিএনএ হিটম্যাপ",
+    "kind": "metric",
+    "expected": "order_tna_heatmap"
+  },
+  {
+    "id": "gen_metric_order_tna_heatmap_5",
+    "prompt": "টিএনএ দেরি",
+    "kind": "metric",
+    "expected": "order_tna_heatmap"
+  },
+  {
+    "id": "gen_tool_analyze_structured_metrics_0",
+    "prompt": "Please call the ERP tool named analyze_structured_metrics for investigation case 0",
+    "kind": "tool",
+    "expected": "analyze_structured_metrics"
+  },
+  {
+    "id": "gen_tool_calendar_impact_0",
+    "prompt": "Please call the ERP tool named calendar_impact for investigation case 0",
+    "kind": "tool",
+    "expected": "calendar_impact"
+  },
+  {
+    "id": "gen_tool_calendar_summary_0",
+    "prompt": "Please call the ERP tool named calendar_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "calendar_summary"
+  },
+  {
+    "id": "gen_tool_expand_domain_tools_0",
+    "prompt": "Please call the ERP tool named expand_domain_tools for investigation case 0",
+    "kind": "tool",
+    "expected": "expand_domain_tools"
+  },
+  {
+    "id": "gen_tool_finance_statement_summary_0",
+    "prompt": "Please call the ERP tool named finance_statement_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "finance_statement_summary"
+  },
+  {
+    "id": "gen_tool_get_ar_ap_due_0",
+    "prompt": "Please call the ERP tool named get_ar_ap_due for investigation case 0",
+    "kind": "tool",
+    "expected": "get_ar_ap_due"
+  },
+  {
+    "id": "gen_tool_get_btb_cash_coverage_0",
+    "prompt": "Please call the ERP tool named get_btb_cash_coverage for investigation case 0",
+    "kind": "tool",
+    "expected": "get_btb_cash_coverage"
+  },
+  {
+    "id": "gen_tool_get_budget_vs_actual_0",
+    "prompt": "Please call the ERP tool named get_budget_vs_actual for investigation case 0",
+    "kind": "tool",
+    "expected": "get_budget_vs_actual"
+  },
+  {
+    "id": "gen_tool_get_buyer_ar_scorecard_0",
+    "prompt": "Please call the ERP tool named get_buyer_ar_scorecard for investigation case 0",
+    "kind": "tool",
+    "expected": "get_buyer_ar_scorecard"
+  },
+  {
+    "id": "gen_tool_get_cash_runway_0",
+    "prompt": "Please call the ERP tool named get_cash_runway for investigation case 0",
+    "kind": "tool",
+    "expected": "get_cash_runway"
+  },
+  {
+    "id": "gen_tool_get_commercial_summary_0",
+    "prompt": "Please call the ERP tool named get_commercial_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "get_commercial_summary"
+  },
+  {
+    "id": "gen_tool_get_completion_forecast_0",
+    "prompt": "Please call the ERP tool named get_completion_forecast for investigation case 0",
+    "kind": "tool",
+    "expected": "get_completion_forecast"
+  },
+  {
+    "id": "gen_tool_get_consumption_reconciliation_0",
+    "prompt": "Please call the ERP tool named get_consumption_reconciliation for investigation case 0",
+    "kind": "tool",
+    "expected": "get_consumption_reconciliation"
+  },
+  {
+    "id": "gen_tool_get_dashboard_summary_0",
+    "prompt": "Please call the ERP tool named get_dashboard_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "get_dashboard_summary"
+  },
+  {
+    "id": "gen_tool_get_employee_ops_summary_0",
+    "prompt": "Please call the ERP tool named get_employee_ops_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "get_employee_ops_summary"
+  },
+  {
+    "id": "gen_tool_get_finance_health_score_0",
+    "prompt": "Please call the ERP tool named get_finance_health_score for investigation case 0",
+    "kind": "tool",
+    "expected": "get_finance_health_score"
+  },
+  {
+    "id": "gen_tool_get_financial_summary_0",
+    "prompt": "Please call the ERP tool named get_financial_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "get_financial_summary"
+  },
+  {
+    "id": "gen_tool_get_inventory_doc_summary_0",
+    "prompt": "Please call the ERP tool named get_inventory_doc_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "get_inventory_doc_summary"
+  },
+  {
+    "id": "gen_tool_get_inventory_snapshot_0",
+    "prompt": "Please call the ERP tool named get_inventory_snapshot for investigation case 0",
+    "kind": "tool",
+    "expected": "get_inventory_snapshot"
+  },
+  {
+    "id": "gen_tool_get_lc_discrepancy_0",
+    "prompt": "Please call the ERP tool named get_lc_discrepancy for investigation case 0",
+    "kind": "tool",
+    "expected": "get_lc_discrepancy"
+  },
+  {
+    "id": "gen_tool_get_mfg_capacity_0",
+    "prompt": "Please call the ERP tool named get_mfg_capacity for investigation case 0",
+    "kind": "tool",
+    "expected": "get_mfg_capacity"
+  },
+  {
+    "id": "gen_tool_get_order_risk_0",
+    "prompt": "Please call the ERP tool named get_order_risk for investigation case 0",
+    "kind": "tool",
+    "expected": "get_order_risk"
+  },
+  {
+    "id": "gen_tool_get_order_tna_heatmap_0",
+    "prompt": "Please call the ERP tool named get_order_tna_heatmap for investigation case 0",
+    "kind": "tool",
+    "expected": "get_order_tna_heatmap"
+  },
+  {
+    "id": "gen_tool_get_pending_approvals_0",
+    "prompt": "Please call the ERP tool named get_pending_approvals for investigation case 0",
+    "kind": "tool",
+    "expected": "get_pending_approvals"
+  },
+  {
+    "id": "gen_tool_get_production_summary_0",
+    "prompt": "Please call the ERP tool named get_production_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "get_production_summary"
+  },
+  {
+    "id": "gen_tool_get_quotation_summary_0",
+    "prompt": "Please call the ERP tool named get_quotation_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "get_quotation_summary"
+  },
+  {
+    "id": "gen_tool_get_record_summary_0",
+    "prompt": "Please call the ERP tool named get_record_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "get_record_summary"
+  },
+  {
+    "id": "gen_tool_get_salary_cost_0",
+    "prompt": "Please call the ERP tool named get_salary_cost for investigation case 0",
+    "kind": "tool",
+    "expected": "get_salary_cost"
+  },
+  {
+    "id": "gen_tool_get_start_readiness_0",
+    "prompt": "Please call the ERP tool named get_start_readiness for investigation case 0",
+    "kind": "tool",
+    "expected": "get_start_readiness"
+  },
+  {
+    "id": "gen_tool_get_stock_availability_0",
+    "prompt": "Please call the ERP tool named get_stock_availability for investigation case 0",
+    "kind": "tool",
+    "expected": "get_stock_availability"
+  },
+  {
+    "id": "gen_tool_get_stock_valuation_0",
+    "prompt": "Please call the ERP tool named get_stock_valuation for investigation case 0",
+    "kind": "tool",
+    "expected": "get_stock_valuation"
+  },
+  {
+    "id": "gen_tool_get_vendor_scorecard_0",
+    "prompt": "Please call the ERP tool named get_vendor_scorecard for investigation case 0",
+    "kind": "tool",
+    "expected": "get_vendor_scorecard"
+  },
+  {
+    "id": "gen_tool_mfg_bottlenecks_0",
+    "prompt": "Please call the ERP tool named mfg_bottlenecks for investigation case 0",
+    "kind": "tool",
+    "expected": "mfg_bottlenecks"
+  },
+  {
+    "id": "gen_tool_mfg_cash_requirement_0",
+    "prompt": "Please call the ERP tool named mfg_cash_requirement for investigation case 0",
+    "kind": "tool",
+    "expected": "mfg_cash_requirement"
+  },
+  {
+    "id": "gen_tool_mfg_cost_at_completion_0",
+    "prompt": "Please call the ERP tool named mfg_cost_at_completion for investigation case 0",
+    "kind": "tool",
+    "expected": "mfg_cost_at_completion"
+  },
+  {
+    "id": "gen_tool_mfg_delivery_forecast_0",
+    "prompt": "Please call the ERP tool named mfg_delivery_forecast for investigation case 0",
+    "kind": "tool",
+    "expected": "mfg_delivery_forecast"
+  },
+  {
+    "id": "gen_tool_mfg_supplier_lateness_0",
+    "prompt": "Please call the ERP tool named mfg_supplier_lateness for investigation case 0",
+    "kind": "tool",
+    "expected": "mfg_supplier_lateness"
+  },
+  {
+    "id": "gen_tool_mgmt_performance_summary_0",
+    "prompt": "Please call the ERP tool named mgmt_performance_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "mgmt_performance_summary"
+  },
+  {
+    "id": "gen_tool_prod_control_floor_board_0",
+    "prompt": "Please call the ERP tool named prod_control_floor_board for investigation case 0",
+    "kind": "tool",
+    "expected": "prod_control_floor_board"
+  },
+  {
+    "id": "gen_tool_search_commercial_0",
+    "prompt": "Please call the ERP tool named search_commercial for investigation case 0",
+    "kind": "tool",
+    "expected": "search_commercial"
+  },
+  {
+    "id": "gen_tool_search_help_articles_0",
+    "prompt": "Please call the ERP tool named search_help_articles for investigation case 0",
+    "kind": "tool",
+    "expected": "search_help_articles"
+  },
+  {
+    "id": "gen_tool_search_inventory_docs_0",
+    "prompt": "Please call the ERP tool named search_inventory_docs for investigation case 0",
+    "kind": "tool",
+    "expected": "search_inventory_docs"
+  },
+  {
+    "id": "gen_tool_search_inventory_shortages_0",
+    "prompt": "Please call the ERP tool named search_inventory_shortages for investigation case 0",
+    "kind": "tool",
+    "expected": "search_inventory_shortages"
+  },
+  {
+    "id": "gen_tool_search_notes_0",
+    "prompt": "Please call the ERP tool named search_notes for investigation case 0",
+    "kind": "tool",
+    "expected": "search_notes"
+  },
+  {
+    "id": "gen_tool_search_production_issues_0",
+    "prompt": "Please call the ERP tool named search_production_issues for investigation case 0",
+    "kind": "tool",
+    "expected": "search_production_issues"
+  },
+  {
+    "id": "gen_tool_search_quotations_0",
+    "prompt": "Please call the ERP tool named search_quotations for investigation case 0",
+    "kind": "tool",
+    "expected": "search_quotations"
+  },
+  {
+    "id": "gen_tool_search_records_0",
+    "prompt": "Please call the ERP tool named search_records for investigation case 0",
+    "kind": "tool",
+    "expected": "search_records"
+  },
+  {
+    "id": "gen_tool_search_repeated_late_vendors_0",
+    "prompt": "Please call the ERP tool named search_repeated_late_vendors for investigation case 0",
+    "kind": "tool",
+    "expected": "search_repeated_late_vendors"
+  },
+  {
+    "id": "gen_tool_search_sales_orders_0",
+    "prompt": "Please call the ERP tool named search_sales_orders for investigation case 0",
+    "kind": "tool",
+    "expected": "search_sales_orders"
+  },
+  {
+    "id": "gen_tool_search_tutorials_0",
+    "prompt": "Please call the ERP tool named search_tutorials for investigation case 0",
+    "kind": "tool",
+    "expected": "search_tutorials"
+  },
+  {
+    "id": "gen_tool_stock_aging_summary_0",
+    "prompt": "Please call the ERP tool named stock_aging_summary for investigation case 0",
+    "kind": "tool",
+    "expected": "stock_aging_summary"
+  },
+  {
+    "id": "gen_tool_suggest_bom_from_similar_style_0",
+    "prompt": "Please call the ERP tool named suggest_bom_from_similar_style for investigation case 0",
+    "kind": "tool",
+    "expected": "suggest_bom_from_similar_style"
+  },
+  {
+    "id": "gen_tool_suggest_items_for_bom_line_0",
+    "prompt": "Please call the ERP tool named suggest_items_for_bom_line for investigation case 0",
+    "kind": "tool",
+    "expected": "suggest_items_for_bom_line"
+  },
+  {
+    "id": "gen_tool_suggest_orders_with_shortage_0",
+    "prompt": "Please call the ERP tool named suggest_orders_with_shortage for investigation case 0",
+    "kind": "tool",
+    "expected": "suggest_orders_with_shortage"
+  },
+  {
+    "id": "gen_tool_suggest_vendor_for_item_0",
+    "prompt": "Please call the ERP tool named suggest_vendor_for_item for investigation case 0",
+    "kind": "tool",
+    "expected": "suggest_vendor_for_item"
+  },
+  {
+    "id": "gen_tool_analyze_structured_metrics_1",
+    "prompt": "Please call the ERP tool named analyze_structured_metrics for investigation case 1",
+    "kind": "tool",
+    "expected": "analyze_structured_metrics"
+  },
+  {
+    "id": "gen_tool_calendar_impact_1",
+    "prompt": "Please call the ERP tool named calendar_impact for investigation case 1",
+    "kind": "tool",
+    "expected": "calendar_impact"
+  },
+  {
+    "id": "gen_tool_calendar_summary_1",
+    "prompt": "Please call the ERP tool named calendar_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "calendar_summary"
+  },
+  {
+    "id": "gen_tool_expand_domain_tools_1",
+    "prompt": "Please call the ERP tool named expand_domain_tools for investigation case 1",
+    "kind": "tool",
+    "expected": "expand_domain_tools"
+  },
+  {
+    "id": "gen_tool_finance_statement_summary_1",
+    "prompt": "Please call the ERP tool named finance_statement_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "finance_statement_summary"
+  },
+  {
+    "id": "gen_tool_get_ar_ap_due_1",
+    "prompt": "Please call the ERP tool named get_ar_ap_due for investigation case 1",
+    "kind": "tool",
+    "expected": "get_ar_ap_due"
+  },
+  {
+    "id": "gen_tool_get_btb_cash_coverage_1",
+    "prompt": "Please call the ERP tool named get_btb_cash_coverage for investigation case 1",
+    "kind": "tool",
+    "expected": "get_btb_cash_coverage"
+  },
+  {
+    "id": "gen_tool_get_budget_vs_actual_1",
+    "prompt": "Please call the ERP tool named get_budget_vs_actual for investigation case 1",
+    "kind": "tool",
+    "expected": "get_budget_vs_actual"
+  },
+  {
+    "id": "gen_tool_get_buyer_ar_scorecard_1",
+    "prompt": "Please call the ERP tool named get_buyer_ar_scorecard for investigation case 1",
+    "kind": "tool",
+    "expected": "get_buyer_ar_scorecard"
+  },
+  {
+    "id": "gen_tool_get_cash_runway_1",
+    "prompt": "Please call the ERP tool named get_cash_runway for investigation case 1",
+    "kind": "tool",
+    "expected": "get_cash_runway"
+  },
+  {
+    "id": "gen_tool_get_commercial_summary_1",
+    "prompt": "Please call the ERP tool named get_commercial_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "get_commercial_summary"
+  },
+  {
+    "id": "gen_tool_get_completion_forecast_1",
+    "prompt": "Please call the ERP tool named get_completion_forecast for investigation case 1",
+    "kind": "tool",
+    "expected": "get_completion_forecast"
+  },
+  {
+    "id": "gen_tool_get_consumption_reconciliation_1",
+    "prompt": "Please call the ERP tool named get_consumption_reconciliation for investigation case 1",
+    "kind": "tool",
+    "expected": "get_consumption_reconciliation"
+  },
+  {
+    "id": "gen_tool_get_dashboard_summary_1",
+    "prompt": "Please call the ERP tool named get_dashboard_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "get_dashboard_summary"
+  },
+  {
+    "id": "gen_tool_get_employee_ops_summary_1",
+    "prompt": "Please call the ERP tool named get_employee_ops_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "get_employee_ops_summary"
+  },
+  {
+    "id": "gen_tool_get_finance_health_score_1",
+    "prompt": "Please call the ERP tool named get_finance_health_score for investigation case 1",
+    "kind": "tool",
+    "expected": "get_finance_health_score"
+  },
+  {
+    "id": "gen_tool_get_financial_summary_1",
+    "prompt": "Please call the ERP tool named get_financial_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "get_financial_summary"
+  },
+  {
+    "id": "gen_tool_get_inventory_doc_summary_1",
+    "prompt": "Please call the ERP tool named get_inventory_doc_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "get_inventory_doc_summary"
+  },
+  {
+    "id": "gen_tool_get_inventory_snapshot_1",
+    "prompt": "Please call the ERP tool named get_inventory_snapshot for investigation case 1",
+    "kind": "tool",
+    "expected": "get_inventory_snapshot"
+  },
+  {
+    "id": "gen_tool_get_lc_discrepancy_1",
+    "prompt": "Please call the ERP tool named get_lc_discrepancy for investigation case 1",
+    "kind": "tool",
+    "expected": "get_lc_discrepancy"
+  },
+  {
+    "id": "gen_tool_get_mfg_capacity_1",
+    "prompt": "Please call the ERP tool named get_mfg_capacity for investigation case 1",
+    "kind": "tool",
+    "expected": "get_mfg_capacity"
+  },
+  {
+    "id": "gen_tool_get_order_risk_1",
+    "prompt": "Please call the ERP tool named get_order_risk for investigation case 1",
+    "kind": "tool",
+    "expected": "get_order_risk"
+  },
+  {
+    "id": "gen_tool_get_order_tna_heatmap_1",
+    "prompt": "Please call the ERP tool named get_order_tna_heatmap for investigation case 1",
+    "kind": "tool",
+    "expected": "get_order_tna_heatmap"
+  },
+  {
+    "id": "gen_tool_get_pending_approvals_1",
+    "prompt": "Please call the ERP tool named get_pending_approvals for investigation case 1",
+    "kind": "tool",
+    "expected": "get_pending_approvals"
+  },
+  {
+    "id": "gen_tool_get_production_summary_1",
+    "prompt": "Please call the ERP tool named get_production_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "get_production_summary"
+  },
+  {
+    "id": "gen_tool_get_quotation_summary_1",
+    "prompt": "Please call the ERP tool named get_quotation_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "get_quotation_summary"
+  },
+  {
+    "id": "gen_tool_get_record_summary_1",
+    "prompt": "Please call the ERP tool named get_record_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "get_record_summary"
+  },
+  {
+    "id": "gen_tool_get_salary_cost_1",
+    "prompt": "Please call the ERP tool named get_salary_cost for investigation case 1",
+    "kind": "tool",
+    "expected": "get_salary_cost"
+  },
+  {
+    "id": "gen_tool_get_start_readiness_1",
+    "prompt": "Please call the ERP tool named get_start_readiness for investigation case 1",
+    "kind": "tool",
+    "expected": "get_start_readiness"
+  },
+  {
+    "id": "gen_tool_get_stock_availability_1",
+    "prompt": "Please call the ERP tool named get_stock_availability for investigation case 1",
+    "kind": "tool",
+    "expected": "get_stock_availability"
+  },
+  {
+    "id": "gen_tool_get_stock_valuation_1",
+    "prompt": "Please call the ERP tool named get_stock_valuation for investigation case 1",
+    "kind": "tool",
+    "expected": "get_stock_valuation"
+  },
+  {
+    "id": "gen_tool_get_vendor_scorecard_1",
+    "prompt": "Please call the ERP tool named get_vendor_scorecard for investigation case 1",
+    "kind": "tool",
+    "expected": "get_vendor_scorecard"
+  },
+  {
+    "id": "gen_tool_mfg_bottlenecks_1",
+    "prompt": "Please call the ERP tool named mfg_bottlenecks for investigation case 1",
+    "kind": "tool",
+    "expected": "mfg_bottlenecks"
+  },
+  {
+    "id": "gen_tool_mfg_cash_requirement_1",
+    "prompt": "Please call the ERP tool named mfg_cash_requirement for investigation case 1",
+    "kind": "tool",
+    "expected": "mfg_cash_requirement"
+  },
+  {
+    "id": "gen_tool_mfg_cost_at_completion_1",
+    "prompt": "Please call the ERP tool named mfg_cost_at_completion for investigation case 1",
+    "kind": "tool",
+    "expected": "mfg_cost_at_completion"
+  },
+  {
+    "id": "gen_tool_mfg_delivery_forecast_1",
+    "prompt": "Please call the ERP tool named mfg_delivery_forecast for investigation case 1",
+    "kind": "tool",
+    "expected": "mfg_delivery_forecast"
+  },
+  {
+    "id": "gen_tool_mfg_supplier_lateness_1",
+    "prompt": "Please call the ERP tool named mfg_supplier_lateness for investigation case 1",
+    "kind": "tool",
+    "expected": "mfg_supplier_lateness"
+  },
+  {
+    "id": "gen_tool_mgmt_performance_summary_1",
+    "prompt": "Please call the ERP tool named mgmt_performance_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "mgmt_performance_summary"
+  },
+  {
+    "id": "gen_tool_prod_control_floor_board_1",
+    "prompt": "Please call the ERP tool named prod_control_floor_board for investigation case 1",
+    "kind": "tool",
+    "expected": "prod_control_floor_board"
+  },
+  {
+    "id": "gen_tool_search_commercial_1",
+    "prompt": "Please call the ERP tool named search_commercial for investigation case 1",
+    "kind": "tool",
+    "expected": "search_commercial"
+  },
+  {
+    "id": "gen_tool_search_help_articles_1",
+    "prompt": "Please call the ERP tool named search_help_articles for investigation case 1",
+    "kind": "tool",
+    "expected": "search_help_articles"
+  },
+  {
+    "id": "gen_tool_search_inventory_docs_1",
+    "prompt": "Please call the ERP tool named search_inventory_docs for investigation case 1",
+    "kind": "tool",
+    "expected": "search_inventory_docs"
+  },
+  {
+    "id": "gen_tool_search_inventory_shortages_1",
+    "prompt": "Please call the ERP tool named search_inventory_shortages for investigation case 1",
+    "kind": "tool",
+    "expected": "search_inventory_shortages"
+  },
+  {
+    "id": "gen_tool_search_notes_1",
+    "prompt": "Please call the ERP tool named search_notes for investigation case 1",
+    "kind": "tool",
+    "expected": "search_notes"
+  },
+  {
+    "id": "gen_tool_search_production_issues_1",
+    "prompt": "Please call the ERP tool named search_production_issues for investigation case 1",
+    "kind": "tool",
+    "expected": "search_production_issues"
+  },
+  {
+    "id": "gen_tool_search_quotations_1",
+    "prompt": "Please call the ERP tool named search_quotations for investigation case 1",
+    "kind": "tool",
+    "expected": "search_quotations"
+  },
+  {
+    "id": "gen_tool_search_records_1",
+    "prompt": "Please call the ERP tool named search_records for investigation case 1",
+    "kind": "tool",
+    "expected": "search_records"
+  },
+  {
+    "id": "gen_tool_search_repeated_late_vendors_1",
+    "prompt": "Please call the ERP tool named search_repeated_late_vendors for investigation case 1",
+    "kind": "tool",
+    "expected": "search_repeated_late_vendors"
+  },
+  {
+    "id": "gen_tool_search_sales_orders_1",
+    "prompt": "Please call the ERP tool named search_sales_orders for investigation case 1",
+    "kind": "tool",
+    "expected": "search_sales_orders"
+  },
+  {
+    "id": "gen_tool_search_tutorials_1",
+    "prompt": "Please call the ERP tool named search_tutorials for investigation case 1",
+    "kind": "tool",
+    "expected": "search_tutorials"
+  },
+  {
+    "id": "gen_tool_stock_aging_summary_1",
+    "prompt": "Please call the ERP tool named stock_aging_summary for investigation case 1",
+    "kind": "tool",
+    "expected": "stock_aging_summary"
+  },
+  {
+    "id": "gen_tool_suggest_bom_from_similar_style_1",
+    "prompt": "Please call the ERP tool named suggest_bom_from_similar_style for investigation case 1",
+    "kind": "tool",
+    "expected": "suggest_bom_from_similar_style"
+  },
+  {
+    "id": "gen_tool_suggest_items_for_bom_line_1",
+    "prompt": "Please call the ERP tool named suggest_items_for_bom_line for investigation case 1",
+    "kind": "tool",
+    "expected": "suggest_items_for_bom_line"
+  },
+  {
+    "id": "gen_tool_suggest_orders_with_shortage_1",
+    "prompt": "Please call the ERP tool named suggest_orders_with_shortage for investigation case 1",
+    "kind": "tool",
+    "expected": "suggest_orders_with_shortage"
+  },
+  {
+    "id": "gen_tool_suggest_vendor_for_item_1",
+    "prompt": "Please call the ERP tool named suggest_vendor_for_item for investigation case 1",
+    "kind": "tool",
+    "expected": "suggest_vendor_for_item"
+  },
+  {
+    "id": "gen_tool_analyze_structured_metrics_2",
+    "prompt": "Please call the ERP tool named analyze_structured_metrics for investigation case 2",
+    "kind": "tool",
+    "expected": "analyze_structured_metrics"
+  },
+  {
+    "id": "gen_tool_calendar_impact_2",
+    "prompt": "Please call the ERP tool named calendar_impact for investigation case 2",
+    "kind": "tool",
+    "expected": "calendar_impact"
+  },
+  {
+    "id": "gen_tool_calendar_summary_2",
+    "prompt": "Please call the ERP tool named calendar_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "calendar_summary"
+  },
+  {
+    "id": "gen_tool_expand_domain_tools_2",
+    "prompt": "Please call the ERP tool named expand_domain_tools for investigation case 2",
+    "kind": "tool",
+    "expected": "expand_domain_tools"
+  },
+  {
+    "id": "gen_tool_finance_statement_summary_2",
+    "prompt": "Please call the ERP tool named finance_statement_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "finance_statement_summary"
+  },
+  {
+    "id": "gen_tool_get_ar_ap_due_2",
+    "prompt": "Please call the ERP tool named get_ar_ap_due for investigation case 2",
+    "kind": "tool",
+    "expected": "get_ar_ap_due"
+  },
+  {
+    "id": "gen_tool_get_btb_cash_coverage_2",
+    "prompt": "Please call the ERP tool named get_btb_cash_coverage for investigation case 2",
+    "kind": "tool",
+    "expected": "get_btb_cash_coverage"
+  },
+  {
+    "id": "gen_tool_get_budget_vs_actual_2",
+    "prompt": "Please call the ERP tool named get_budget_vs_actual for investigation case 2",
+    "kind": "tool",
+    "expected": "get_budget_vs_actual"
+  },
+  {
+    "id": "gen_tool_get_buyer_ar_scorecard_2",
+    "prompt": "Please call the ERP tool named get_buyer_ar_scorecard for investigation case 2",
+    "kind": "tool",
+    "expected": "get_buyer_ar_scorecard"
+  },
+  {
+    "id": "gen_tool_get_cash_runway_2",
+    "prompt": "Please call the ERP tool named get_cash_runway for investigation case 2",
+    "kind": "tool",
+    "expected": "get_cash_runway"
+  },
+  {
+    "id": "gen_tool_get_commercial_summary_2",
+    "prompt": "Please call the ERP tool named get_commercial_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "get_commercial_summary"
+  },
+  {
+    "id": "gen_tool_get_completion_forecast_2",
+    "prompt": "Please call the ERP tool named get_completion_forecast for investigation case 2",
+    "kind": "tool",
+    "expected": "get_completion_forecast"
+  },
+  {
+    "id": "gen_tool_get_consumption_reconciliation_2",
+    "prompt": "Please call the ERP tool named get_consumption_reconciliation for investigation case 2",
+    "kind": "tool",
+    "expected": "get_consumption_reconciliation"
+  },
+  {
+    "id": "gen_tool_get_dashboard_summary_2",
+    "prompt": "Please call the ERP tool named get_dashboard_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "get_dashboard_summary"
+  },
+  {
+    "id": "gen_tool_get_employee_ops_summary_2",
+    "prompt": "Please call the ERP tool named get_employee_ops_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "get_employee_ops_summary"
+  },
+  {
+    "id": "gen_tool_get_finance_health_score_2",
+    "prompt": "Please call the ERP tool named get_finance_health_score for investigation case 2",
+    "kind": "tool",
+    "expected": "get_finance_health_score"
+  },
+  {
+    "id": "gen_tool_get_financial_summary_2",
+    "prompt": "Please call the ERP tool named get_financial_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "get_financial_summary"
+  },
+  {
+    "id": "gen_tool_get_inventory_doc_summary_2",
+    "prompt": "Please call the ERP tool named get_inventory_doc_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "get_inventory_doc_summary"
+  },
+  {
+    "id": "gen_tool_get_inventory_snapshot_2",
+    "prompt": "Please call the ERP tool named get_inventory_snapshot for investigation case 2",
+    "kind": "tool",
+    "expected": "get_inventory_snapshot"
+  },
+  {
+    "id": "gen_tool_get_lc_discrepancy_2",
+    "prompt": "Please call the ERP tool named get_lc_discrepancy for investigation case 2",
+    "kind": "tool",
+    "expected": "get_lc_discrepancy"
+  },
+  {
+    "id": "gen_tool_get_mfg_capacity_2",
+    "prompt": "Please call the ERP tool named get_mfg_capacity for investigation case 2",
+    "kind": "tool",
+    "expected": "get_mfg_capacity"
+  },
+  {
+    "id": "gen_tool_get_order_risk_2",
+    "prompt": "Please call the ERP tool named get_order_risk for investigation case 2",
+    "kind": "tool",
+    "expected": "get_order_risk"
+  },
+  {
+    "id": "gen_tool_get_order_tna_heatmap_2",
+    "prompt": "Please call the ERP tool named get_order_tna_heatmap for investigation case 2",
+    "kind": "tool",
+    "expected": "get_order_tna_heatmap"
+  },
+  {
+    "id": "gen_tool_get_pending_approvals_2",
+    "prompt": "Please call the ERP tool named get_pending_approvals for investigation case 2",
+    "kind": "tool",
+    "expected": "get_pending_approvals"
+  },
+  {
+    "id": "gen_tool_get_production_summary_2",
+    "prompt": "Please call the ERP tool named get_production_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "get_production_summary"
+  },
+  {
+    "id": "gen_tool_get_quotation_summary_2",
+    "prompt": "Please call the ERP tool named get_quotation_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "get_quotation_summary"
+  },
+  {
+    "id": "gen_tool_get_record_summary_2",
+    "prompt": "Please call the ERP tool named get_record_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "get_record_summary"
+  },
+  {
+    "id": "gen_tool_get_salary_cost_2",
+    "prompt": "Please call the ERP tool named get_salary_cost for investigation case 2",
+    "kind": "tool",
+    "expected": "get_salary_cost"
+  },
+  {
+    "id": "gen_tool_get_start_readiness_2",
+    "prompt": "Please call the ERP tool named get_start_readiness for investigation case 2",
+    "kind": "tool",
+    "expected": "get_start_readiness"
+  },
+  {
+    "id": "gen_tool_get_stock_availability_2",
+    "prompt": "Please call the ERP tool named get_stock_availability for investigation case 2",
+    "kind": "tool",
+    "expected": "get_stock_availability"
+  },
+  {
+    "id": "gen_tool_get_stock_valuation_2",
+    "prompt": "Please call the ERP tool named get_stock_valuation for investigation case 2",
+    "kind": "tool",
+    "expected": "get_stock_valuation"
+  },
+  {
+    "id": "gen_tool_get_vendor_scorecard_2",
+    "prompt": "Please call the ERP tool named get_vendor_scorecard for investigation case 2",
+    "kind": "tool",
+    "expected": "get_vendor_scorecard"
+  },
+  {
+    "id": "gen_tool_mfg_bottlenecks_2",
+    "prompt": "Please call the ERP tool named mfg_bottlenecks for investigation case 2",
+    "kind": "tool",
+    "expected": "mfg_bottlenecks"
+  },
+  {
+    "id": "gen_tool_mfg_cash_requirement_2",
+    "prompt": "Please call the ERP tool named mfg_cash_requirement for investigation case 2",
+    "kind": "tool",
+    "expected": "mfg_cash_requirement"
+  },
+  {
+    "id": "gen_tool_mfg_cost_at_completion_2",
+    "prompt": "Please call the ERP tool named mfg_cost_at_completion for investigation case 2",
+    "kind": "tool",
+    "expected": "mfg_cost_at_completion"
+  },
+  {
+    "id": "gen_tool_mfg_delivery_forecast_2",
+    "prompt": "Please call the ERP tool named mfg_delivery_forecast for investigation case 2",
+    "kind": "tool",
+    "expected": "mfg_delivery_forecast"
+  },
+  {
+    "id": "gen_tool_mfg_supplier_lateness_2",
+    "prompt": "Please call the ERP tool named mfg_supplier_lateness for investigation case 2",
+    "kind": "tool",
+    "expected": "mfg_supplier_lateness"
+  },
+  {
+    "id": "gen_tool_mgmt_performance_summary_2",
+    "prompt": "Please call the ERP tool named mgmt_performance_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "mgmt_performance_summary"
+  },
+  {
+    "id": "gen_tool_prod_control_floor_board_2",
+    "prompt": "Please call the ERP tool named prod_control_floor_board for investigation case 2",
+    "kind": "tool",
+    "expected": "prod_control_floor_board"
+  },
+  {
+    "id": "gen_tool_search_commercial_2",
+    "prompt": "Please call the ERP tool named search_commercial for investigation case 2",
+    "kind": "tool",
+    "expected": "search_commercial"
+  },
+  {
+    "id": "gen_tool_search_help_articles_2",
+    "prompt": "Please call the ERP tool named search_help_articles for investigation case 2",
+    "kind": "tool",
+    "expected": "search_help_articles"
+  },
+  {
+    "id": "gen_tool_search_inventory_docs_2",
+    "prompt": "Please call the ERP tool named search_inventory_docs for investigation case 2",
+    "kind": "tool",
+    "expected": "search_inventory_docs"
+  },
+  {
+    "id": "gen_tool_search_inventory_shortages_2",
+    "prompt": "Please call the ERP tool named search_inventory_shortages for investigation case 2",
+    "kind": "tool",
+    "expected": "search_inventory_shortages"
+  },
+  {
+    "id": "gen_tool_search_notes_2",
+    "prompt": "Please call the ERP tool named search_notes for investigation case 2",
+    "kind": "tool",
+    "expected": "search_notes"
+  },
+  {
+    "id": "gen_tool_search_production_issues_2",
+    "prompt": "Please call the ERP tool named search_production_issues for investigation case 2",
+    "kind": "tool",
+    "expected": "search_production_issues"
+  },
+  {
+    "id": "gen_tool_search_quotations_2",
+    "prompt": "Please call the ERP tool named search_quotations for investigation case 2",
+    "kind": "tool",
+    "expected": "search_quotations"
+  },
+  {
+    "id": "gen_tool_search_records_2",
+    "prompt": "Please call the ERP tool named search_records for investigation case 2",
+    "kind": "tool",
+    "expected": "search_records"
+  },
+  {
+    "id": "gen_tool_search_repeated_late_vendors_2",
+    "prompt": "Please call the ERP tool named search_repeated_late_vendors for investigation case 2",
+    "kind": "tool",
+    "expected": "search_repeated_late_vendors"
+  },
+  {
+    "id": "gen_tool_search_sales_orders_2",
+    "prompt": "Please call the ERP tool named search_sales_orders for investigation case 2",
+    "kind": "tool",
+    "expected": "search_sales_orders"
+  },
+  {
+    "id": "gen_tool_search_tutorials_2",
+    "prompt": "Please call the ERP tool named search_tutorials for investigation case 2",
+    "kind": "tool",
+    "expected": "search_tutorials"
+  },
+  {
+    "id": "gen_tool_stock_aging_summary_2",
+    "prompt": "Please call the ERP tool named stock_aging_summary for investigation case 2",
+    "kind": "tool",
+    "expected": "stock_aging_summary"
+  },
+  {
+    "id": "gen_tool_suggest_bom_from_similar_style_2",
+    "prompt": "Please call the ERP tool named suggest_bom_from_similar_style for investigation case 2",
+    "kind": "tool",
+    "expected": "suggest_bom_from_similar_style"
+  },
+  {
+    "id": "gen_tool_suggest_items_for_bom_line_2",
+    "prompt": "Please call the ERP tool named suggest_items_for_bom_line for investigation case 2",
+    "kind": "tool",
+    "expected": "suggest_items_for_bom_line"
+  },
+  {
+    "id": "gen_tool_suggest_orders_with_shortage_2",
+    "prompt": "Please call the ERP tool named suggest_orders_with_shortage for investigation case 2",
+    "kind": "tool",
+    "expected": "suggest_orders_with_shortage"
+  },
+  {
+    "id": "gen_tool_suggest_vendor_for_item_2",
+    "prompt": "Please call the ERP tool named suggest_vendor_for_item for investigation case 2",
+    "kind": "tool",
+    "expected": "suggest_vendor_for_item"
+  },
+  {
+    "id": "gen_tool_analyze_structured_metrics_3",
+    "prompt": "Please call the ERP tool named analyze_structured_metrics for investigation case 3",
+    "kind": "tool",
+    "expected": "analyze_structured_metrics"
+  },
+  {
+    "id": "gen_tool_calendar_impact_3",
+    "prompt": "Please call the ERP tool named calendar_impact for investigation case 3",
+    "kind": "tool",
+    "expected": "calendar_impact"
+  },
+  {
+    "id": "gen_tool_calendar_summary_3",
+    "prompt": "Please call the ERP tool named calendar_summary for investigation case 3",
+    "kind": "tool",
+    "expected": "calendar_summary"
+  },
+  {
+    "id": "gen_tool_expand_domain_tools_3",
+    "prompt": "Please call the ERP tool named expand_domain_tools for investigation case 3",
+    "kind": "tool",
+    "expected": "expand_domain_tools"
+  },
+  {
+    "id": "gen_tool_finance_statement_summary_3",
+    "prompt": "Please call the ERP tool named finance_statement_summary for investigation case 3",
+    "kind": "tool",
+    "expected": "finance_statement_summary"
+  },
+  {
+    "id": "gen_tool_get_ar_ap_due_3",
+    "prompt": "Please call the ERP tool named get_ar_ap_due for investigation case 3",
+    "kind": "tool",
+    "expected": "get_ar_ap_due"
+  },
+  {
+    "id": "gen_tool_get_btb_cash_coverage_3",
+    "prompt": "Please call the ERP tool named get_btb_cash_coverage for investigation case 3",
+    "kind": "tool",
+    "expected": "get_btb_cash_coverage"
+  },
+  {
+    "id": "gen_tool_get_budget_vs_actual_3",
+    "prompt": "Please call the ERP tool named get_budget_vs_actual for investigation case 3",
+    "kind": "tool",
+    "expected": "get_budget_vs_actual"
+  },
+  {
+    "id": "gen_tool_get_buyer_ar_scorecard_3",
+    "prompt": "Please call the ERP tool named get_buyer_ar_scorecard for investigation case 3",
+    "kind": "tool",
+    "expected": "get_buyer_ar_scorecard"
+  },
+  {
+    "id": "gen_tool_get_cash_runway_3",
+    "prompt": "Please call the ERP tool named get_cash_runway for investigation case 3",
+    "kind": "tool",
+    "expected": "get_cash_runway"
+  },
+  {
+    "id": "gen_tool_get_commercial_summary_3",
+    "prompt": "Please call the ERP tool named get_commercial_summary for investigation case 3",
+    "kind": "tool",
+    "expected": "get_commercial_summary"
+  },
+  {
+    "id": "gen_tool_get_completion_forecast_3",
+    "prompt": "Please call the ERP tool named get_completion_forecast for investigation case 3",
+    "kind": "tool",
+    "expected": "get_completion_forecast"
+  },
+  {
+    "id": "gen_tool_get_consumption_reconciliation_3",
+    "prompt": "Please call the ERP tool named get_consumption_reconciliation for investigation case 3",
+    "kind": "tool",
+    "expected": "get_consumption_reconciliation"
+  },
+  {
+    "id": "gen_tool_get_dashboard_summary_3",
+    "prompt": "Please call the ERP tool named get_dashboard_summary for investigation case 3",
+    "kind": "tool",
+    "expected": "get_dashboard_summary"
+  },
+  {
+    "id": "gen_tool_get_employee_ops_summary_3",
+    "prompt": "Please call the ERP tool named get_employee_ops_summary for investigation case 3",
+    "kind": "tool",
+    "expected": "get_employee_ops_summary"
+  },
+  {
+    "id": "gen_tool_get_finance_health_score_3",
+    "prompt": "Please call the ERP tool named get_finance_health_score for investigation case 3",
+    "kind": "tool",
+    "expected": "get_finance_health_score"
+  },
+  {
+    "id": "gen_tool_get_financial_summary_3",
+    "prompt": "Please call the ERP tool named get_financial_summary for investigation case 3",
+    "kind": "tool",
+    "expected": "get_financial_summary"
+  },
+  {
+    "id": "gen_tool_get_inventory_doc_summary_3",
+    "prompt": "Please call the ERP tool named get_inventory_doc_summary for investigation case 3",
+    "kind": "tool",
+    "expected": "get_inventory_doc_summary"
+  },
+  {
+    "id": "gen_tool_get_inventory_snapshot_3",
+    "prompt": "Please call the ERP tool named get_inventory_snapshot for investigation case 3",
+    "kind": "tool",
+    "expected": "get_inventory_snapshot"
+  },
+  {
+    "id": "gen_tool_get_lc_discrepancy_3",
+    "prompt": "Please call the ERP tool named get_lc_discrepancy for investigation case 3",
+    "kind": "tool",
+    "expected": "get_lc_discrepancy"
+  },
+  {
+    "id": "gen_tool_get_mfg_capacity_3",
+    "prompt": "Please call the ERP tool named get_mfg_capacity for investigation case 3",
+    "kind": "tool",
+    "expected": "get_mfg_capacity"
+  },
+  {
+    "id": "gen_tool_get_order_risk_3",
+    "prompt": "Please call the ERP tool named get_order_risk for investigation case 3",
+    "kind": "tool",
+    "expected": "get_order_risk"
+  },
+  {
+    "id": "gen_tool_get_order_tna_heatmap_3",
+    "prompt": "Please call the ERP tool named get_order_tna_heatmap for investigation case 3",
+    "kind": "tool",
+    "expected": "get_order_tna_heatmap"
+  }
+]

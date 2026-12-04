@@ -6,9 +6,9 @@ services:
     restart: always
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
-    # Memory tuning for a small VPS shared with Ollama + API + Celery. Override any value in the
-    # server .env (e.g. PG_SHARED_BUFFERS=1GB on a 8 GB host). Changing these needs a Postgres
-    # restart (brief downtime). pg_stat_statements also needs a one-time
+    # Memory tuning. Defaults stay conservative for small hosts; production CCX33 overrides via
+    # server .env (e.g. PG_SHARED_BUFFERS=2GB). Changing these needs a Postgres restart (brief
+    # downtime). pg_stat_statements also needs a one-time
     # `CREATE EXTENSION IF NOT EXISTS pg_stat_statements;` (see docs/DEPLOYMENT_PROCESS.md).
     # idle_in_transaction_session_timeout stays 0 (off): background jobs hold an advisory-lock
     # connection idle inside a transaction for the whole job (app/common/background_lock.py).
@@ -41,16 +41,30 @@ services:
     restart: always
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
+    # Cap broker/cache RAM; keep noeviction so Celery fails loudly instead of dropping keys.
+    command: >
+      redis-server
+      --maxmemory ${REDIS_MAXMEMORY:-768mb}
+      --maxmemory-policy ${REDIS_MAXMEMORY_POLICY:-noeviction}
+      --save 3600 1
+      --save 300 100
+      --save 60 10000
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
       timeout: 3s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: ${REDIS_MEMORY_LIMIT:-1g}
 
   ollama:
-    # Pin a tested version in the server .env (e.g. OLLAMA_IMAGE_TAG=0.12.6) so restarts never pull a surprise upgrade.
+    # Pin a tested version in the server .env (e.g. OLLAMA_IMAGE_TAG=0.40.18) so restarts never pull a surprise upgrade.
     image: ollama/ollama:${OLLAMA_IMAGE_TAG:-latest}
     restart: always
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     volumes:
       - ollama_data:/root/.ollama
     expose:
@@ -61,10 +75,16 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: ${OLLAMA_MEMORY_LIMIT:-4g}
 
   ollama-init:
     image: ollama/ollama:${OLLAMA_IMAGE_TAG:-latest}
     restart: "no"
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     depends_on:
       ollama:
         condition: service_healthy
@@ -77,6 +97,8 @@ services:
   backend:
     image: ${BACKEND_IMAGE:-your-dockerhub-user/p7erp-backend:latest}
     restart: always
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     environment: &backend_env
       APP_ENV: ${APP_ENV:-production}
       APP_VERSION: ${APP_VERSION:-dev}
@@ -106,7 +128,7 @@ services:
       GEMINI_ENABLED: ${GEMINI_ENABLED:-false}
       OPENROUTER_ENABLED: ${OPENROUTER_ENABLED:-true}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-google/gemma-4-31b-it:free}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-google/gemini-3.8-flash}
       OPENROUTER_TIER1_PREFERRED: ${OPENROUTER_TIER1_PREFERRED:-true}
       OPENROUTER_TENANT_TEXT_ENABLED: ${OPENROUTER_TENANT_TEXT_ENABLED:-true}
       # AI chat agent mode (tenant flag ai_agent_mode_enabled). Empty model = OPENROUTER_MODEL; ":free" models are skipped.
@@ -190,8 +212,8 @@ services:
       - "${BACKEND_BIND_ADDR:-0.0.0.0}:8000:8000"
     volumes:
       - backend_media:/app/media
-    # Fewer workers than CPU count to leave headroom for Ollama on shared low-spec hosts.
-    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2"
+    # Override UVICORN_WORKERS in server .env on larger hosts (CCX33: 3–4). Keep headroom for PG/Redis/Celery.
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers ${UVICORN_WORKERS:-2}"
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:8000/health')\""]
       interval: 10s
@@ -201,14 +223,15 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "2.0"
-          memory: 2048M
+          cpus: "${BACKEND_CPUS:-2.0}"
+          memory: ${BACKEND_MEMORY_LIMIT:-2048M}
       update_config:
         order: start-first
         failure_action: rollback
         delay: 10s
+      # Must be "any" (not on-failure): Compose applies this and clean reboot exits are 0.
       restart_policy:
-        condition: on-failure
+        condition: any
 
   # Celery worker + beat (scheduled GST/stock/MIS jobs). Beat must stay at 1 replica.
   # Both wait for backend healthy: backend runs `alembic upgrade head` before uvicorn, so tasks
@@ -216,6 +239,8 @@ services:
   worker:
     image: ${BACKEND_IMAGE:-your-dockerhub-user/p7erp-backend:latest}
     restart: always
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     environment:
       <<: *backend_env
       # Each Celery child process has its own pool: CELERY_CONCURRENCY x (2 + 3) = 10 max by default.
@@ -234,14 +259,16 @@ services:
     deploy:
       resources:
         limits:
-          cpus: "1.0"
-          memory: 1024M
+          cpus: "${WORKER_CPUS:-1.0}"
+          memory: ${WORKER_MEMORY_LIMIT:-1024M}
       restart_policy:
-        condition: on-failure
+        condition: any
 
   beat:
     image: ${BACKEND_IMAGE:-your-dockerhub-user/p7erp-backend:latest}
     restart: always
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     environment:
       <<: *backend_env
       # Beat only schedules; it never runs tasks.
@@ -263,13 +290,15 @@ services:
       resources:
         limits:
           cpus: "0.5"
-          memory: 256M
+          memory: ${BEAT_MEMORY_LIMIT:-512M}
       restart_policy:
-        condition: on-failure
+        condition: any
 
   frontend:
     image: ${FRONTEND_IMAGE:-your-dockerhub-user/p7erp-frontend:latest}
     restart: always
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     # Wait until /health succeeds; otherwise nginx proxies to a backend that is still
     # running migrations or not listening yet → 502 on /api/* in the browser.
     depends_on:
@@ -289,13 +318,15 @@ services:
         failure_action: rollback
         delay: 10s
       restart_policy:
-        condition: on-failure
+        condition: any
 
   # Platform Admin UI (platform.prime7erp.com). Host Nginx proxies 443 → 127.0.0.1:5174.
   # Keep this internal port; never map host 80/443 from the container.
   frontend-admin:
     image: ${FRONTEND_ADMIN_IMAGE:-your-dockerhub-user/p7erp-frontend-admin:latest}
     restart: always
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     depends_on:
       backend:
         condition: service_healthy
@@ -313,18 +344,21 @@ services:
         failure_action: rollback
         delay: 10s
       restart_policy:
-        condition: on-failure
+        condition: any
 
   watchtower:
     image: containrrr/watchtower
     container_name: watchtower
     restart: always
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - /home/primeadmin/.docker/config.json:/config.json
     # Label filtering on: only containers labelled com.centurylinklabs.watchtower.enable=true are
     # auto-updated (none are), so app images change only through the manual deploy script.
     # WATCHTOWER_LABEL_ENABLE=false restores the old "update every unlabelled container" behaviour.
+    # Keep LABEL_ENABLE=true always in production. App/Ollama containers also carry enable=false.
     environment:
       - WATCHTOWER_CLEANUP=true
       - WATCHTOWER_POLL_INTERVAL=300

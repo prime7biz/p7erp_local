@@ -85,6 +85,38 @@ describe("AiChatThread agent answers", () => {
     expect(screen.getByTestId("ai-agent-fallback").textContent).toMatch(/simpler answer/i);
   });
 
+  it("renders Instant Answer KPI blocks and zero-token note", () => {
+    renderThread([
+      message(6, "There are 3 open sales order(s).", {
+        mode: "instant_metric",
+        metric: { metric_id: "open_orders", provenance: "Actual", latency_ms: 12 },
+        ui_blocks: [
+          {
+            type: "kpi_strip",
+            provenance: "Actual",
+            items: [{ label: "Open orders", value: "3", unit: "count" }],
+          },
+          {
+            type: "sources",
+            items: [
+              { label: "Orders", href: "/app/orders" },
+              { label: "Bad", href: "https://evil.example" },
+            ],
+          },
+        ],
+        tool_results: [
+          { tool_name: "metric_open_orders", status: "SUCCESS", summary: "ok", source_area: "orders", data: {} },
+        ],
+      }),
+    ]);
+    expect(screen.getByTestId("ai-ui-blocks")).toBeTruthy();
+    expect(screen.getByTestId("ai-ui-kpi").textContent).toMatch(/Open orders/);
+    expect(screen.getByTestId("ai-instant-metric").textContent).toMatch(/0 tokens/);
+    expect(screen.getByRole("link", { name: "Orders" }).getAttribute("href")).toBe("/app/orders");
+    expect(screen.queryByRole("link", { name: "Bad" })).toBeNull();
+    expect(screen.getByTestId("ai-agent-checked").textContent).toMatch(/Open orders/);
+  });
+
   it("renders suggestion chips with internal links only", () => {
     renderThread([
       message(5, "Try this next", {

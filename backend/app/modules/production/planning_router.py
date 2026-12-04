@@ -650,13 +650,23 @@ async def get_ai_planning_settings(
     _ensure(user, tenant)
     if not await _is_planning_admin(user, db):
         raise HTTPException(status.HTTP_403_FORBIDDEN, detail="Admin only")
+    from app.modules.ai_tool.llm_provider.openrouter_provider import (
+        is_tenant_text_ai_configured,
+        openrouter_is_configured,
+    )
+
     gs = get_settings()
     tcfg = await _tenant_ai_config(db, tenant.id)
-    eff_enabled = gs.gemini_enabled
-    eff_model = gs.gemini_model
+    eff_enabled = is_tenant_text_ai_configured()
+    if openrouter_is_configured() and getattr(gs, "openrouter_tenant_text_enabled", False):
+        eff_model = gs.openrouter_model or gs.gemini_model
+    else:
+        eff_model = gs.gemini_model
     if tcfg:
         if "enabled" in tcfg:
-            eff_enabled = bool(tcfg["enabled"])
+            eff_enabled = bool(tcfg["enabled"]) and (
+                is_tenant_text_ai_configured() or gs.gemini_enabled
+            )
         if tcfg.get("model"):
             eff_model = str(tcfg["model"])
     return AiPlanningSettingsResponse(
@@ -685,12 +695,22 @@ async def put_ai_planning_settings(
     s.ai_provider_config = cfg or None
     await db.commit()
     await db.refresh(s)
+    from app.modules.ai_tool.llm_provider.openrouter_provider import (
+        is_tenant_text_ai_configured,
+        openrouter_is_configured,
+    )
+
     gs = get_settings()
-    eff_enabled = gs.gemini_enabled
-    eff_model = gs.gemini_model
+    eff_enabled = is_tenant_text_ai_configured()
+    if openrouter_is_configured() and getattr(gs, "openrouter_tenant_text_enabled", False):
+        eff_model = gs.openrouter_model or gs.gemini_model
+    else:
+        eff_model = gs.gemini_model
     if cfg:
         if "enabled" in cfg:
-            eff_enabled = bool(cfg["enabled"])
+            eff_enabled = bool(cfg["enabled"]) and (
+                is_tenant_text_ai_configured() or gs.gemini_enabled
+            )
         if cfg.get("model"):
             eff_model = str(cfg["model"])
     return AiPlanningSettingsResponse(

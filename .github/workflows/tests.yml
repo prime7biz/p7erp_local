@@ -80,6 +80,22 @@ jobs:
           pip install pylint
           find . -name "*.py" -type f | grep -v __pycache__ | head -20 | xargs pylint --disable=all --enable=E,F || true
 
+      - name: AI benchmark gate
+        # Enterprise AI Phase 6: fast, no live LLM. Fails the job before the long full run when a
+        # catalog / metric-registry benchmark case regresses.
+        working-directory: backend
+        env:
+          DATABASE_URL: postgresql://test:test@localhost:5432/test
+          REDIS_URL: redis://localhost:6379/0
+          JWT_SECRET: test-secret-key
+          GEMINI_ENABLED: "false"
+          OPENROUTER_ENABLED: "false"
+          OPENROUTER_API_KEY: ""
+          OLLAMA_ENABLED: "false"
+          VLLM_ENABLED: "false"
+        run: |
+          pytest tests/ai/benchmark -q
+
       - name: Run tests
         working-directory: backend
         env:

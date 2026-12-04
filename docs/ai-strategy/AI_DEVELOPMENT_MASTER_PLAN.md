@@ -1,7 +1,8 @@
 # Prime7 ERP - AI Development Master Plan
 
-**Date:** 2026-11-04
-**Status:** Investigation complete. Roadmap awaiting review and approval. **No implementation has started.**
+**Date:** 2026-11-04 (Enterprise AI Phase Zero revised 2026-12-04; model pin updated after OpenRouter smoke)  
+**Status:** Release 1 implementation in progress.  
+**Approved primary model (docs):** `google/gemini-3.8-flash` via OpenRouter (`google/gemini-2.5-flash-lite` optional secondary). **Retired:** `google/gemini-2.5-flash` (OpenRouter 404 since 2026-12-01).  
 **Detailed documents:** [`docs/ai-strategy/`](./)
 
 ---
@@ -9,6 +10,16 @@
 ## 1. Purpose
 
 This master plan summarises a full investigation of Prime7's AI features and proposes how to make the ERP proactive and intelligent for garment manufacturers and buying houses, without adding cost or complexity it does not need. Every claim about the current system is backed by repository paths in the detailed documents. Items that need a running system to confirm are marked "Runtime-verify" there.
+
+### 2026-12 Enterprise Virtual Intelligence — Revised Phase Zero Package (Current Baseline)
+
+| Document | What it answers |
+|---|---|
+| [11 Enterprise AI audit + Hetzner capacity (2026-12)](./11-enterprise-ai-audit-2026-12.md) | Code audit, root causes, reuse-vs-build, live 4-vCPU/7.6 GiB capacity snapshot, baseline metrics to capture |
+| [12 Enterprise AI architecture (revised)](./12-enterprise-ai-architecture.md) | Universal assistant vision, Gemini 3.8 Flash primary, 100% ERP figure parity, spec-validated cache + durable invalidation, AnalyticalQuerySpec, domain discovery, decision lifecycle, 7-class provenance, OpenRouter privacy |
+| [13 Roadmap, Release 1 & benchmark (revised)](./13-enterprise-ai-roadmap.md) | Focused 13-item Release 1, billing vs technical safeguards, honest p50/p95/p99 targets, expanded 300+ benchmark, rollback |
+
+### Earlier 2026-11 Strategy Reference Set
 
 | Document | What it answers |
 |---|---|
@@ -56,12 +67,13 @@ This master plan summarises a full investigation of Prime7's AI features and pro
 
 ## 3. Guiding principles
 
-1. **Numbers from code, words from models.** No forecast, balance, cost or payroll figure is ever produced by a language model.
-2. **Extend, do not rebuild.** Reuse the alert engine, costing variance, MRP, exposure, party ledger and existing AI tables.
-3. **Cheapest adequate method.** Rules, then simple statistics, then ML only when data proves it helps; free or local models before paid ones.
-4. **Humans approve what matters.** Voucher posting, LC commitments and salary or payroll changes always need an authorised person.
-5. **Measure everything.** Log predictions with outcomes; record cost per tenant.
-6. **Safe rollout.** Additive changes, feature flags OFF by default, reversible migrations, Docker-based verification.
+1. **Numbers from code, words from models.** Deterministic ERP figures must match authoritative services at **100%** (within rounding/currency). Forecasts are evaluated separately with error metrics — never invent balances, payroll, or valuation.
+2. **Universal assistant, not a report catalog.** Instant Answer is a fast path; Gemini 3.8 Flash + tools + AnalyticalQuerySpec handle open-ended company questions.
+3. **Extend, do not rebuild.** Reuse alert engine, statements, valuation, salary cost, MFG intelligence, `AiSystemTask`, approvals, and `AiUsageLog`.
+4. **Cheapest adequate method without sacrificing intelligence.** Prefer architecture (cache, pruning, CPU analytics) over downgrading the primary reasoning model; `:free` models are forbidden for tenant ERP data.
+5. **Humans approve what matters.** No autonomous sensitive financial or operational decisions; track AI recommendations through to measured outcomes.
+6. **Measure everything.** Baseline p50/p95/p99 by request category; meter actual vs estimated vs billable usage; never auto-invoice failed tasks without policy.
+7. **Safe rollout.** Release 1 first (no DuckDB/OCR/forecast libs until capacity gates pass); feature flags OFF by default; reversible migrations; Docker-based verification.
 
 ---
 

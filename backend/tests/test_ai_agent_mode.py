@@ -183,9 +183,13 @@ async def test_agent_calls_tools_and_answers_with_citations(db_session_integrati
     # The tool results went back to the model, and the tool list offered to it has no write tools.
     assert any(order.order_code in m for m in fake.tool_messages())
     offered = {t["function"]["name"] for t in fake.bodies[0]["tools"]}
-    # Phase 4 predictive tools are offered only when both predictive flags are on (plan 15 section 17.7).
-    assert offered == set(catalog.AGENT_TOOLS) - catalog.MFG_PREDICTIVE_TOOL_NAMES
+    # R1 domain packs: prompt hint activates merch; predictive tools stay off unless flagged.
+    assert "search_sales_orders" in offered
+    assert "get_record_summary" in offered
+    assert "expand_domain_tools" in offered
+    assert not offered & catalog.MFG_PREDICTIVE_TOOL_NAMES
     assert not offered & {"create_financial_voucher", "create_sales_inquiry", "process_goods_receipt", "calendar_manage"}
+    assert offered <= set(catalog.AGENT_TOOLS)
     # Telemetry and audit rows.
     inv = (
         await db.execute(select(AiToolInvocation).where(AiToolInvocation.tenant_id == tenant.id, AiToolInvocation.tool_name == "get_record_summary"))
@@ -224,10 +228,11 @@ async def test_mfg_predictive_tools_offered_when_predictive_flag_on(db_session_i
         mfg_predictive_intelligence_v1=True,
     )
     fake = use_model(monkeypatch, [{"tools": [("mfg_delivery_forecast", {"order_id": order.id})]}, {"text": "ok"}])
-    await _ask(db, tenant, user, "When will my order ship?")
+    await _ask(db, tenant, user, "When will my order ship? Any production bottlenecks or delivery forecast?")
     offered = {t["function"]["name"] for t in fake.bodies[0]["tools"]}
+    # R1: production-domain pack includes predictive tools when the tenant flag is on.
     assert catalog.MFG_PREDICTIVE_TOOL_NAMES <= offered
-    assert offered == set(catalog.AGENT_TOOLS)
+    assert offered <= set(catalog.AGENT_TOOLS)
     assert any(order.order_code in m and "band" in m for m in fake.tool_messages())
     assert catalog.AGENT_TOOLS["mfg_supplier_lateness"].gate == catalog.GATE_MFG_PRED
     assert catalog.GATE_MFG_PRED.access_keys == ("production.access", "production.planning.read")

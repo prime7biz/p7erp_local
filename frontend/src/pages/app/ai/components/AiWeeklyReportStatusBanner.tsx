@@ -16,22 +16,24 @@ export function AiWeeklyReportStatusBanner({
   if (!status) return null;
 
   const next = new Date(status.next_scheduled_utc);
-  const noGemini = !status.gemini_configured;
+  // gemini_configured means any tenant-text provider is ready (OpenRouter and/or Gemini).
+  const noProvider = !status.gemini_configured;
   return (
     <div
       className={
-        noGemini
+        noProvider
           ? "rounded-xl border border-status-warning/40 bg-status-warning/10 p-3"
           : "rounded-xl border border-border bg-surface-raised p-3"
       }
     >
       <div className="flex items-start gap-2">
-        {noGemini ? <AlertTriangle className="h-4 w-4 text-status-warning-foreground mt-0.5 shrink-0" /> : <Info className="h-4 w-4 text-text-muted mt-0.5 shrink-0" />}
+        {noProvider ? <AlertTriangle className="h-4 w-4 text-status-warning-foreground mt-0.5 shrink-0" /> : <Info className="h-4 w-4 text-text-muted mt-0.5 shrink-0" />}
         <div className="min-w-0 text-sm text-text-secondary">
-          {noGemini ? (
+          {noProvider ? (
             <p>
-              <span className="font-medium text-text-primary">Gemini is not configured</span> on the server. Weekly reports
-              cannot be generated until an administrator sets a valid API key. You can still open past reports.
+              <span className="font-medium text-text-primary">AI text is not configured</span> on the server
+              (OpenRouter or Gemini). Weekly reports cannot be generated until an administrator sets a valid
+              provider. You can still open past reports.
             </p>
           ) : (
             <p>

@@ -172,9 +172,17 @@ async def test_weekly_report_insert_then_get_list_has_delta(
 @pytest.mark.asyncio
 async def test_weekly_report_generate_skipped_no_gemini(
     db_session_integration,
+    monkeypatch,
 ) -> None:
     db = db_session_integration
     tenant, user = await _seed_tenant_user(db)
+    s = get_settings()
+    # Ensure neither OpenRouter nor Gemini is considered ready (local docker often has OpenRouter keys).
+    monkeypatch.setattr(s, "openrouter_enabled", False)
+    monkeypatch.setattr(s, "openrouter_api_key", "")
+    monkeypatch.setattr(s, "openrouter_tenant_text_enabled", False)
+    monkeypatch.setattr(s, "gemini_enabled", False)
+    monkeypatch.setattr(s, "gemini_api_key", "")
 
     async def override_db():
         yield db

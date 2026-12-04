@@ -5,6 +5,7 @@ import { AiAgentMarkdown } from "@/pages/app/ai/components/AiAgentMarkdown";
 import { AiEscalationCard } from "@/pages/app/ai/components/AiEscalationCard";
 import { AiMessageFeedbackBar } from "@/pages/app/ai/components/AiMessageFeedbackBar";
 import { AiResponseCard } from "@/pages/app/ai/components/AiResponseCard";
+import { AiUiBlocks, type AiUiBlock } from "@/pages/app/ai/components/AiUiBlocks";
 import { useTypewriter } from "@/pages/app/ai/hooks/useTypewriter";
 import { readMessageMeta } from "@/pages/app/ai/utils/aiFormatting";
 import { blockedToolCount, checkedToolLabels } from "@/pages/app/ai/utils/agentToolLabels";
@@ -93,9 +94,12 @@ export function AiChatThread({
               (c) => !!c && typeof c.href === "string" && c.href.startsWith("/app/") && typeof c.label === "string",
             );
             const isAgent = !isUser && meta.mode === "agent";
-            const visibleToolResults = isAgent ? [] : toolResults.filter((r) => !HIDDEN_TOOL_CARDS.has(r.tool_name));
-            const checked = isAgent ? checkedToolLabels(toolResults) : [];
-            const blockedCount = isAgent ? blockedToolCount(toolResults) : 0;
+            const isInstant = !isUser && meta.mode === "instant_metric";
+            const uiBlocks = !isUser && Array.isArray(meta.ui_blocks) ? (meta.ui_blocks as AiUiBlock[]) : [];
+            const visibleToolResults =
+              isAgent || isInstant ? [] : toolResults.filter((r) => !HIDDEN_TOOL_CARDS.has(r.tool_name));
+            const checked = isAgent || isInstant ? checkedToolLabels(toolResults) : [];
+            const blockedCount = isAgent || isInstant ? blockedToolCount(toolResults) : 0;
             const fallbackReason =
               !isUser && typeof meta.fallback_reason === "string" && meta.fallback_reason.trim()
                 ? meta.fallback_reason.trim()
@@ -111,11 +115,19 @@ export function AiChatThread({
                 >
                   {isUser ? (
                     <p className="whitespace-pre-wrap">{message.content}</p>
-                  ) : isAgent ? (
+                  ) : isAgent || isInstant ? (
                     <AgentMessageBody content={message.content} animate={animateAssistant} />
                   ) : (
                     <AssistantMessageBody content={message.content} animate={animateAssistant} />
                   )}
+                  {!isUser && uiBlocks.length > 0 ? <AiUiBlocks blocks={uiBlocks} /> : null}
+                  {isInstant && meta.metric?.provenance ? (
+                    <p className="mt-2 text-[11px] text-text-muted" data-testid="ai-instant-metric">
+                      Instant answer · {meta.metric.provenance}
+                      {typeof meta.metric.latency_ms === "number" ? ` · ${meta.metric.latency_ms} ms` : ""}
+                      {" · 0 tokens"}
+                    </p>
+                  ) : null}
                   {checked.length > 0 ? (
                     <p className="mt-2 text-[11px] text-text-muted" data-testid="ai-agent-checked">
                       Checked: {checked.join(", ")}

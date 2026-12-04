@@ -10,6 +10,8 @@ import { parseFastApiErrorDetail } from "@/utils/fastApiDetail";
 export type AiStreamHandlers = {
   onToken?: (text: string) => void;
   onMeta?: (data: Record<string, unknown>) => void;
+  /** R1-4: a tool finished while the agent is still working (`tool_name` + short `summary`). */
+  onToolProgress?: (toolName: string, summary: string) => void;
 };
 
 /** Exported for unit tests (P2-11 SSE client). */
@@ -101,6 +103,8 @@ export const aiChatApi = {
         }
         if (ev.event === "token" && typeof data.text === "string") handlers?.onToken?.(data.text);
         else if (ev.event === "meta") handlers?.onMeta?.(data);
+        else if (ev.event === "tool_progress" && typeof data.tool_name === "string")
+          handlers?.onToolProgress?.(data.tool_name, typeof data.summary === "string" ? data.summary : "");
         else if (ev.event === "error") {
           throw new ApiError(String(data.detail || "Stream failed"), Number(data.status_code) || 500);
         } else if (ev.event === "done") {

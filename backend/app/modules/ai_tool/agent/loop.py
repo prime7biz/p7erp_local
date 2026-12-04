@@ -19,7 +19,7 @@ import logging
 from dataclasses import dataclass, field
 from datetime import date
 from time import perf_counter
-from typing import Any
+from typing import Any, Awaitable, Callable
 from uuid import uuid4
 
 from sqlalchemy import func, select
@@ -37,7 +37,10 @@ from app.modules.ai_tool.agent.catalog import (
     openai_tool_specs,
     parse_tool_arguments,
 )
-from app.modules.ai_tool.llm_provider.openrouter_client import parse_openai_compatible_usage
+from app.modules.ai_tool.llm_provider.openrouter_client import (
+    apply_privacy_preferences,
+    parse_openai_compatible_usage,
+)
 from app.modules.ai_tool.agent.untrusted_data import neutralise_text, prepare_tool_data
 from app.modules.ai_tool.llm_provider.prompt_sanitizer import clamp_text_for_llm, redact_pii_for_external_provider
 from app.modules.ai_tool.schemas import AiToolInvocationResult
@@ -55,6 +58,8 @@ MAX_CITATIONS = 10
 MIN_SECONDS_FOR_MODEL_CALL = 3.0
 SEMAPHORE_WAIT_SECONDS = 2.0
 HTTP_RETRY_ATTEMPTS = 2
+# Phase 1: run independent read-only tools from one model step concurrently (separate DB sessions).
+MAX_PARALLEL_TOOL_CALLS = 4
 
 SYSTEM_RULES = """You are the P7 ERP assistant for a garment manufacturing / buying-house company.
 You answer questions about this company's ERP data by calling the read-only tools you are given.
@@ -178,6 +183,25 @@ def build_system_prompt(
     return "\n\n".join(parts)
 
 
+# R1-4: optional ``async (tool_name, summary) -> None`` used by the SSE stream to show progress.
+ToolProgressCallback = Callable[[str, str], Awaitable[None]]
+
+
+async def _notify_tool_progress(callback: ToolProgressCallback | None, results: list[Any]) -> None:
+    """Tell the caller about each successful tool (short label). Never raises; progress is best effort."""
+    if callback is None:
+        return
+    for result in results:
+        if getattr(result, "status", "") != "SUCCESS":
+            continue
+        name = str(getattr(result, "tool_name", "") or "")
+        summary = " ".join(str(getattr(result, "summary", "") or "").split())[:120]
+        try:
+            await callback(name, summary)
+        except Exception:  # noqa: BLE001 - progress must never break the agent
+            logger.debug("ai_agent_progress_callback_failed", exc_info=True)
+
+
 async def _post_chat(body: dict[str, Any], *, timeout: float) -> dict[str, Any]:
     """One chat/completions call to OpenRouter (tests replace this function)."""
     s = get_settings()
@@ -188,6 +212,7 @@ async def _post_chat(body: dict[str, Any], *, timeout: float) -> dict[str, Any]:
         headers["HTTP-Referer"] = site
     if (s.openrouter_app_name or "").strip():
         headers["X-Title"] = s.openrouter_app_name.strip()
+    apply_privacy_preferences(body)
     client = get_shared_async_client("ai_agent", timeout=60.0)
     resp = await asyncio.wait_for(
         post_chat_completions_with_429_retry(
@@ -373,20 +398,113 @@ async def _audit_call(
     )
 
 
+def _llm_tool_data(data: dict[str, Any] | None) -> dict[str, Any]:
+    """Prefer compact ``llm_summary`` for the model; drop UI-only / bulky fields."""
+    if not isinstance(data, dict):
+        return {}
+    if isinstance(data.get("llm_summary"), str) and data["llm_summary"].strip():
+        keep_keys = ("llm_summary", "metric_id", "provenance", "activated_domains", "activated_tools", "available_domains")
+        return {k: data[k] for k in keep_keys if k in data}
+    return {k: v for k, v in data.items() if k not in ("ui_blocks", "rows")}
+
+
 def _tool_message_content(result: AiToolInvocationResult, budget_left: int, *, harden: bool = False) -> str:
+    slim_data = _llm_tool_data(result.data)
     if harden:
         # P1-10 (flag ai_untrusted_tool_data_v1): mask HR / payroll / bank keys and neutralise
         # injection-style text before the model sees it.
         payload = {
             "status": result.status,
             "summary": neutralise_text(result.summary or ""),
-            "data": prepare_tool_data(result.data or {}),
+            "data": prepare_tool_data(slim_data),
             "data_is_untrusted": True,
         }
     else:
-        payload = {"status": result.status, "summary": result.summary, "data": result.data}
+        payload = {"status": result.status, "summary": result.summary, "data": slim_data}
     text = _redact(json.dumps(payload, default=str), max(200, min(MAX_TOOL_RESULT_CHARS, budget_left)))
     return text
+
+
+async def _execute_tool_call_isolated(
+    ctx: AgentContext,
+    name: str,
+    raw_args: Any,
+    *,
+    timeout: float,
+) -> tuple[AiToolInvocationResult, list[dict[str, Any]]]:
+    """Run one tool on a short-lived DB session so parallel tools never share AsyncSession.
+
+    AsyncSession is not concurrency-safe. Each parallel call gets its own session, RLS tenant
+    bind, and commit so audit / invocation rows persist even if the request later falls back.
+    """
+    from app.common.rls import bind_session_tenant
+    from app.database import AsyncSessionLocal, safe_async_session_rollback
+
+    async with AsyncSessionLocal() as tool_db:
+        try:
+            await bind_session_tenant(tool_db, ctx.tenant.id)
+            tool_ctx = AgentContext(
+                db=tool_db,
+                tenant=ctx.tenant,
+                user=ctx.user,
+                session_id=ctx.session_id,
+                message_id=ctx.message_id,
+                request_id=ctx.request_id,
+            )
+            result = await execute_tool_call(tool_ctx, name, raw_args, timeout=timeout)
+            await tool_db.commit()
+            return result
+        except Exception:
+            await safe_async_session_rollback(tool_db)
+            raise
+
+
+async def _execute_tool_calls_for_step(
+    ctx: AgentContext,
+    tool_calls: list[Any],
+    *,
+    tool_timeout: float,
+) -> list[tuple[AiToolInvocationResult, list[dict[str, Any]]]]:
+    """Execute one model step's tool calls: parallel when 2+ (capped), else on the request session."""
+    if not tool_calls:
+        return []
+    if len(tool_calls) == 1:
+        call = tool_calls[0] or {}
+        fn = call.get("function") or {}
+        return [await execute_tool_call(ctx, str(fn.get("name") or ""), fn.get("arguments"), timeout=tool_timeout)]
+
+    async def _one(call: Any) -> tuple[AiToolInvocationResult, list[dict[str, Any]]]:
+        fn = (call or {}).get("function") or {}
+        return await _execute_tool_call_isolated(
+            ctx,
+            str(fn.get("name") or ""),
+            fn.get("arguments"),
+            timeout=tool_timeout,
+        )
+
+    # Cap concurrency so a chat turn cannot open dozens of DB connections at once.
+    out: list[tuple[AiToolInvocationResult, list[dict[str, Any]]]] = []
+    for start in range(0, len(tool_calls), MAX_PARALLEL_TOOL_CALLS):
+        batch = tool_calls[start : start + MAX_PARALLEL_TOOL_CALLS]
+        try:
+            out.extend(await asyncio.gather(*[_one(c) for c in batch]))
+        except Exception:
+            logger.exception(
+                "ai_agent_parallel_tools_failed tenant_id=%s; falling back to sequential",
+                ctx.tenant.id,
+            )
+            # Same-session sequential fallback keeps the turn alive if the pool rejects parallel work.
+            for call in batch:
+                fn = (call or {}).get("function") or {}
+                out.append(
+                    await execute_tool_call(
+                        ctx,
+                        str(fn.get("name") or ""),
+                        fn.get("arguments"),
+                        timeout=tool_timeout,
+                    )
+                )
+    return out
 
 
 async def run_agent(
@@ -395,6 +513,7 @@ async def run_agent(
     prompt: str,
     history: list[dict[str, str]],
     screen_ctx: ScreenContext | None,
+    on_tool_progress: ToolProgressCallback | None = None,
 ) -> AgentOutcome | None:
     model = resolve_agent_model()
     if model is None:
@@ -406,7 +525,14 @@ async def run_agent(
         logger.warning("ai_agent_busy tenant_id=%s", ctx.tenant.id)
         return None
     try:
-        return await _run_loop(ctx, model=model, prompt=prompt, history=history, screen_ctx=screen_ctx)
+        return await _run_loop(
+            ctx,
+            model=model,
+            prompt=prompt,
+            history=history,
+            screen_ctx=screen_ctx,
+            on_tool_progress=on_tool_progress,
+        )
     except Exception:
         logger.exception("ai_agent_failed tenant_id=%s", ctx.tenant.id)
         return None
@@ -431,6 +557,7 @@ async def _run_loop(
     prompt: str,
     history: list[dict[str, str]],
     screen_ctx: ScreenContext | None,
+    on_tool_progress: ToolProgressCallback | None = None,
 ) -> AgentOutcome | None:
     s = get_settings()
     loop = asyncio.get_running_loop()
@@ -485,7 +612,19 @@ async def _run_loop(
     ]
     messages.extend(history)
     messages.append({"role": "user", "content": _redact(prompt, MAX_PROMPT_CHARS)})
-    tools = openai_tool_specs(ctx.tenant)
+    # R1: permission prune + focused domain packs; expand_domain_tools widens packs mid-turn.
+    from app.modules.ai_tool.agent.tool_selection import (
+        infer_domains_from_prompt,
+        normalize_domain,
+        permitted_openai_tool_specs,
+    )
+
+    active_domains: list[str] = infer_domains_from_prompt(prompt)
+    tools = await permitted_openai_tool_specs(ctx, domains=active_domains)
+    if not tools:
+        # Extreme deny-all policy: still offer the unfiltered flag-aware list so the model can say
+        # "not available" instead of failing with an empty tools array.
+        tools = openai_tool_specs(ctx.tenant)
 
     outcome = AgentOutcome(text="", model=model)
     seen_hrefs: set[str] = set()
@@ -564,32 +703,68 @@ async def _run_loop(
             return outcome
 
         messages.append({"role": "assistant", "content": msg.get("content") or "", "tool_calls": tool_calls})
-        for call in tool_calls:
-            call_id = str((call or {}).get("id") or uuid4().hex)
-            fn = (call or {}).get("function") or {}
-            name = str(fn.get("name") or "")
-            if outcome.tool_calls >= MAX_TOOL_CALLS_PER_TURN:
-                content = json.dumps({"status": "SKIPPED", "summary": "Tool call limit reached. Answer with what you have."})
-            elif budget_left <= 0:
-                content = json.dumps({"status": "SKIPPED", "summary": "Data budget reached. Answer with what you have."})
+        # Decide which calls still fit the per-turn / budget / time limits, then run the runnable ones
+        # in parallel (Phase 1). Preserve OpenRouter tool_call_id order when appending tool messages.
+        runnable: list[Any] = []
+        skip_contents: dict[int, str] = {}
+        tool_timeout = min(
+            float(s.ai_timeout_chat_seconds or 20),
+            deadline - loop.time() - MIN_SECONDS_FOR_MODEL_CALL,
+        )
+        for idx, call in enumerate(tool_calls):
+            # Budget is applied when building tool messages (after execution); limits below are known up front.
+            if outcome.tool_calls + len(runnable) >= MAX_TOOL_CALLS_PER_TURN:
+                skip_contents[idx] = json.dumps(
+                    {"status": "SKIPPED", "summary": "Tool call limit reached. Answer with what you have."}
+                )
+            elif tool_timeout < 1:
+                skip_contents[idx] = json.dumps(
+                    {"status": "SKIPPED", "summary": "Time budget reached. Answer with what you have."}
+                )
             else:
-                outcome.tool_calls += 1
-                tool_timeout = min(float(s.ai_timeout_chat_seconds or 20), deadline - loop.time() - MIN_SECONDS_FOR_MODEL_CALL)
-                if tool_timeout < 1:
-                    content = json.dumps({"status": "SKIPPED", "summary": "Time budget reached. Answer with what you have."})
-                else:
-                    result, citations = await execute_tool_call(ctx, name, fn.get("arguments"), timeout=tool_timeout)
-                    outcome.tool_results.append(result)
-                    for c in citations:
-                        if c["href"] not in seen_hrefs and len(outcome.citations) < MAX_CITATIONS:
-                            seen_hrefs.add(c["href"])
-                            outcome.citations.append(c)
-                    content = _tool_message_content(
-                        result,
-                        budget_left,
-                        harden=is_ai_untrusted_tool_data_enabled(ctx.tenant.feature_flags),
-                    )
-                    budget_left -= len(content)
+                runnable.append(call)
+
+        executed: list[tuple[AiToolInvocationResult, list[dict[str, Any]]]] = []
+        if runnable:
+            outcome.tool_calls += len(runnable)
+            executed = await _execute_tool_calls_for_step(ctx, runnable, tool_timeout=tool_timeout)
+            await _notify_tool_progress(on_tool_progress, [r for r, _c in executed])
+
+        exec_i = 0
+        harden = is_ai_untrusted_tool_data_enabled(ctx.tenant.feature_flags)
+        for idx, call in enumerate(tool_calls):
+            call_id = str((call or {}).get("id") or uuid4().hex)
+            if idx in skip_contents:
+                content = skip_contents[idx]
+            elif budget_left <= 0:
+                # Still count the DB result for provenance, but stop stuffing the model context.
+                result, citations = executed[exec_i]
+                exec_i += 1
+                outcome.tool_results.append(result)
+                for c in citations:
+                    if c["href"] not in seen_hrefs and len(outcome.citations) < MAX_CITATIONS:
+                        seen_hrefs.add(c["href"])
+                        outcome.citations.append(c)
+                content = json.dumps(
+                    {"status": "SKIPPED", "summary": "Data budget reached. Answer with what you have."}
+                )
+            else:
+                result, citations = executed[exec_i]
+                exec_i += 1
+                outcome.tool_results.append(result)
+                for c in citations:
+                    if c["href"] not in seen_hrefs and len(outcome.citations) < MAX_CITATIONS:
+                        seen_hrefs.add(c["href"])
+                        outcome.citations.append(c)
+                content = _tool_message_content(result, budget_left, harden=harden)
+                budget_left -= len(content)
+                # Mid-turn domain expansion: merge activated packs into the next model step's tool list.
+                if result.tool_name == "expand_domain_tools" and isinstance(result.data, dict):
+                    for d in result.data.get("activated_domains") or []:
+                        nd = normalize_domain(str(d))
+                        if nd and nd not in active_domains:
+                            active_domains.append(nd)
+                    tools = await permitted_openai_tool_specs(ctx, domains=active_domains)
             messages.append({"role": "tool", "tool_call_id": call_id, "content": content})
 
     logger.warning("ai_agent_step_limit tenant_id=%s steps=%s", ctx.tenant.id, max_steps)

@@ -44,6 +44,12 @@ PREDICTION_JSON_KEYS = frozenset(
         "shipment_target_date",
         "delay_days",
         "status",
+        # Enterprise AI Phase 3 statistical forecast (scalars only)
+        "stat_method",
+        "stat_horizon_days",
+        "stat_points",
+        "stat_next_value",
+        "stat_total_value",
     }
 )
 OUTCOME_JSON_KEYS = frozenset({"actual_date", "on_time"})

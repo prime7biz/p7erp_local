@@ -1029,6 +1029,15 @@ async def _finish_agent_response(
     from app.modules.ai_tool.agent.suggestions import build_agent_suggestions
 
     suggestions = build_agent_suggestions(tenant=tenant, outcome=outcome, prompt=user_msg.content or "")
+    ui_blocks: list[dict[str, Any]] = []
+    for tr in outcome.tool_results:
+        if tr.status != "SUCCESS" or not isinstance(tr.data, dict):
+            continue
+        blocks = tr.data.get("ui_blocks")
+        if isinstance(blocks, list):
+            for block in blocks:
+                if isinstance(block, dict) and len(ui_blocks) < 12:
+                    ui_blocks.append(block)
     content_json: dict[str, Any] = {
         "request_id": request_id,
         "mode": "agent",
@@ -1048,6 +1057,8 @@ async def _finish_agent_response(
             "tool_calls": outcome.tool_calls,
         },
     }
+    if ui_blocks:
+        content_json["ui_blocks"] = ui_blocks
     if suggestions:
         content_json["suggestions"] = suggestions
     assistant_msg = await repository.create_message(
@@ -1133,7 +1144,9 @@ async def process_prompt(
     prompt: str,
     screen_context: AiScreenContextIn | None = None,
     on_llm_delta: Any | None = None,
+    on_tool_progress: Any | None = None,
 ) -> AiChatResponse:
+    """``on_tool_progress``: optional ``async (tool_name, summary) -> None`` called after each agent tool."""
     overall_start = perf_counter()
     ensure_tenant_access(user, tenant)
     await require_ai_access(db, user)
@@ -1238,6 +1251,25 @@ async def process_prompt(
         details_json={"intent": intent_result.intent, "confidence": intent_result.confidence},
     )
 
+    # Enterprise AI Phase 1: Metric Registry Instant Answer (0 LLM tokens) before agent/legacy paths.
+    from app.modules.ai_tool.semantic import try_instant_answer
+
+    instant = await try_instant_answer(
+        db,
+        tenant=tenant,
+        user=user,
+        session=session,
+        user_msg=user_msg,
+        prompt=prompt,
+        request_id=request_id,
+        intent_result=intent_result,
+        screen_citations=citations,
+        tracer=tracer,
+        overall_start=overall_start,
+    )
+    if instant is not None:
+        return instant
+
     agent_attempted = False
     # ai_agent_budget_charge_v1 ON: a tenant at its monthly AI cap gets no new agent run (legacy answer path).
     agent_budget_ok = True
@@ -1257,7 +1289,12 @@ async def process_prompt(
         history = await load_recent_history(
             db, tenant_id=tenant.id, session_id=session.id, exclude_message_id=user_msg.id
         )
-        outcome = await run_agent(agent_ctx, prompt=prompt, history=history, screen_ctx=screen_ctx)
+        agent_kwargs: dict[str, Any] = {}
+        if on_tool_progress is not None:
+            agent_kwargs["on_tool_progress"] = on_tool_progress
+        outcome = await run_agent(
+            agent_ctx, prompt=prompt, history=history, screen_ctx=screen_ctx, **agent_kwargs
+        )
         agent_answered = bool(outcome is not None and getattr(outcome, "answered", True))
         tracer.span_end(
             "agent",
@@ -1298,6 +1335,7 @@ async def process_prompt(
                 prompt_tokens=outcome.prompt_tokens,
                 completion_tokens=outcome.completion_tokens,
                 charge_budget=is_ai_agent_budget_charge_enabled(tenant.feature_flags),
+                failed=True,
             )
         await audit.log_ai_event(
             db,

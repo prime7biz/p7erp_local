@@ -24,9 +24,10 @@ The backend sends **one** model per request (`OPENROUTER_MODEL` or `PAID_LLM_MOD
 
 | Slug | Notes |
 |------|--------|
-| `google/gemini-2.5-flash-lite` | Paid / credits; good default when avoiding `:free` 429s. |
+| `google/gemini-3.8-flash` | **Default** in `config` / Docker (Enterprise AI Release 1). Paid / credits. Primary reasoning model. |
+| `google/gemini-2.5-flash-lite` | Optional light secondary. Paid / credits. |
 | `openai/gpt-4o` | Paid / credits; strong general model via OpenRouter. |
-| `google/gemma-4-31b-it:free` | Default in `config` / Docker; general instruct. |
+| `google/gemma-4-31b-it:free` | Legacy free-tier option; agent mode skips `:free` unless `AI_AGENT_ALLOW_FREE_MODEL=true`. |
 | `google/gemma-4-26b-a4b-it:free` | Alternate free Gemma 4. |
 | `google/gemma-3-12b-it:free` | Alternate free Gemma 3 (mid size). |
 | `google/gemma-3-4b-it:free` | Lightweight free Gemma 3. |
@@ -38,9 +39,10 @@ Free `:free` models are throttled heavily (429s are common). For steady MCP / pa
 ### Reduce HTTP 429 (operator checklist)
 
 1. **Single paid-capable model** — set exactly one line, for example:
+   - `OPENROUTER_MODEL=google/gemini-3.8-flash`
    - `OPENROUTER_MODEL=google/gemini-2.5-flash-lite`
    - `OPENROUTER_MODEL=openai/gpt-4o`  
-   Confirm the slug still exists at [openrouter.ai/models](https://openrouter.ai/models) (names change).
+   Confirm the slug still exists at [openrouter.ai/models](https://openrouter.ai/models) (names change). **Do not use** `google/gemini-2.5-flash` — OpenRouter retired it (HTTP 404 since 2026-12-01).
 
 2. **Prefer local Ollama (Docker)** — avoid cloud traffic for tier‑1 when Ollama is healthy:
    ```env
@@ -55,7 +57,7 @@ Free `:free` models are throttled heavily (429s are common). For steady MCP / pa
 ```env
 OPENROUTER_ENABLED=true
 OPENROUTER_API_KEY=sk-or-v1-...
-OPENROUTER_MODEL=google/gemma-4-31b-it:free
+OPENROUTER_MODEL=google/gemini-3.8-flash
 OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 # Optional attribution (recommended by OpenRouter)
 OPENROUTER_SITE_URL=

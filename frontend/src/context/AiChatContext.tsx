@@ -2,6 +2,8 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { aiChatApi } from "@/api/aiChat";
 import type { AiMessageResponse, AiToolInvocationResult } from "@/api/client";
 import { useAuth } from "@/context/AuthContext";
+import i18n from "@/i18n";
+import { agentToolLabel } from "@/pages/app/ai/utils/agentToolLabels";
 import type { ScreenContext } from "@/lib/screenContext";
 
 const LAST_SESSION_KEY = "p7_ai_last_session_id";
@@ -174,11 +176,34 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
         }
         const result = streamOn
           ? await aiChatApi.aiSendMessageStream(sid, prompt, context, {
-              onToken: (text) => {
+              onToolProgress: (toolName) => {
+                // R1-4: small status line until the first answer token arrives.
+                const label = agentToolLabel(toolName);
+                const progressText = i18n.t("aiChat.toolProgress", {
+                  label,
+                  defaultValue: `Checking ${label}…`,
+                });
                 setMessages((prev) =>
                   prev.map((m) =>
-                    m.id === tempAsstId ? { ...m, content: (m.content || "") + text } : m
+                    m.id === tempAsstId && (m.content_json as { tool_progress?: boolean } | null)?.tool_progress !== false
+                      ? {
+                          ...m,
+                          content: progressText,
+                          content_json: { tool_progress: true },
+                        }
+                      : m
                   )
+                );
+              },
+              onToken: (text) => {
+                setMessages((prev) =>
+                  prev.map((m) => {
+                    if (m.id !== tempAsstId) return m;
+                    const showingProgress = (m.content_json as { tool_progress?: boolean } | null)?.tool_progress === true;
+                    return showingProgress
+                      ? { ...m, content: text, content_json: { tool_progress: false } }
+                      : { ...m, content: (m.content || "") + text };
+                  })
                 );
               },
             })

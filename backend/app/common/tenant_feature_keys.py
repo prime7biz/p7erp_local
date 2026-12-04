@@ -196,6 +196,20 @@ VOUCHER_ENTRY_ASSIST_ENABLED = "voucher_entry_assist_enabled"
 # AI chat "agent mode": the model picks read-only ERP tools itself (default OFF, strict true;
 # never add it to DEFAULT_ON_FEATURE_FLAGS).
 AI_AGENT_MODE_ENABLED = "ai_agent_mode_enabled"
+# Enterprise AI Phases 2-6 foundation. All default OFF, strict true; never add to DEFAULT_ON_FEATURE_FLAGS.
+AI_SPEC_CACHE_V1 = "ai_spec_cache_v1"  # Phase 2: exact-key analytical spec cache
+AI_ANALYTICAL_QUERY_V1 = "ai_analytical_query_v1"  # Phase 2: AnalyticalQuerySpec agent tool
+AI_DIAGNOSTIC_ADVISOR_V1 = "ai_diagnostic_advisor_v1"  # Phase 2: diagnostic advisor blocks
+AI_PREDICTIVE_FORECAST_V1 = "ai_predictive_forecast_v1"  # Phase 3: cash ladder + StatsForecast
+AI_WHATIF_V1 = "ai_whatif_v1"  # Phase 4: in-memory What-If (no ERP writes)
+AI_ORTOOLS_V1 = "ai_ortools_v1"  # Phase 4: bounded optimizer (no ERP writes)
+AI_PROACTIVE_MONITORS_V1 = "ai_proactive_monitors_v1"  # Phase 5: proactive monitors
+AI_EXEC_BRIEFING_V1 = "ai_exec_briefing_v1"  # Phase 5: daily briefing
+AI_DECISION_LIFECYCLE_V1 = "ai_decision_lifecycle_v1"  # Phase 5: decision cases
+AI_TOKEN_INVOICE_V1 = "ai_token_invoice_v1"  # Phase 6: token usage export
+# Enterprise AI Phase 1: zero-token Instant Answer Box (Metric Registry KPIs). Default OFF, strict true;
+# never add to DEFAULT_ON_FEATURE_FLAGS.
+AI_INSTANT_ANSWER_V1 = "ai_instant_answer_v1"
 # P1-10 structural defences on tool results sent to the agent (mask HR / payroll / bank keys, neutralise
 # chat control tokens). Default OFF, strict true; never add to DEFAULT_ON_FEATURE_FLAGS.
 AI_UNTRUSTED_TOOL_DATA_V1 = "ai_untrusted_tool_data_v1"
@@ -480,6 +494,50 @@ def is_voucher_entry_assist_enabled(feature_flags: Any) -> bool:
 
 def is_ai_agent_mode_enabled(feature_flags: Any) -> bool:
     return _flag_true(feature_flags, AI_AGENT_MODE_ENABLED)
+
+
+def is_ai_spec_cache_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_SPEC_CACHE_V1)
+
+
+def is_ai_analytical_query_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_ANALYTICAL_QUERY_V1)
+
+
+def is_ai_diagnostic_advisor_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_DIAGNOSTIC_ADVISOR_V1)
+
+
+def is_ai_predictive_forecast_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_PREDICTIVE_FORECAST_V1)
+
+
+def is_ai_whatif_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_WHATIF_V1)
+
+
+def is_ai_ortools_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_ORTOOLS_V1)
+
+
+def is_ai_proactive_monitors_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_PROACTIVE_MONITORS_V1)
+
+
+def is_ai_exec_briefing_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_EXEC_BRIEFING_V1)
+
+
+def is_ai_decision_lifecycle_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_DECISION_LIFECYCLE_V1)
+
+
+def is_ai_token_invoice_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_TOKEN_INVOICE_V1)
+
+
+def is_ai_instant_answer_v1_enabled(feature_flags: Any) -> bool:
+    return _flag_true(feature_flags, AI_INSTANT_ANSWER_V1)
 
 
 def is_ai_untrusted_tool_data_enabled(feature_flags: Any) -> bool:

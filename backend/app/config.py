@@ -130,7 +130,10 @@ class Settings(BaseSettings):
     openrouter_enabled: bool = True
     openrouter_api_key: str = ""
     # Alternates: see app.common.openrouter_model_presets.OPENROUTER_MODEL_PRESETS and docs/OPENROUTER.md
-    openrouter_model: str = "google/gemma-4-31b-it:free"
+    # Default is paid Gemini 3.8 Flash (Release 1). OpenRouter retired google/gemini-2.5-flash (404).
+    # Agent mode still skips any ":free" slug unless AI_AGENT_ALLOW_FREE_MODEL=true.
+    # Override via OPENROUTER_MODEL in .env. Optional light secondary: google/gemini-2.5-flash-lite.
+    openrouter_model: str = "google/gemini-3.8-flash"
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     # Optional OpenRouter attribution headers (recommended by OpenRouter).
     openrouter_site_url: str = ""
@@ -149,10 +152,21 @@ class Settings(BaseSettings):
     # Cap at 45 so a slow agent still leaves room for keyword-path composition.
     ai_agent_timeout_seconds: int = 45
     ai_agent_max_concurrent: int = 4
+    # Enterprise AI Phase 6 circuit breaker (Redis, key p7:ai:cb:{tenant_id}). Default OFF = no behaviour change.
+    # After ``failures`` consecutive model errors the breaker stays open for ``open_seconds`` and calls fail fast.
+    ai_circuit_breaker_enabled: bool = False
+    ai_circuit_breaker_failures: int = 5
+    ai_circuit_breaker_open_seconds: int = 120
     # P0-5 cost telemetry: optional per-model prices in USD per 1M tokens, as JSON, e.g.
-    # {"google/gemini-2.5-flash": {"input_per_1m": 0.30, "output_per_1m": 2.50}}.
+    # {"google/gemini-3.8-flash": {"input_per_1m": 0.15, "output_per_1m": 0.60}}.
     # Empty or invalid = every model uses the legacy flat estimate (never blocks a request).
     ai_model_prices_json: str = ""
+    # OpenRouter reasoning budget for Flash (non-lite) models. Keeps completion tokens for the
+    # visible answer when models spend tokens on hidden reasoning (empty content if budget is too low).
+    openrouter_reasoning_max_tokens: int = 512
+    # R1-6: ask OpenRouter to route only to providers that do not collect / train on prompts
+    # (request body ``provider.data_collection = "deny"``). Set false if a model has no such provider.
+    openrouter_data_collection_deny: bool = True
     # 0 = unlimited; otherwise max Gemini API calls per calendar month (process-wide, persisted in media/)
     ai_monthly_budget_limit: int = 0
     # Tier-1 local routing model (Docker service name by default)

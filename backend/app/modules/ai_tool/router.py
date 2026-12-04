@@ -256,6 +256,9 @@ async def send_message_stream(
             streamed_live = True
             await queue.put(("token", text))
 
+        async def on_tool_progress(tool_name: str, summary: str) -> None:
+            await queue.put(("tool_progress", {"tool_name": tool_name, "summary": summary}))
+
         async def run_prompt() -> None:
             try:
                 result = await service.process_prompt(
@@ -266,6 +269,7 @@ async def send_message_stream(
                     prompt=body.prompt.strip(),
                     screen_context=body.context,
                     on_llm_delta=on_llm_delta,
+                    on_tool_progress=on_tool_progress,
                 )
                 await queue.put(("done", result))
             except HTTPException as exc:
@@ -279,6 +283,9 @@ async def send_message_stream(
                 kind, payload = await queue.get()
                 if kind == "token":
                     yield service.format_sse("token", {"text": payload})
+                    continue
+                if kind == "tool_progress":
+                    yield service.format_sse("tool_progress", payload)
                     continue
                 if kind == "http_error":
                     detail = payload.detail if isinstance(payload.detail, str) else "Request failed"

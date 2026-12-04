@@ -46,6 +46,7 @@ from app.workers import medical_certificate_expiry_worker as _medical_certificat
 from app.workers import mis_report_worker as _mis_report_worker  # noqa: E402, F401
 from app.workers import mfg_planning_worker as _mfg_planning_worker  # noqa: E402, F401
 from app.workers import mfg_predictive_worker as _mfg_predictive_worker  # noqa: E402, F401
+from app.modules.ai_tool.predictive import statsforecast_worker as _ai_statsforecast_worker  # noqa: E402, F401
 from app.workers import mgmt_performance_worker as _mgmt_performance_worker  # noqa: E402, F401
 from app.workers import coa_interest_worker as _coa_interest_worker  # noqa: E402, F401
 from app.workers import kpi_daily_worker as _kpi_daily_worker  # noqa: E402, F401

@@ -122,8 +122,12 @@ async def record_agent_usage_log(
     prompt_tokens: int | None,
     completion_tokens: int | None,
     charge_budget: bool = False,
+    failed: bool = False,
 ) -> None:
     """P0-5: write one usage-log row for an agent run so the per-tenant usage report includes it.
+
+    ``failed=True`` (R1-6): the run did not answer, so it is stored as non-billable (cost 0 and
+    ``non_billable:`` feature prefix, see ``ai_tool/usage_class.py``).
 
     ``charge_budget=False`` (default, flag ai_agent_budget_charge_v1 OFF): the monthly token / cost
     counters are NOT changed. ``charge_budget=True``: the same tokens and cost are added to the tenant's
@@ -132,6 +136,11 @@ async def record_agent_usage_log(
     cost, _source = agent_run_cost_usd(model, prompt_tokens, completion_tokens)
     if cost is None:
         return
+    from app.modules.ai_tool.usage_class import usage_feature_label
+
+    feature_label = usage_feature_label("ai_agent", failed=failed)
+    if failed:
+        cost = Decimal("0")
     pt = clamp_tokens(prompt_tokens)
     ct = clamp_tokens(completion_tokens)
     # Savepoint only: a failed usage write must never abort the agent answer that was just saved.
@@ -143,7 +152,7 @@ async def record_agent_usage_log(
                     user_id=user_id,
                     provider="openrouter",
                     model=model[:64] if model else None,
-                    feature="ai_agent",
+                    feature=feature_label,
                     prompt_tokens=pt,
                     completion_tokens=ct,
                     total_tokens=pt + ct,

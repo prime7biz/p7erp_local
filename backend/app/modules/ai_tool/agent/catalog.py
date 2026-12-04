@@ -100,6 +100,7 @@ GATE_INVENTORY = Gate("inventory", "ai.tools.inventory.read", ("inventory.access
 GATE_PRODUCTION = Gate("manufacturing", "ai.tools.production.read", ("production.access",))
 GATE_FINANCE = Gate("finance", "ai.tools.finance.read", ("finance.access",))
 GATE_HR = Gate("hr", "ai.tools.hr.read", ("hr.access",))
+GATE_PAYROLL = Gate("hr", "ai.tools.payroll.read", ("hr.access",))
 GATE_BOM = Gate("merch", "ai.tools.inventory.read", ("merch.access",))
 GATE_SHORTAGE = Gate("merch", "ai.tools.inventory.read", ("merch.access", "inventory.access"))
 GATE_KNOWLEDGE = Gate("knowledge", "ai.tools.knowledge.read")
@@ -194,6 +195,12 @@ async def _include_flags(ctx: AgentContext, tool_name: str) -> dict[str, bool]:
 
 
 # ---- handlers -------------------------------------------------------------------------------
+
+
+async def _expand_domain_tools(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.ai_tool.agent.tool_selection import expand_domain_tools_handler
+
+    return await expand_domain_tools_handler(ctx, args)
 
 
 async def _search_records(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -689,6 +696,130 @@ async def _financial_summary(ctx: AgentContext, args: dict[str, Any]) -> dict[st
     from app.modules.ai_tool.tools import get_financial_summary
 
     return await get_financial_summary(ctx.db, tenant_id=ctx.tenant.id)
+
+
+async def _metric_tool_payload(
+    ctx: AgentContext,
+    metric_id: str,
+    compute: Callable[[AgentContext], Awaitable[dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """Shared Metric Registry compute + ui_blocks for agent tools (Enterprise AI Phase 1)."""
+    from app.modules.ai_tool.semantic.instant_box import build_ui_blocks
+    from app.modules.ai_tool.semantic.metric_registry import METRIC_REGISTRY
+
+    metric = next((m for m in METRIC_REGISTRY if m.metric_id == metric_id), None)
+    if metric is None:
+        return {"summary": "Metric is not configured.", "data": {}, "blocked": True}
+    try:
+        payload = await (compute or metric.compute)(ctx)
+    except Exception:
+        return {"summary": f"{metric.label} could not be computed right now.", "data": {}, "blocked": True}
+    if not isinstance(payload, dict):
+        return {"summary": f"{metric.label} returned no data.", "data": {}, "blocked": True}
+    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
+    ui_blocks = build_ui_blocks(metric, payload)
+    out: dict[str, Any] = {
+        "summary": str(payload.get("summary") or f"{metric.label}: ready."),
+        "data": {**data, "ui_blocks": ui_blocks, "metric_id": metric.metric_id},
+        "citations": [{"label": metric.label, "href": metric.href, "record_type": "metric"}],
+    }
+    if payload.get("blocked"):
+        out["blocked"] = True
+    return out
+
+
+async def _get_stock_valuation(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    return await _metric_tool_payload(ctx, "stock_valuation")
+
+
+async def _get_ar_ap_due(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    return await _metric_tool_payload(ctx, "ar_ap_due")
+
+
+async def _get_salary_cost(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    return await _metric_tool_payload(ctx, "salary_cost")
+
+
+async def _get_budget_vs_actual(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    return await _metric_tool_payload(ctx, "budget_vs_actual")
+
+
+async def _get_cash_runway(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    return await _metric_tool_payload(ctx, "cash_runway")
+
+
+async def _get_finance_health_score(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    return await _metric_tool_payload(ctx, "finance_health_score")
+
+
+async def _get_stock_availability(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.ai_tool.agent.erp_metric_tools import compute_stock_availability
+
+    query = _focus(args, "query")
+
+    async def _compute(c: AgentContext) -> dict[str, Any]:
+        return await compute_stock_availability(c, query or None)
+
+    return await _metric_tool_payload(ctx, "stock_availability", _compute)
+
+
+async def _get_order_tna_heatmap(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.modules.ai_tool.agent.erp_metric_tools import compute_order_tna_heatmap
+
+    try:
+        weeks = int(args.get("weeks") or 8)
+    except (TypeError, ValueError):
+        weeks = 8
+
+    async def _compute(c: AgentContext) -> dict[str, Any]:
+        return await compute_order_tna_heatmap(c, weeks)
+
+    return await _metric_tool_payload(ctx, "order_tna_heatmap", _compute)
+
+
+
+# ---- R1-3 completion: one shared factory for the thin read-only metric wrappers ------------------------------------
+def _metric_handler(metric_id: str, fn_name: str, arg_types: dict[str, type] | None = None) -> ToolHandler:
+    """Build a handler: parse the allowed args, call ``erp_metric_tools.<fn_name>``, wrap like other metric tools."""
+    arg_types = arg_types or {}
+
+    async def _handler(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+        from app.modules.ai_tool.agent import erp_metric_tools
+
+        fn = getattr(erp_metric_tools, fn_name)
+        kwargs: dict[str, Any] = {}
+        for name, kind in arg_types.items():
+            raw = args.get(name)
+            if raw in (None, ""):
+                continue
+            try:
+                kwargs[name] = str(raw).strip()[:MAX_FOCUS_CHARS] if kind is str else kind(raw)
+            except (TypeError, ValueError):
+                continue
+
+        async def _compute(c: AgentContext) -> dict[str, Any]:
+            return await fn(c, **kwargs)
+
+        return await _metric_tool_payload(ctx, metric_id, _compute)
+
+    _handler.__name__ = f"_get_{metric_id}"
+    return _handler
+
+
+def _id_schema(**props: str) -> dict[str, Any]:
+    """Object schema for tools with optional integer / string args (no extra properties allowed)."""
+    out: dict[str, Any] = {}
+    for name, kind in props.items():
+        label = name.replace("_", " ")
+        if kind == "int":
+            out[name] = {"type": "integer", "minimum": 1, "description": f"Numeric {label}."}
+        else:
+            out[name] = {"type": "string", "description": f"{label.capitalize()}."}
+    return {"type": "object", "properties": out, "additionalProperties": False}
+
+
+async def _get_mfg_capacity(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
+    return await _metric_tool_payload(ctx, "mfg_capacity_7d")
 
 
 async def _similar_style_boms(ctx: AgentContext, args: dict[str, Any]) -> dict[str, Any]:
@@ -1363,6 +1494,36 @@ AGENT_TOOLS: dict[str, AgentTool] = {
     t.name: t
     for t in [
         AgentTool(
+            "expand_domain_tools",
+            "List or activate extra ERP tool packs for this investigation. Use when the question needs "
+            "finance, inventory, production, merch, commercial, HR or calendar tools beyond the starter set. "
+            "Pass domains like finance, production, merch, commercial, inventory, hr, calendar.",
+            {
+                "type": "object",
+                "properties": {
+                    "domains": {
+                        "type": "array",
+                        "items": {
+                            "type": "string",
+                            "enum": [
+                                "finance",
+                                "inventory",
+                                "production",
+                                "merch",
+                                "commercial",
+                                "hr",
+                                "calendar",
+                            ],
+                        },
+                        "description": "Domain packs to activate for the rest of this turn.",
+                    }
+                },
+                "additionalProperties": False,
+            },
+            GATE_KNOWLEDGE,
+            _expand_domain_tools,
+        ),
+        AgentTool(
             "search_records",
             "Find customers, orders, purchase orders, items, vendors, vouchers or employees by name, code or number. "
             "Returns ids and links; use get_record_summary for details.",
@@ -1589,6 +1750,234 @@ AGENT_TOOLS: dict[str, AgentTool] = {
             _NO_ARGS,
             GATE_FINANCE,
             _financial_summary,
+        ),
+        AgentTool(
+            "get_stock_valuation",
+            "Total inventory stock value across valued lines (FIFO when available). Use for stock/inventory value KPIs.",
+            _NO_ARGS,
+            GATE_INVENTORY,
+            _get_stock_valuation,
+        ),
+        AgentTool(
+            "get_ar_ap_due",
+            "Debtors and creditors due/open totals (AR/AP). Use for receivables, payables, outstanding money questions.",
+            _NO_ARGS,
+            GATE_FINANCE,
+            _get_ar_ap_due,
+        ),
+        AgentTool(
+            "get_salary_cost",
+            "Monthly salary bill and costed headcount. Needs payroll AI permission (fail-closed).",
+            _NO_ARGS,
+            GATE_PAYROLL,
+            _get_salary_cost,
+        ),
+        AgentTool(
+            "get_mfg_capacity",
+            "Corrected production capacity for the next 7 days (available vs firm load minutes). Needs Manufacturing Intelligence.",
+            _NO_ARGS,
+            GATE_PRODUCTION,
+            _get_mfg_capacity,
+        ),
+        # Enterprise AI R1-3: read-only wrappers in agent/erp_metric_tools.py (same compute as the Metric Registry).
+        AgentTool(
+            "get_budget_vs_actual",
+            "Budget versus actual spend for the latest budget (total budget, actual, variance and top lines).",
+            _NO_ARGS,
+            GATE_FINANCE,
+            _get_budget_vs_actual,
+        ),
+        AgentTool(
+            "get_cash_runway",
+            "Cash runway: current cash, expected net monthly cash flow and how many months the cash lasts.",
+            _NO_ARGS,
+            GATE_FINANCE,
+            _get_cash_runway,
+        ),
+        AgentTool(
+            "get_finance_health_score",
+            "Composite finance health score (0-100) with its transparent sub-scores.",
+            _NO_ARGS,
+            GATE_FINANCE,
+            _get_finance_health_score,
+        ),
+        AgentTool(
+            "get_stock_availability",
+            "Stock availability (on hand, in transit, reserved, available) for items matching a code or name; "
+            "without a query it totals the first items.",
+            {
+                "type": "object",
+                "properties": {"query": {"type": "string", "description": "Item code or name, e.g. 'denim'."}},
+                "additionalProperties": False,
+            },
+            GATE_INVENTORY,
+            _get_stock_availability,
+        ),
+        AgentTool(
+            "get_order_tna_heatmap",
+            "Overdue and upcoming open TNA milestones per phase on open orders, by week. Needs order risk to be on.",
+            {
+                "type": "object",
+                "properties": {"weeks": {"type": "integer", "minimum": 1, "maximum": 12}},
+                "additionalProperties": False,
+            },
+            GATE_ORDERS,
+            _get_order_tna_heatmap,
+        ),
+        # R1-3 completion: thin read-only wrappers (erp_metric_tools.py); they fail closed on flags / ids.
+        AgentTool(
+            'get_party_aging',
+            'Receivable / payable aging by party (not due, 1-30, 31-60, 61-90, 91+ days) with the top overdue parties. Optional party_type.',
+            _id_schema(party_type="str"),
+            GATE_FINANCE,
+            _metric_handler("party_aging", "compute_party_aging", {'party_type': str}),
+        ),
+        AgentTool(
+            'get_overdue_amounts',
+            'Total overdue bill amount across party ledgers and the parties with the most overdue.',
+            _NO_ARGS,
+            GATE_FINANCE,
+            _metric_handler("overdue_amounts", "compute_overdue_amounts"),
+        ),
+        AgentTool(
+            'get_lc_exposure',
+            'LC exposure for one master contract (master_contract_id), or the BTB maturity ladder when no id is given.',
+            _id_schema(master_contract_id="int"),
+            GATE_FINANCE,
+            _metric_handler("lc_exposure", "compute_lc_exposure", {'master_contract_id': int}),
+        ),
+        AgentTool(
+            'get_period_close_readiness',
+            'Read-only checklist of what blocks closing one accounting period (needs period_id). Does not close anything.',
+            _id_schema(period_id="int"),
+            GATE_FINANCE,
+            _metric_handler("period_close_readiness", "compute_period_close_readiness", {'period_id': int}),
+        ),
+        AgentTool(
+            'get_entity_profit',
+            'Gross / nett profit and margin for one order, style, buyer or master contract (needs kind and entity_id). Needs finance control tower and the MIS report permission.',
+            {"type": "object", "properties": {"kind": {"type": "string", "enum": ["order", "style", "buyer", "master_contract"]}, "entity_id": {"type": "integer", "minimum": 1}, "from_date": {"type": "string", "description": "YYYY-MM-DD, optional."}, "to_date": {"type": "string", "description": "YYYY-MM-DD, optional."}}, "additionalProperties": False},
+            GATE_FINANCE,
+            _metric_handler("entity_profit", "compute_entity_profit", {'kind': str, 'entity_id': int, 'from_date': str, 'to_date': str}),
+        ),
+        AgentTool(
+            'get_abc_analysis',
+            'ABC classification of stock items (stored classes: item count and value per class A/B/C). Optional abc_class A, B or C lists those items.',
+            _id_schema(abc_class="str"),
+            GATE_INVENTORY,
+            _metric_handler("abc_analysis", "compute_abc_analysis", {'abc_class': str}),
+        ),
+        AgentTool(
+            'get_low_stock',
+            'Active items at or below their reorder level.',
+            _NO_ARGS,
+            GATE_INVENTORY,
+            _metric_handler("low_stock", "compute_low_stock"),
+        ),
+        AgentTool(
+            'get_style_control',
+            'Style control sheet: orders and chain health for one style (needs style_id). Needs the Material Control hub on.',
+            _id_schema(style_id="int"),
+            GATE_INVENTORY,
+            _metric_handler("style_control", "compute_style_control", {'style_id': int}),
+        ),
+        AgentTool(
+            'get_budget_watchlist',
+            'Material cost-leak watchlist: aged remnants, unbilled GRN, overbuy vs BOM, QC rejects, process loss. Needs material budget plan on.',
+            _NO_ARGS,
+            GATE_INVENTORY,
+            _metric_handler("budget_watchlist", "compute_budget_watchlist"),
+        ),
+        AgentTool(
+            'get_material_variance',
+            'Quoted vs BOM vs actual issue material variance for one order (needs order_id).',
+            _id_schema(order_id="int"),
+            GATE_INVENTORY,
+            _metric_handler("material_variance", "compute_material_variance", {'order_id': int}),
+        ),
+        AgentTool(
+            'get_customer_360',
+            'Customer 360 summary for one customer (needs customer_id).',
+            _id_schema(customer_id="int"),
+            GATE_ORDERS,
+            _metric_handler("customer_360", "compute_customer_360", {'customer_id': int}),
+        ),
+        AgentTool(
+            'get_merch_control_tower',
+            'Merchandising control tower counts: order drift, change requests, BOM status, overdue TNA, planning risk, samples.',
+            _NO_ARGS,
+            GATE_ORDERS,
+            _metric_handler("merch_control_tower", "compute_merch_control_tower"),
+        ),
+        AgentTool(
+            'get_costing_variance',
+            'Tentative (quote/BOM) vs actual (PO/GRN) material cost variance for one order (needs order_id). Money: admin/manager or finance permission only.',
+            _id_schema(order_id="int"),
+            GATE_ORDERS,
+            _metric_handler("costing_variance", "compute_costing_variance", {'order_id': int}),
+        ),
+        AgentTool(
+            'get_pi_outstanding',
+            'Proforma invoice amount versus receipts: what is still outstanding for one PI (needs pi_id).',
+            _id_schema(pi_id="int"),
+            GATE_ORDERS,
+            _metric_handler("pi_outstanding", "compute_pi_outstanding", {'pi_id': int}),
+        ),
+        AgentTool(
+            'get_ci_outstanding',
+            'Commercial invoice total versus receipts: what is still outstanding for one invoice (needs invoice_id).',
+            _id_schema(invoice_id="int"),
+            GATE_ORDERS,
+            _metric_handler("ci_outstanding", "compute_ci_outstanding", {'invoice_id': int}),
+        ),
+        AgentTool(
+            'get_line_loading',
+            'Sewing line loading (firm / soft / draft load, unresolved plan rows) for the next days (default 14). Needs Manufacturing Intelligence.',
+            {"type": "object", "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 31}}, "additionalProperties": False},
+            GATE_MFG_PRED,
+            _metric_handler("line_loading", "compute_line_loading", {'days': int}),
+        ),
+        AgentTool(
+            'get_order_readiness',
+            'Production readiness dimensions (material, commercial, plan) for one order (needs order_id). Needs Manufacturing Intelligence.',
+            _id_schema(order_id="int"),
+            GATE_MFG_PRED,
+            _metric_handler("order_readiness", "compute_order_readiness", {'order_id': int}),
+        ),
+        AgentTool(
+            'get_empirical_efficiency',
+            'Observed (empirical) sewing line efficiency from recent production. Needs predictive intelligence.',
+            _NO_ARGS,
+            GATE_MFG_PRED,
+            _metric_handler("empirical_efficiency", "compute_empirical_efficiency"),
+        ),
+        AgentTool(
+            'get_mfg_anomalies',
+            'Unusual line efficiency, rejection or hourly output in the last days (default 7). Needs predictive intelligence.',
+            {"type": "object", "properties": {"days": {"type": "integer", "minimum": 1, "maximum": 31}}, "additionalProperties": False},
+            GATE_MFG_PRED,
+            _metric_handler("mfg_anomalies", "compute_mfg_anomalies", {'days': int}),
+        ),
+        AgentTool(
+            'get_crew_gap_ot',
+            'Daily crew shortfall and advisory overtime hours. Needs the crew gap / OT advisory on.',
+            _NO_ARGS,
+            GATE_PRODUCTION,
+            _metric_handler("crew_gap_ot", "compute_crew_gap_ot"),
+        ),
+        AgentTool(
+            'get_daily_attendance_manpower',
+            "Today's attendance versus sanctioned manpower grouped by department, section, line or category. Needs Manpower control on.",
+            {"type": "object", "properties": {"group_by": {"type": "string", "enum": ["department", "section", "line", "category"]}}, "additionalProperties": False},
+            GATE_HR,
+            _metric_handler("daily_attendance_manpower", "compute_daily_attendance_manpower", {'group_by': str}),
+        ),
+        AgentTool(
+            'get_smv_ratios',
+            'Manpower and SMV ratios against targets. Needs Manpower control and the SMV panel on.',
+            _NO_ARGS,
+            GATE_HR,
+            _metric_handler("smv_ratios", "compute_smv_ratios"),
         ),
         AgentTool(
             "finance_statement_summary",
@@ -1913,6 +2302,18 @@ AGENT_TOOLS: dict[str, AgentTool] = {
 }
 
 
+# Enterprise AI Phases 2-4: flag-gated read-only tools (definitions in ``enterprise_tools.py``).
+from app.modules.ai_tool.agent import enterprise_tools as _enterprise_tools  # noqa: E402
+
+_ENTERPRISE_GATES: dict[str, Gate] = {
+    "dashboard": GATE_DASHBOARD,
+    "finance": GATE_FINANCE,
+    "production": GATE_PRODUCTION,
+}
+for _n, _d, _p, _g, _h in _enterprise_tools.ENTERPRISE_TOOL_DEFS:
+    AGENT_TOOLS[_n] = AgentTool(_n, _d, _p, _ENTERPRISE_GATES[_g], _h)
+
+
 def openai_tool_specs(tenant: Tenant | None = None) -> list[dict[str, Any]]:
     """Tools offered to the model. Phase 4 reads when ``mfg_predictive_intelligence_v1`` is on."""
     show_mfg = tenant is not None and mfg_predictive_tools_enabled(tenant)
@@ -1920,6 +2321,8 @@ def openai_tool_specs(tenant: Tenant | None = None) -> list[dict[str, Any]]:
         {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.parameters}}
         for t in AGENT_TOOLS.values()
         if show_mfg or t.name not in MFG_PREDICTIVE_TOOL_NAMES
+        if t.name not in _enterprise_tools.ENTERPRISE_TOOL_FLAGS
+        or (tenant is not None and _enterprise_tools.enterprise_tool_enabled(t.name, tenant))
     ]
 
 

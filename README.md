@@ -82,7 +82,7 @@ Use this quick list whenever dependencies or runtime versions change:
 | `AI_CONFIRMATION_TOKEN_PEPPER` | No | (dev default) | Change in production if using AI tool. |
 | `AI_RATE_LIMIT_*` / `AI_TIMEOUT_*` / `AI_CIRCUIT_BREAKER_*` | No | (see `backend/app/config.py`) | Optional tuning for AI module. |
 | `OPENROUTER_API_KEY` | No | (empty) | OpenRouter API key. With `OPENROUTER_MODEL`, tier-1 uses **Ollama first** when `OLLAMA_URL` is set; set `OPENROUTER_TIER1_PREFERRED=true` for cloud first. See `docs/OPENROUTER.md`. |
-| `OPENROUTER_MODEL` | No | `google/gemma-4-31b-it:free` | Model slug on OpenRouter. For fewer 429s, use a slug **without** `:free` and credits (e.g. `google/gemini-2.5-flash-lite`); see `docs/OPENROUTER.md`. |
+| `OPENROUTER_MODEL` | No | `google/gemini-3.8-flash` | Model slug on OpenRouter (paid/credits). Agent mode skips `:free` models unless `AI_AGENT_ALLOW_FREE_MODEL=true`; see `docs/OPENROUTER.md`. |
 | `OPENROUTER_BASE_URL` | No | `https://openrouter.ai/api/v1` | OpenAI-compatible API base. |
 | `OPENROUTER_ENABLED` | No | `true` | Set `false` to skip OpenRouter even if a key is present. |
 | `GEMINI_API_KEY` | No | (empty) | Google Gemini API key (legacy). Off by default; enable with `GEMINI_ENABLED=true` for planning/extraction features that still use Gemini. |

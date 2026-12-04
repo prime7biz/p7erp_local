@@ -276,4 +276,16 @@ export const bn: Messages = {
     errLegal: "নিবন্ধনের জন্য শর্তাবলী, গোপনীয়তা নীতি ও এআই দাবিত্যাগ মেনে নিতে হবে",
     errDpa: "নিবন্ধনের জন্য ডিপিএ মেনে নিতে হবে",
   },
+  aiChat: {
+    toolProgress: "{{label}} যাচাই করা হচ্ছে…",
+    provenance: {
+      verified_actual: "যাচাইকৃত প্রকৃত তথ্য",
+      calculated: "হিসাবকৃত",
+      estimated: "আনুমানিক",
+      forecast: "পূর্বাভাস",
+      hypothetical: "কাল্পনিক পরিস্থিতি",
+      recommendation: "সুপারিশ",
+      unavailable: "পাওয়া যায়নি",
+    },
+  },
 };

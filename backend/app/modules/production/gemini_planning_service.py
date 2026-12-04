@@ -27,20 +27,39 @@ def _current_rate_count(tenant_id: int, window_sec: int) -> int:
 
 
 def get_ai_status(tenant_id: int, tenant_ai_config: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Return effective AI status for UI/debugging (no secrets)."""
+    """Return effective AI status for UI/debugging (no secrets).
+
+    Considers OpenRouter tenant-text path as well as direct Gemini, so production
+    (OpenRouter-only) is not reported as disabled.
+    """
+    from app.modules.ai_tool.llm_provider.openrouter_provider import (
+        is_tenant_text_ai_configured,
+        openrouter_is_configured,
+    )
+
     enabled, api_key, model = _gemini_config(tenant_ai_config)
     s = get_settings()
-    rate_limited = enabled and api_key is not None and _current_rate_count(tenant_id, s.ai_rate_limit_window_seconds) >= s.ai_rate_limit_heavy_per_window
+    text_ready = is_tenant_text_ai_configured()
+    # Tenant override can still explicitly disable AI even when OpenRouter is up.
+    if tenant_ai_config and "enabled" in tenant_ai_config and not bool(tenant_ai_config["enabled"]):
+        text_ready = False
+    if openrouter_is_configured() and getattr(s, "openrouter_tenant_text_enabled", False):
+        model = (s.openrouter_model or model or "").strip() or model
+    rate_limited = (
+        text_ready
+        and _current_rate_count(tenant_id, s.ai_rate_limit_window_seconds)
+        >= s.ai_rate_limit_heavy_per_window
+    )
     reason = "ok"
-    if not enabled:
-        reason = "disabled"
-    elif not api_key:
-        reason = "missing_api_key"
+    if not text_ready:
+        reason = "disabled" if not (enabled or openrouter_is_configured()) else "missing_api_key"
+        if tenant_ai_config and "enabled" in tenant_ai_config and not bool(tenant_ai_config["enabled"]):
+            reason = "disabled"
     elif rate_limited:
         reason = "rate_limited"
     return {
-        "enabled": bool(enabled),
-        "has_api_key": bool(api_key),
+        "enabled": bool(text_ready),
+        "has_api_key": bool(api_key) or openrouter_is_configured(),
         "model": model,
         "rate_limited": bool(rate_limited),
         "reason": reason,
@@ -84,13 +103,20 @@ async def _generate_text(
     prompt: str,
     tenant_ai_config: dict[str, Any] | None = None,
 ) -> str | None:
+    from app.modules.ai_tool.llm_provider.openrouter_provider import is_tenant_text_ai_configured
+
     enabled, api_key, model = _gemini_config(tenant_ai_config)
-    if not enabled or not api_key:
+    # Tenant override can force-disable even when OpenRouter is configured.
+    if tenant_ai_config and "enabled" in tenant_ai_config and not bool(tenant_ai_config["enabled"]):
+        return None
+    if not is_tenant_text_ai_configured() and not (enabled and api_key):
         return None
     if not _rate_ok(tenant_id):
         return None
     s = get_settings()
     timeout = float(s.ai_timeout_heavy_seconds)
+    # Only pass Gemini model override when calling the direct Gemini path; OpenRouter uses OPENROUTER_MODEL.
+    model_override = model if (enabled and api_key) else None
     try:
         return await asyncio.wait_for(
             generate_text_for_tenant(
@@ -99,7 +125,7 @@ async def _generate_text(
                 None,
                 "planning",
                 prompt,
-                model_override=model,
+                model_override=model_override,
             ),
             timeout=timeout,
         )

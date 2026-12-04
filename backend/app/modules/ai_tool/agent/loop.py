@@ -255,14 +255,6 @@ async def execute_tool_call(
         return await _execute_tool_call(ctx, name, raw_args, timeout=timeout)
     except Exception:
         logger.exception("ai_agent_tool_call_crashed tool=%s tenant_id=%s", name[:64], ctx.tenant.id)
-        # Integrity / statement errors abort the Postgres transaction; clear it so the caller
-        # (especially parallel isolated sessions) can still commit or reuse the connection.
-        try:
-            from app.database import safe_async_session_rollback
-
-            await safe_async_session_rollback(ctx.db)
-        except Exception:
-            logger.exception("ai_agent_tool_rollback_failed tool=%s", name[:64])
         return _result(name, "FAILED", f"{name[:64]} failed.", "agent",
                        reason_code="TOOL_EXECUTION_FAILED", error_category="runtime"), []
 
@@ -445,9 +437,9 @@ async def _execute_tool_call_isolated(
     AsyncSession is not concurrency-safe. Each parallel call gets its own session, RLS tenant
     bind, and commit so audit / invocation rows persist even if the request later falls back.
 
-    ``message_id`` is omitted: the parent user message is usually still uncommitted on the
-    request session, so a parallel session cannot see it and would hit
-    ``ai_tool_invocations_message_id_fkey``. Session id is safe (created on an earlier commit).
+    The request path commits the user message before the agent runs, so ``message_id`` is
+    visible to this new connection. If a tool aborts the isolated transaction, roll back
+    before returning so ``gather`` does not surface PendingRollbackError.
     """
     from app.common.rls import bind_session_tenant
     from app.database import AsyncSessionLocal, safe_async_session_rollback
@@ -460,7 +452,7 @@ async def _execute_tool_call_isolated(
                 tenant=ctx.tenant,
                 user=ctx.user,
                 session_id=ctx.session_id,
-                message_id=None,
+                message_id=ctx.message_id,
                 request_id=ctx.request_id,
             )
             result = await execute_tool_call(tool_ctx, name, raw_args, timeout=timeout)
@@ -485,45 +477,24 @@ async def _execute_tool_calls_for_step(
     *,
     tool_timeout: float,
 ) -> list[tuple[AiToolInvocationResult, list[dict[str, Any]]]]:
-    """Execute one model step's tool calls: parallel when 2+ (capped), else on the request session."""
-    if not tool_calls:
-        return []
-    if len(tool_calls) == 1:
-        call = tool_calls[0] or {}
-        fn = call.get("function") or {}
-        return [await execute_tool_call(ctx, str(fn.get("name") or ""), fn.get("arguments"), timeout=tool_timeout)]
+    """Execute one model step's tool calls sequentially on the request session.
 
-    async def _one(call: Any) -> tuple[AiToolInvocationResult, list[dict[str, Any]]]:
-        fn = (call or {}).get("function") or {}
-        return await _execute_tool_call_isolated(
-            ctx,
-            str(fn.get("name") or ""),
-            fn.get("arguments"),
-            timeout=tool_timeout,
-        )
-
-    # Cap concurrency so a chat turn cannot open dozens of DB connections at once.
+    Parallel isolated sessions (separate connections) cannot see the in-flight request
+    transaction / RLS context and were failing live chats with FK errors on
+    ``ai_tool_invocations.message_id`` when the model called 2+ tools. Keep
+    ``_execute_tool_call_isolated`` for a future flag-gated re-enable after broader soak.
+    """
     out: list[tuple[AiToolInvocationResult, list[dict[str, Any]]]] = []
-    for start in range(0, len(tool_calls), MAX_PARALLEL_TOOL_CALLS):
-        batch = tool_calls[start : start + MAX_PARALLEL_TOOL_CALLS]
-        try:
-            out.extend(await asyncio.gather(*[_one(c) for c in batch]))
-        except Exception:
-            logger.exception(
-                "ai_agent_parallel_tools_failed tenant_id=%s; falling back to sequential",
-                ctx.tenant.id,
+    for call in tool_calls or []:
+        fn = (call or {}).get("function") or {}
+        out.append(
+            await execute_tool_call(
+                ctx,
+                str(fn.get("name") or ""),
+                fn.get("arguments"),
+                timeout=tool_timeout,
             )
-            # Same-session sequential fallback keeps the turn alive if the pool rejects parallel work.
-            for call in batch:
-                fn = (call or {}).get("function") or {}
-                out.append(
-                    await execute_tool_call(
-                        ctx,
-                        str(fn.get("name") or ""),
-                        fn.get("arguments"),
-                        timeout=tool_timeout,
-                    )
-                )
+        )
     return out
 
 

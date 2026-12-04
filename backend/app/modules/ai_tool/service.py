@@ -1230,6 +1230,11 @@ async def process_prompt(
             details_json={"record_type": screen_ctx.record_type, "record_id": screen_ctx.record_id},
         )
 
+    # Commit the user turn before agent/parallel tools. Isolated tool sessions open a new
+    # connection and cannot see an uncommitted ai_messages row (FK + RLS), which was causing
+    # live chat to fail with "The assistant failed" when the model called 2+ tools.
+    await db.commit()
+
     t_intent = tracer.now_ms()
     intent_result = detect_intent(prompt)
     tracer.span_end(

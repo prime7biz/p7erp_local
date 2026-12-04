@@ -144,7 +144,7 @@ async def test_failed_agent_run_with_tokens_writes_usage_log(db_session_integrat
 
 
 @pytest.mark.asyncio
-async def test_parallel_tool_step_preserves_order_and_results(db_session_integration, monkeypatch):
+async def test_multi_tool_step_runs_sequentially_in_order(db_session_integration, monkeypatch):
     db = db_session_integration
     tenant, user, _ = await create_admin_tenant_with_user(db)
     ctx = AgentContext(
@@ -153,10 +153,11 @@ async def test_parallel_tool_step_preserves_order_and_results(db_session_integra
         user=user,
         session_id=1,
         message_id=None,
-        request_id="req-parallel",
+        request_id="req-multi",
     )
+    isolated = AsyncMock()
 
-    async def _fake_isolated(c, name, raw_args, *, timeout):
+    async def _fake_sequential(c, name, raw_args, *, timeout):
         return (
             AiToolInvocationResult(
                 tool_name=name,
@@ -168,7 +169,8 @@ async def test_parallel_tool_step_preserves_order_and_results(db_session_integra
             [],
         )
 
-    monkeypatch.setattr(agent_loop, "_execute_tool_call_isolated", _fake_isolated)
+    monkeypatch.setattr(agent_loop, "_execute_tool_call_isolated", isolated)
+    monkeypatch.setattr(agent_loop, "execute_tool_call", _fake_sequential)
     calls = [
         {"id": "1", "function": {"name": "search_records", "arguments": "{}"}},
         {"id": "2", "function": {"name": "get_dashboard_summary", "arguments": "{}"}},
@@ -176,6 +178,7 @@ async def test_parallel_tool_step_preserves_order_and_results(db_session_integra
     results = await agent_loop._execute_tool_calls_for_step(ctx, calls, tool_timeout=5.0)
     assert [r[0].tool_name for r in results] == ["search_records", "get_dashboard_summary"]
     assert [r[0].summary for r in results] == ["ok-search_records", "ok-get_dashboard_summary"]
+    isolated.assert_not_awaited()
 
 
 @pytest.mark.asyncio
@@ -227,8 +230,8 @@ async def test_single_tool_step_uses_request_session_not_isolated(db_session_int
 
 
 @pytest.mark.asyncio
-async def test_isolated_tool_context_drops_uncommitted_message_id(db_session_integration, monkeypatch):
-    """Parallel tools open a new session; the parent user message is not visible there yet."""
+async def test_isolated_tool_context_keeps_committed_message_id(db_session_integration, monkeypatch):
+    """After process_prompt commits the user turn, parallel tools keep message_id for audit links."""
     from unittest.mock import AsyncMock, MagicMock
 
     db = db_session_integration
@@ -270,6 +273,6 @@ async def test_isolated_tool_context_drops_uncommitted_message_id(db_session_int
         parent, "get_dashboard_summary", {}, timeout=5.0
     )
     assert result.status == "SUCCESS"
-    assert seen["message_id"] is None
+    assert seen["message_id"] == 99
     assert seen["session_id"] == 42
     fake_db.commit.assert_awaited()

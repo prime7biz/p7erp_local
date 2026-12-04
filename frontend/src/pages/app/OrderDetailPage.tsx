@@ -215,6 +215,40 @@ export function OrderDetailPage() {
           />
         }
       />
+      {(item.order_type || "").toLowerCase() === "cmt" ? (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
+          <p className="font-semibold">CMT Job Work Order</p>
+          <p className="mt-1 text-xs text-sky-900">
+            Free-issue materials, delivery notes and CM billing live on the linked Inbound Job Work contract — not on a
+            valued Order BOM or Purchase Orders.
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {item.job_work_contract_id ? (
+              <Link
+                to={`/app/production/job-work/${item.job_work_contract_id}`}
+                className="rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs font-medium"
+              >
+                Open job work {item.job_work_contract_no || `#${item.job_work_contract_id}`}
+              </Link>
+            ) : null}
+            {item.style_id ? (
+              <Link
+                to={`/app/merchandising/styles/${item.style_id}`}
+                className="rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs font-medium"
+              >
+                Style / Tech Pack
+              </Link>
+            ) : null}
+            <Link
+              to={`/app/followup?order_id=${item.id}`}
+              className="rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs font-medium"
+            >
+              TNA Calendar
+            </Link>
+          </div>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -239,6 +273,7 @@ export function OrderDetailPage() {
           >
             Create Trade Case
           </button>
+          {(item.order_type || "").toLowerCase() !== "cmt" ? (
           <button
             type="button"
             onClick={() => {
@@ -262,6 +297,7 @@ export function OrderDetailPage() {
           >
             Material requirement
           </button>
+          ) : null}
           <Link
             to={`/app/orders/${item.id}/print`}
             className="rounded-lg border border-border-strong px-3 py-1.5 text-sm text-text-secondary hover:bg-surface-subtle"
@@ -294,7 +330,7 @@ export function OrderDetailPage() {
           Mark steps as N/A when they do not apply (for example local orders with no LC).
         </p>
         <div className="flex flex-wrap gap-3 text-xs items-center">
-          {(["export", "local", "both"] as const).map((t) => (
+          {(["export", "local", "both", "cmt"] as const).map((t) => (
             <label key={t} className="flex items-center gap-1 cursor-pointer">
               <input
                 type="radio"
@@ -418,6 +454,7 @@ export function OrderDetailPage() {
               Quotation
             </Link>
           ) : null}
+          {(item.order_type || "").toLowerCase() !== "cmt" ? (
           <Link
             to={`/app/bom?orderId=${item.id}`}
             title={rc?.bom_exists ? "Order BOM exists" : "Open BOM builder for this order"}
@@ -425,6 +462,14 @@ export function OrderDetailPage() {
           >
             View BOM{rc?.bom_exists ? " ✓" : ""}
           </Link>
+          ) : (
+            <span
+              title="CMT orders use free-issue materials on the linked Job Work contract"
+              className="rounded-lg border border-border bg-surface-subtle px-2.5 py-1 text-xs text-text-muted"
+            >
+              BOM N/A (CMT)
+            </span>
+          )}
           <Link
             to={`/app/inventory/purchase-orders?order_id=${item.id}`}
             title={`${rc?.po_count ?? 0} purchase order(s) for this order`}
@@ -515,6 +560,7 @@ export function OrderDetailPage() {
               {packingLists.length > 2 ? ` +${packingLists.length - 2}` : ""}
             </span>
           ) : null}
+          {(item.order_type || "").toLowerCase() !== "cmt" ? (
           <button
             type="button"
             disabled={generatePosBusy}
@@ -523,6 +569,11 @@ export function OrderDetailPage() {
           >
             {generatePosBusy ? "Generating POs…" : "Generate POs from BOM"}
           </button>
+          ) : (
+            <span className="rounded-lg border border-border bg-surface-subtle px-2.5 py-1 text-xs text-text-muted">
+              Generate POs N/A (CMT free-issue)
+            </span>
+          )}
         </div>
       </section>
 

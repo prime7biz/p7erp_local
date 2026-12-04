@@ -263,6 +263,12 @@ const StylePrintPage = lazy(() => import("@/pages/print/StylePrintPage").then((m
 const ProformaInvoicePrintPage = lazy(() =>
   import("@/pages/print/ProformaInvoicePrintPage").then((m) => ({ default: m.ProformaInvoicePrintPage })),
 );
+const JobWorkContractPrintPage = lazy(() =>
+  import("@/pages/print/JobWorkContractPrintPage").then((m) => ({ default: m.JobWorkContractPrintPage })),
+);
+const JobWorkDeliveryPrintPage = lazy(() =>
+  import("@/pages/print/JobWorkDeliveryPrintPage").then((m) => ({ default: m.JobWorkDeliveryPrintPage })),
+);
 const ProformaInvoiceFormPage = lazy(() =>
   import("@/pages/app/commercial/ProformaInvoiceFormPage").then((m) => ({ default: m.ProformaInvoiceFormPage })),
 );
@@ -844,6 +850,15 @@ export function AppProtectedRouter() {
       <Route element={<PermissionRouteGuard permissionKey={ROUTE_PERMISSION.inventory} />}>
         <Route path="inventory/purchase-orders/:id/print" element={<PurchaseOrderPrintPage />} />
         <Route path="inventory/goods-receiving/:id/print" element={<GoodsReceivingPrintPage />} />
+      </Route>
+      <Route element={<PermissionRouteGuard permissionKey={ROUTE_PERMISSION.production} />}>
+        <Route element={<InboundJobWorkFeatureRouteGuard />}>
+          <Route path="production/job-work/:jobId/print" element={<JobWorkContractPrintPage />} />
+          <Route
+            path="production/job-work/:jobId/deliveries/:deliveryId/print"
+            element={<JobWorkDeliveryPrintPage />}
+          />
+        </Route>
       </Route>
       <Route
         element={

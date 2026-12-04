@@ -67,6 +67,10 @@ async def on_voucher_posted(
         is_party_note_voucher,
     )
 
+    # Reversal vouchers must not create a second PartyLedgerBill; cancel path uses on_voucher_cancelled.
+    if getattr(voucher, "reverses_voucher_id", None) is not None:
+        return
+
     # CN/DN against a specific bill: one dedicated path (not tied to the party ledger flag,
     # same as before) so the generic per-line bill below cannot reduce the outstanding again.
     if is_party_note_voucher(voucher):

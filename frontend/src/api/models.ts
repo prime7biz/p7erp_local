@@ -7695,6 +7695,9 @@ export interface OrderResponse {
   pipeline_na_steps?: string[] | null;
   order_type?: string | null;
   master_contract_id?: number | null;
+  /** Linked inbound job work when this is a CMT order (order_type=cmt). */
+  job_work_contract_id?: number | null;
+  job_work_contract_no?: string | null;
   rm_inhouse_pct?: number | null;
   remarks: string | null;
   created_at: string;

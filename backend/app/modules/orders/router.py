@@ -141,6 +141,8 @@ def _to_order_response(
   financial_status: OrderFinancialStatusOut | None = None,
   sewing_line_summary: OrderSewingLineSummaryOut | None = None,
   related_counts: dict | None = None,
+  job_work_contract_id: int | None = None,
+  job_work_contract_no: str | None = None,
 ) -> OrderResponse:
   commission_value = float(order.commission_value) if order.commission_value is not None else None
   snap = order.commercial_snapshot_json if isinstance(order.commercial_snapshot_json, dict) else None
@@ -188,7 +190,34 @@ def _to_order_response(
     financial_status=financial_status,
     sewing_line_summary=sewing_line_summary,
     related_counts=rc,
+    job_work_contract_id=job_work_contract_id,
+    job_work_contract_no=job_work_contract_no,
   )
+
+
+async def _job_work_links_by_order(
+  db: AsyncSession,
+  tenant_id: int,
+  order_ids: list[int],
+) -> dict[int, tuple[int, str]]:
+  """Map order_id -> (job_work_contract_id, contract_no) for linked CMT transfers."""
+  if not order_ids:
+    return {}
+  from app.models.job_work import JobWorkContract
+
+  rows = (
+    await db.execute(
+      select(JobWorkContract.linked_order_id, JobWorkContract.id, JobWorkContract.contract_no).where(
+        JobWorkContract.tenant_id == tenant_id,
+        JobWorkContract.linked_order_id.in_(order_ids),
+      )
+    )
+  ).all()
+  out: dict[int, tuple[int, str]] = {}
+  for linked_order_id, cid, cno in rows:
+    if linked_order_id is not None:
+      out[int(linked_order_id)] = (int(cid), str(cno))
+  return out
 
 
 async def _is_tenant_admin(user: User, db: AsyncSession) -> bool:
@@ -334,8 +363,10 @@ async def list_orders(
 
   fin_by_id: dict[int, OrderFinancialStatusOut] = {}
   sew_by_id: dict[int, OrderSewingLineSummaryOut] = {}
+  jw_by_id: dict[int, tuple[int, str]] = {}
   if rows:
     fin_by_id, sew_by_id = await build_order_list_summaries(db, tenant_id=tenant.id, orders=list(rows))
+    jw_by_id = await _job_work_links_by_order(db, tenant.id, [r.id for r in rows])
 
   return [
     _to_order_response(
@@ -349,6 +380,8 @@ async def list_orders(
       tenant=tenant,
       financial_status=fin_by_id.get(r.id),
       sewing_line_summary=sew_by_id.get(r.id),
+      job_work_contract_id=jw_by_id.get(r.id, (None, None))[0],
+      job_work_contract_no=jw_by_id.get(r.id, (None, None))[1],
     )
     for r in rows
   ]
@@ -429,11 +462,14 @@ async def list_orders_paginated(
 
   fin_by_id: dict[int, OrderFinancialStatusOut] = {}
   sew_by_id: dict[int, OrderSewingLineSummaryOut] = {}
+  jw_by_id: dict[int, tuple[int, str]] = {}
   if orders_only:
     fin_by_id, sew_by_id = await build_order_list_summaries(db, tenant_id=tenant.id, orders=orders_only)
+    jw_by_id = await _job_work_links_by_order(db, tenant.id, [r.id for r in orders_only])
 
   items: list[OrderResponse] = []
   for order, cust_name, quot_code in row_tuples:
+    jw_link = jw_by_id.get(order.id)
     items.append(
       _to_order_response(
         order,
@@ -448,6 +484,8 @@ async def list_orders_paginated(
         quotation_code=quot_code,
         financial_status=fin_by_id.get(order.id),
         sewing_line_summary=sew_by_id.get(order.id),
+        job_work_contract_id=jw_link[0] if jw_link else None,
+        job_work_contract_no=jw_link[1] if jw_link else None,
       )
     )
 
@@ -735,6 +773,8 @@ async def get_order(
   from app.modules.orders.related_counts_service import build_order_related_counts
 
   related_counts = await build_order_related_counts(db, tenant_id=tenant.id, order_id=order.id)
+  jw = await _job_work_links_by_order(db, tenant.id, [order.id])
+  jw_link = jw.get(order.id)
 
   return _to_order_response(
     order,
@@ -746,6 +786,8 @@ async def get_order(
     else None,
     tenant=tenant,
     related_counts=related_counts,
+    job_work_contract_id=jw_link[0] if jw_link else None,
+    job_work_contract_no=jw_link[1] if jw_link else None,
   )
 
 

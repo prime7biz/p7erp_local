@@ -218,6 +218,26 @@ export function AiChatProvider({ children }: { children: React.ReactNode }) {
         return true;
       } catch (e) {
         setMessages((prev) => prev.filter((m) => m.id !== -1 && m.id !== -2));
+        // The server may already have saved this question's reply before the stream broke.
+        try {
+          const rows = await aiChatApi.aiListMessages(sid);
+          const last = rows[rows.length - 1];
+          const prev = rows[rows.length - 2];
+          if (
+            last?.role === "assistant" &&
+            last.content.trim() &&
+            prev?.role === "user" &&
+            prev.content === prompt
+          ) {
+            setMessages(rows);
+            const raw = (last.content_json || {}) as { tool_results?: AiToolInvocationResult[] };
+            setLastToolResults(Array.isArray(raw.tool_results) ? raw.tool_results : []);
+            setError("");
+            return true;
+          }
+        } catch {
+          // Keep the original send error below.
+        }
         setError(e instanceof Error ? e.message : "Failed to send message");
         return false;
       } finally {

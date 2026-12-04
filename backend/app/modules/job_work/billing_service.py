@@ -21,9 +21,38 @@ from app.models.job_work import JobWorkBill, JobWorkReceipt
 from app.modules.finance.auto_posting_service import AutoPostingLine, create_system_voucher, to_money_decimal
 from app.modules.finance.system_coa_seeding_service import resolve_system_ledger
 from app.modules.job_work.access import ensure_not_closed, get_contract_for_tenant
+from app.modules.job_work.accounting_validation import validate_accounting_tags
 from app.modules.job_work.money import ZERO, money2, q4, rate6, s2, s4
 from app.modules.job_work.schemas import BillCreate, ReceiptCreate
 from app.modules.job_work.serializers import bill_out, billable_qty, receipt_out
+
+
+async def _voucher_numbers(db: AsyncSession, tenant_id: int, ids: set[int]) -> dict[int, str]:
+    if not ids:
+        return {}
+    rows = (
+        await db.execute(
+            select(Voucher.id, Voucher.voucher_number).where(
+                Voucher.tenant_id == tenant_id,
+                Voucher.id.in_(ids),
+            )
+        )
+    ).all()
+    return {int(i): str(n) for i, n in rows}
+
+
+async def _ob_bill_nos(db: AsyncSession, tenant_id: int, ids: set[int]) -> dict[int, str]:
+    if not ids:
+        return {}
+    rows = (
+        await db.execute(
+            select(OutstandingBill.id, OutstandingBill.bill_no).where(
+                OutstandingBill.tenant_id == tenant_id,
+                OutstandingBill.id.in_(ids),
+            )
+        )
+    ).all()
+    return {int(i): str(n) for i, n in rows}
 
 
 async def _replay_bill(db: AsyncSession, tenant_id: int, source_ref: str) -> JobWorkBill | None:
@@ -74,7 +103,20 @@ async def create_bill(
             source_ref = f"JOB_WORK_CM:{contract.id}:{body.request_id.strip()}"
             replay = await _replay_bill(db, tenant.id, source_ref)
             if replay is not None:
-                return bill_out(replay)
+                nums = await _voucher_numbers(
+                    db,
+                    tenant.id,
+                    {x for x in (replay.voucher_id, replay.reverse_voucher_id) if x},
+                )
+                ob_nos = await _ob_bill_nos(
+                    db, tenant.id, {replay.outstanding_bill_id} if replay.outstanding_bill_id else set()
+                )
+                return bill_out(
+                    replay,
+                    voucher_number=nums.get(replay.voucher_id) if replay.voucher_id else None,
+                    reverse_voucher_number=nums.get(replay.reverse_voucher_id) if replay.reverse_voucher_id else None,
+                    ar_bill_no=ob_nos.get(replay.outstanding_bill_id) if replay.outstanding_bill_id else None,
+                )
         else:
             source_ref = None
 
@@ -84,6 +126,15 @@ async def create_bill(
             raise HTTPException(status_code=400, detail="Nothing left to bill")
         if qty > remaining:
             raise HTTPException(status_code=400, detail="qty_billed exceeds billable delivered qty")
+
+        await validate_accounting_tags(
+            db,
+            tenant,
+            cost_center_id=contract.cost_center_id,
+            ar_account_id=contract.ar_account_id,
+            revenue_account_id=contract.revenue_account_id,
+            customer_id=contract.customer_id,
+        )
 
         cm_rate = money2(contract.cm_rate, field="cm_rate")
         net = money2(qty * cm_rate, field="net_amount")
@@ -106,20 +157,24 @@ async def create_bill(
         if source_ref is None:
             source_ref = f"JOB_WORK_CM:{contract.id}:{bill_no}"
 
-        lines = [
-            AutoPostingLine(
-                entry_type="DEBIT",
-                amount=gross,
-                system_code="ACCOUNTS_RECEIVABLE_TRADE",
-                notes=f"Job work CM {contract.contract_no}",
-            ),
-            AutoPostingLine(
-                entry_type="CREDIT",
-                amount=net,
-                system_code="SERVICE_REVENUE",
-                notes=f"Job work CM {contract.contract_no}",
-            ),
-        ]
+        cc_id = contract.cost_center_id
+        ar_line = AutoPostingLine(
+            entry_type="DEBIT",
+            amount=gross,
+            account_id=contract.ar_account_id,
+            system_code=None if contract.ar_account_id else "ACCOUNTS_RECEIVABLE_TRADE",
+            cost_center_id=cc_id,
+            notes=f"Job work CM {contract.contract_no}",
+        )
+        rev_line = AutoPostingLine(
+            entry_type="CREDIT",
+            amount=net,
+            account_id=contract.revenue_account_id,
+            system_code=None if contract.revenue_account_id else "SERVICE_REVENUE",
+            cost_center_id=cc_id,
+            notes=f"Job work CM {contract.contract_no}",
+        )
+        lines = [ar_line, rev_line]
         if vat_amt > ZERO:
             try:
                 await resolve_system_ledger(db, tenant.id, "VAT_PAYABLE_OUTPUT")
@@ -133,6 +188,7 @@ async def create_bill(
                     entry_type="CREDIT",
                     amount=vat_amt,
                     system_code="VAT_PAYABLE_OUTPUT",
+                    cost_center_id=cc_id,
                     notes=f"VAT on job work {contract.contract_no}",
                 )
             )
@@ -161,6 +217,7 @@ async def create_bill(
             tenant_id=tenant.id,
             bill_no=ar_bill_no,
             party_name=party_name,
+            customer_id=contract.customer_id,
             bill_type="RECEIVABLE",
             bill_date=bill_date,
             due_date=bill_date + timedelta(days=30),
@@ -218,8 +275,13 @@ async def create_bill(
             extra={"bill_id": bill.id, "voucher_id": voucher.id},
         )
         await db.commit()
-        return bill_out(bill)
+        return bill_out(
+            bill,
+            voucher_number=voucher.voucher_number,
+            ar_bill_no=ar_bill_no,
+        )
     except HTTPException:
+        await safe_async_session_rollback(db)
         raise
     except Exception:
         await safe_async_session_rollback(db)
@@ -228,14 +290,30 @@ async def create_bill(
 
 async def list_bills(db: AsyncSession, tenant: Tenant, contract_id: int):
     await get_contract_for_tenant(db, tenant_id=tenant.id, contract_id=contract_id)
-    rows = (
-        await db.execute(
-            select(JobWorkBill)
-            .where(JobWorkBill.tenant_id == tenant.id, JobWorkBill.contract_id == contract_id)
-            .order_by(JobWorkBill.id.desc())
+    rows = list(
+        (
+            await db.execute(
+                select(JobWorkBill)
+                .where(JobWorkBill.tenant_id == tenant.id, JobWorkBill.contract_id == contract_id)
+                .order_by(JobWorkBill.id.desc())
+            )
+        ).scalars().all()
+    )
+    v_ids = {r.voucher_id for r in rows if r.voucher_id} | {
+        r.reverse_voucher_id for r in rows if r.reverse_voucher_id
+    }
+    ob_ids = {r.outstanding_bill_id for r in rows if r.outstanding_bill_id}
+    nums = await _voucher_numbers(db, tenant.id, v_ids)
+    ob_nos = await _ob_bill_nos(db, tenant.id, ob_ids)
+    return [
+        bill_out(
+            r,
+            voucher_number=nums.get(r.voucher_id) if r.voucher_id else None,
+            reverse_voucher_number=nums.get(r.reverse_voucher_id) if r.reverse_voucher_id else None,
+            ar_bill_no=ob_nos.get(r.outstanding_bill_id) if r.outstanding_bill_id else None,
         )
-    ).scalars().all()
-    return [bill_out(r) for r in rows]
+        for r in rows
+    ]
 
 
 async def cancel_bill(db: AsyncSession, tenant: Tenant, user: User, contract_id: int, bill_id: int):
@@ -248,7 +326,18 @@ async def cancel_bill(db: AsyncSession, tenant: Tenant, user: User, contract_id:
         if bill is None or bill.tenant_id != tenant.id or bill.contract_id != contract.id:
             raise HTTPException(status_code=404, detail="Bill not found")
         if (bill.status or "").upper() == "CANCELLED":
-            return bill_out(bill)
+            nums = await _voucher_numbers(
+                db, tenant.id, {x for x in (bill.voucher_id, bill.reverse_voucher_id) if x}
+            )
+            ob_nos = await _ob_bill_nos(
+                db, tenant.id, {bill.outstanding_bill_id} if bill.outstanding_bill_id else set()
+            )
+            return bill_out(
+                bill,
+                voucher_number=nums.get(bill.voucher_id) if bill.voucher_id else None,
+                reverse_voucher_number=nums.get(bill.reverse_voucher_id) if bill.reverse_voucher_id else None,
+                ar_bill_no=ob_nos.get(bill.outstanding_bill_id) if bill.outstanding_bill_id else None,
+            )
         if money2(bill.amount_received) > ZERO:
             raise HTTPException(status_code=409, detail="Cannot cancel a bill that has receipts")
         if bill.voucher_id is None:
@@ -274,7 +363,18 @@ async def cancel_bill(db: AsyncSession, tenant: Tenant, user: User, contract_id:
             bill.status = "CANCELLED"
             bill.reverse_voucher_id = existing_cancel.id
             await db.commit()
-            return bill_out(bill)
+            nums = await _voucher_numbers(
+                db, tenant.id, {x for x in (bill.voucher_id, bill.reverse_voucher_id) if x}
+            )
+            ob_nos = await _ob_bill_nos(
+                db, tenant.id, {bill.outstanding_bill_id} if bill.outstanding_bill_id else set()
+            )
+            return bill_out(
+                bill,
+                voucher_number=nums.get(bill.voucher_id) if bill.voucher_id else None,
+                reverse_voucher_number=nums.get(bill.reverse_voucher_id) if bill.reverse_voucher_id else None,
+                ar_bill_no=ob_nos.get(bill.outstanding_bill_id) if bill.outstanding_bill_id else None,
+            )
 
         # Reverse by flipping DEBIT/CREDIT of the original posted lines via system voucher reconstruction
         from app.models.finance import VoucherLine
@@ -294,6 +394,7 @@ async def cancel_bill(db: AsyncSession, tenant: Tenant, user: User, contract_id:
                 entry_type="CREDIT" if (ln.entry_type or "").upper() == "DEBIT" else "DEBIT",
                 amount=to_money_decimal(ln.amount),
                 account_id=ln.account_id,
+                cost_center_id=ln.cost_center_id,
                 notes=f"Reverse {bill.bill_no}",
             )
             for ln in src_lines
@@ -313,9 +414,8 @@ async def cancel_bill(db: AsyncSession, tenant: Tenant, user: User, contract_id:
             base_currency=(tenant.base_currency or "BDT"),
             exchange_rate=bill.exchange_rate,
             auto_post=True,
+            reverses_voucher_id=original.id,
         )
-        # Link like finance.reverse_voucher so books cannot be reversed twice from the UI.
-        rev.reverses_voucher_id = original.id
         original.status = "REVERSED"
         original.reversed_by_voucher_id = rev.id
         from app.modules.finance.party_ledger_hooks import on_voucher_cancelled
@@ -348,8 +448,14 @@ async def cancel_bill(db: AsyncSession, tenant: Tenant, user: User, contract_id:
             extra={"bill_id": bill.id, "reverse_voucher_id": rev.id},
         )
         await db.commit()
-        return bill_out(bill)
+        return bill_out(
+            bill,
+            voucher_number=original.voucher_number,
+            reverse_voucher_number=rev.voucher_number,
+            ar_bill_no=None,
+        )
     except HTTPException:
+        await safe_async_session_rollback(db)
         raise
     except Exception:
         await safe_async_session_rollback(db)
@@ -405,7 +511,18 @@ async def create_receipt(
                     )
                 ).scalar_one_or_none()
                 if existing_r:
-                    return receipt_out(existing_r)
+                    nums = await _voucher_numbers(
+                        db, tenant.id, {existing_r.voucher_id} if existing_r.voucher_id else set()
+                    )
+                    cash_label = None
+                    cash = await db.get(ChartOfAccount, existing_r.cash_or_bank_account_id)
+                    if cash and cash.tenant_id == tenant.id:
+                        cash_label = f"{cash.account_number} — {cash.name}"
+                    return receipt_out(
+                        existing_r,
+                        voucher_number=nums.get(existing_r.voucher_id) if existing_r.voucher_id else None,
+                        cash_account_label=cash_label,
+                    )
                 raise HTTPException(
                     status_code=409,
                     detail="A voucher already exists for this receipt request_id; refresh and retry",
@@ -417,20 +534,47 @@ async def create_receipt(
             source_ref = f"JOB_WORK_RCPT:{bill.id}:{receipt_no}"
 
         cash_acct = await ensure_owned(db, ChartOfAccount, body.cash_or_bank_account_id, tenant.id, "Account")
-        from app.models.finance import AccountGroup
+        from app.models.finance import AccountGroup, VoucherLine
 
-        cash_ok = bool(getattr(cash_acct, "is_bank_account", False))
-        if not cash_ok and cash_acct.group_id:
-            grp = await db.get(AccountGroup, cash_acct.group_id)
-            if grp and grp.tenant_id == tenant.id and (
-                bool(grp.is_bank_group) or "cash" in (grp.code or "").lower() or "bank" in (grp.code or "").lower()
-            ):
-                cash_ok = True
+        if not bool(cash_acct.is_active):
+            raise HTTPException(status_code=400, detail="Cash/bank account is inactive")
+        if (cash_acct.account_type or "").strip().lower() != "posting":
+            raise HTTPException(status_code=400, detail="Cash/bank account must be a posting account")
+        grp = await db.get(AccountGroup, cash_acct.group_id) if cash_acct.group_id else None
+        if grp is None or grp.tenant_id != tenant.id:
+            raise HTTPException(status_code=400, detail="Cash/bank account group not found")
+        if not bool(grp.is_active) or not bool(grp.allow_posting):
+            raise HTTPException(status_code=400, detail="Cash/bank account group does not allow posting")
+        nature = (grp.nature or "").strip().lower()
+        if nature not in {"asset", "assets"}:
+            raise HTTPException(status_code=400, detail="Cash/bank account must be an Asset nature ledger")
+        cash_ok = bool(getattr(cash_acct, "is_bank_account", False)) or bool(grp.is_bank_group)
         name_l = (cash_acct.name or "").lower()
-        if not cash_ok and ("cash" in name_l or "bank" in name_l):
+        code_l = (grp.code or "").lower()
+        if not cash_ok and ("cash" in name_l or "bank" in name_l or "cash" in code_l or "bank" in code_l):
             cash_ok = True
         if not cash_ok:
             raise HTTPException(status_code=400, detail="Choose a cash or bank ledger for the receipt")
+
+        # Resolve AR credit from the bill's posted DEBIT voucher line.
+        ar_account_id: int | None = None
+        if bill.voucher_id is not None:
+            debit_row = (
+                await db.execute(
+                    select(VoucherLine)
+                    .where(
+                        VoucherLine.tenant_id == tenant.id,
+                        VoucherLine.voucher_id == bill.voucher_id,
+                        VoucherLine.entry_type == "DEBIT",
+                    )
+                    .limit(1)
+                )
+            ).scalar_one_or_none()
+            if debit_row is not None:
+                ar_account_id = debit_row.account_id
+        if ar_account_id is None:
+            ar_account_id = contract.ar_account_id
+
         amount = money2(body.amount, field="amount")
         if amount <= ZERO:
             raise HTTPException(status_code=400, detail="amount must be greater than zero")
@@ -447,31 +591,32 @@ async def create_receipt(
             rcpt_fx = rate6("1")
 
         receipt_date = body.receipt_date or today_local(tenant)
-        if not body.request_id:
-            # receipt_no already allocated above
-            pass
-        else:
+        if body.request_id:
             receipt_no = await next_tenant_code(
                 db, model=JobWorkReceipt, tenant_id=tenant.id, prefix="JWR-", width=4
             )
 
+        cc_id = contract.cost_center_id
         # Base-currency AR credit uses bill rate; cash debit uses receipt rate; difference -> FX gain/loss
         ar_base = (amount * bill_fx).quantize(Decimal("0.0001"))
         cash_base = (amount * rcpt_fx).quantize(Decimal("0.0001"))
         diff = cash_base - ar_base
 
+        ar_kwargs: dict = {"account_id": ar_account_id} if ar_account_id else {"system_code": "ACCOUNTS_RECEIVABLE_TRADE"}
         lines: list[AutoPostingLine] = [
             AutoPostingLine(
                 entry_type="DEBIT",
                 amount=amount,
                 account_id=body.cash_or_bank_account_id,
+                cost_center_id=cc_id,
                 notes=f"Receipt {receipt_no}",
             ),
             AutoPostingLine(
                 entry_type="CREDIT",
                 amount=amount,
-                system_code="ACCOUNTS_RECEIVABLE_TRADE",
+                cost_center_id=cc_id,
                 notes=f"Receipt {receipt_no}",
+                **ar_kwargs,
             ),
         ]
         # When rates differ, create_system_voucher applies one rate to all lines — so for FX
@@ -485,13 +630,15 @@ async def create_receipt(
                     entry_type="DEBIT",
                     amount=cash_base,
                     account_id=body.cash_or_bank_account_id,
+                    cost_center_id=cc_id,
                     notes=f"Receipt {receipt_no} (base)",
                 ),
                 AutoPostingLine(
                     entry_type="CREDIT",
                     amount=ar_base,
-                    system_code="ACCOUNTS_RECEIVABLE_TRADE",
+                    cost_center_id=cc_id,
                     notes=f"Receipt {receipt_no} (base)",
+                    **ar_kwargs,
                 ),
             ]
             if diff > ZERO:
@@ -507,6 +654,7 @@ async def create_receipt(
                         entry_type="CREDIT",
                         amount=diff,
                         system_code="EXCHANGE_GAIN",
+                        cost_center_id=cc_id,
                         notes="FX gain on job work receipt",
                     )
                 )
@@ -523,6 +671,7 @@ async def create_receipt(
                         entry_type="DEBIT",
                         amount=abs(diff),
                         system_code="EXCHANGE_LOSS",
+                        cost_center_id=cc_id,
                         notes="FX loss on job work receipt",
                     )
                 )
@@ -585,8 +734,10 @@ async def create_receipt(
             extra={"receipt_id": receipt.id, "bill_id": bill.id, "voucher_id": voucher.id},
         )
         await db.commit()
-        return receipt_out(receipt)
+        cash_label = f"{cash_acct.account_number} — {cash_acct.name}"
+        return receipt_out(receipt, voucher_number=voucher.voucher_number, cash_account_label=cash_label)
     except HTTPException:
+        await safe_async_session_rollback(db)
         raise
     except Exception:
         await safe_async_session_rollback(db)
@@ -595,14 +746,37 @@ async def create_receipt(
 
 async def list_receipts(db: AsyncSession, tenant: Tenant, contract_id: int):
     await get_contract_for_tenant(db, tenant_id=tenant.id, contract_id=contract_id)
-    rows = (
-        await db.execute(
-            select(JobWorkReceipt)
-            .where(JobWorkReceipt.tenant_id == tenant.id, JobWorkReceipt.contract_id == contract_id)
-            .order_by(JobWorkReceipt.id.desc())
+    rows = list(
+        (
+            await db.execute(
+                select(JobWorkReceipt)
+                .where(JobWorkReceipt.tenant_id == tenant.id, JobWorkReceipt.contract_id == contract_id)
+                .order_by(JobWorkReceipt.id.desc())
+            )
+        ).scalars().all()
+    )
+    v_ids = {r.voucher_id for r in rows if r.voucher_id}
+    cash_ids = {r.cash_or_bank_account_id for r in rows}
+    nums = await _voucher_numbers(db, tenant.id, v_ids)
+    cash_labels: dict[int, str] = {}
+    if cash_ids:
+        for acct in (
+            await db.execute(
+                select(ChartOfAccount).where(
+                    ChartOfAccount.tenant_id == tenant.id,
+                    ChartOfAccount.id.in_(cash_ids),
+                )
+            )
+        ).scalars().all():
+            cash_labels[acct.id] = f"{acct.account_number} — {acct.name}"
+    return [
+        receipt_out(
+            r,
+            voucher_number=nums.get(r.voucher_id) if r.voucher_id else None,
+            cash_account_label=cash_labels.get(r.cash_or_bank_account_id),
         )
-    ).scalars().all()
-    return [receipt_out(r) for r in rows]
+        for r in rows
+    ]
 
 
 async def open_ar_amount(db: AsyncSession, tenant_id: int, contract_id: int) -> Decimal:

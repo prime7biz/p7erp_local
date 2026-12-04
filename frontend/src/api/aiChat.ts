@@ -70,7 +70,12 @@ export const aiChatApi = {
   ): Promise<AiChatResponse> {
     const tid = getTenantId();
     const token = getToken();
-    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      // Tells Nginx to skip gzip. Gzip holds the stream until it ends, so a failed
+      // reply never reaches the screen.
+      Accept: "text/event-stream",
+    };
     if (tid) headers["X-Tenant-Id"] = String(tid);
     if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch(`${API_BASE}/api/v1/ai-tool/sessions/${sessionId}/messages/stream`, {

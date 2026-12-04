@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
+from typing import Any
+
 from sqlalchemy import (
     Boolean,
     Date,
@@ -18,6 +20,7 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.types import JSON
 
 from app.database import Base
 
@@ -57,6 +60,33 @@ class JobWorkContract(Base):
     contract_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     due_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    terms_and_conditions: Mapped[list[Any] | None] = mapped_column(JSON, nullable=True)
+    payment_terms: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    our_signatory_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    our_signatory_designation: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    principal_signatory_name: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    principal_signatory_designation: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    contract_signed_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    cost_center_id: Mapped[int | None] = mapped_column(
+        ForeignKey("cost_centers.id", ondelete="SET NULL", name="fk_job_work_contracts_cost_center_id"),
+        nullable=True,
+        index=True,
+    )
+    ar_account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("chart_of_accounts.id", ondelete="SET NULL", name="fk_job_work_contracts_ar_account_id"),
+        nullable=True,
+        index=True,
+    )
+    revenue_account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("chart_of_accounts.id", ondelete="SET NULL", name="fk_job_work_contracts_revenue_account_id"),
+        nullable=True,
+        index=True,
+    )
+    linked_order_id: Mapped[int | None] = mapped_column(
+        ForeignKey("orders.id", ondelete="SET NULL", name="fk_job_work_contracts_linked_order_id"),
+        nullable=True,
+        index=True,
+    )
     qty_ordered_total: Mapped[str] = mapped_column(String(32), nullable=False, default="0")
     qty_produced_total: Mapped[str] = mapped_column(String(32), nullable=False, default="0")
     qty_delivered_accepted: Mapped[str] = mapped_column(String(32), nullable=False, default="0")

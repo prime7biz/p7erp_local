@@ -343,6 +343,14 @@ async def create_bom_from_order(
     ).scalar_one_or_none()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
+    if (order.order_type or "").lower() == "cmt":
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                "CMT orders use customer free-issue materials on the linked Inbound Job Work "
+                "contract; do not create a valued Order BOM or Purchase Orders"
+            ),
+        )
     if await _active_bom_for_order(db, tenant.id, body.order_id):
         raise HTTPException(status_code=400, detail="An active BOM already exists for this order")
     if not order.quotation_id:
@@ -741,10 +749,20 @@ async def create_po_from_line(
     if not line or line.tenant_id != tenant.id:
         raise HTTPException(status_code=404, detail="BOM line not found")
     bom = await db.get(Bom, line.bom_id)
-    if not bom or not bom.order_id:
+    if not bom or not bom.order_id or bom.tenant_id != tenant.id:
         raise HTTPException(status_code=400, detail="Invalid BOM")
     if (bom.status or "").upper() not in GOVERNED_SET:
         raise HTTPException(status_code=400, detail="BOM must be APPROVED or FROZEN to create PO")
+    order_for_line = await db.get(Order, bom.order_id)
+    if order_for_line is not None and order_for_line.tenant_id == tenant.id:
+        if (order_for_line.order_type or "").lower() == "cmt":
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "CMT orders use customer free-issue materials on the linked Inbound Job Work "
+                    "contract; do not create a valued Order BOM or Purchase Orders"
+                ),
+            )
     try:
         from app.modules.merch.execution_gates import assert_sample_approvals_for_po
 
@@ -785,6 +803,16 @@ async def bulk_generate_pos(
         raise HTTPException(status_code=404, detail="BOM not found")
     if (bom.status or "").upper() not in GOVERNED_SET:
         raise HTTPException(status_code=400, detail="BOM must be APPROVED or FROZEN")
+    order_for_bom = await db.get(Order, bom.order_id)
+    if order_for_bom is not None and order_for_bom.tenant_id == tenant.id:
+        if (order_for_bom.order_type or "").lower() == "cmt":
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    "CMT orders use customer free-issue materials on the linked Inbound Job Work "
+                    "contract; do not create a valued Order BOM or Purchase Orders"
+                ),
+            )
     try:
         from app.modules.merch.execution_gates import assert_sample_approvals_for_po
 

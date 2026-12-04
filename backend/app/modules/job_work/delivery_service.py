@@ -237,12 +237,29 @@ async def list_deliveries(db: AsyncSession, tenant: Tenant, contract_id: int):
 
 
 async def delivery_print_payload(db: AsyncSession, tenant: Tenant, contract_id: int, delivery_id: int) -> dict:
+    from app.models.customer import Customer
+
     detail = await get_delivery(db, tenant, contract_id, delivery_id)
     contract = await get_contract_for_tenant(db, tenant_id=tenant.id, contract_id=contract_id)
+    customer = await db.get(Customer, contract.customer_id)
+    if customer is not None and customer.tenant_id != tenant.id:
+        customer = None
     return {
         "document_type": "JOB_WORK_DELIVERY_NOTE",
         "contract_no": contract.contract_no,
         "delivery": detail.model_dump(),
         "customer_id": contract.customer_id,
+        "our_company": {
+            "name": tenant.name,
+            "address": getattr(tenant, "address", None),
+            "phone": getattr(tenant, "phone", None),
+            "logo": getattr(tenant, "logo_url", None) or getattr(tenant, "logo", None),
+        },
+        "principal_company": {
+            "name": customer.name if customer else None,
+            "legal_entity_name": getattr(customer, "legal_entity_name", None) if customer else None,
+            "address": getattr(customer, "address", None) if customer else None,
+            "phone": getattr(customer, "phone", None) if customer else None,
+        },
         "note": "Customer job-work delivery — no inventory stock or COGS posting",
     }

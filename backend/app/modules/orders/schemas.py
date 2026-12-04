@@ -116,6 +116,8 @@ class OrderResponse(BaseModel):
   financial_status: OrderFinancialStatusOut | None = None
   sewing_line_summary: OrderSewingLineSummaryOut | None = None
   related_counts: OrderRelatedCountsOut | None = None
+  job_work_contract_id: int | None = None
+  job_work_contract_no: str | None = None
 
   class Config:
     from_attributes = True

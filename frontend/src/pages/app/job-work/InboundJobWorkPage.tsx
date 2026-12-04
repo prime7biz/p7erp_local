@@ -153,6 +153,11 @@ export function InboundJobWorkPage() {
                       label: "Open",
                       onClick: () => navigate(`/app/production/job-work/${r.id}`),
                     },
+                    {
+                      key: "print",
+                      label: "Print contract",
+                      href: `/app/production/job-work/${r.id}/print`,
+                    },
                   ]}
                 />
               </div>
@@ -204,6 +209,11 @@ export function InboundJobWorkPage() {
                           key: "open",
                           label: "Open",
                           onClick: () => navigate(`/app/production/job-work/${r.id}`),
+                        },
+                        {
+                          key: "print",
+                          label: "Print contract",
+                          href: `/app/production/job-work/${r.id}/print`,
                         },
                       ]}
                     />

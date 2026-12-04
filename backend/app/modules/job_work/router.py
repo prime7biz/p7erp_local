@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -10,7 +12,15 @@ from app.common.permissions import get_user_role_for_tenant
 from app.common.tenant import require_tenant
 from app.database import get_db
 from app.models import Tenant, User
-from app.modules.job_work import billing_service, close_service, contract_service, delivery_service, materials_service
+from app.modules.job_work import (
+    billing_service,
+    close_service,
+    cmt_order_service,
+    contract_service,
+    delivery_service,
+    lookups_service,
+    materials_service,
+)
 from app.modules.job_work.access import (
     assert_bill,
     assert_close,
@@ -19,9 +29,11 @@ from app.modules.job_work.access import (
     require_flag,
 )
 from app.modules.job_work.schemas import (
+    AccountingUpdate,
     BillCreate,
     BillOut,
     CloseReport,
+    CmtTransferOut,
     ContractCreate,
     ContractDetail,
     ContractListItem,
@@ -29,7 +41,9 @@ from app.modules.job_work.schemas import (
     DeliveryCreate,
     DeliveryOut,
     LedgerOut,
+    LookupOptionOut,
     MaterialMovementIn,
+    MaterialReceiveBatchIn,
     ProduceIn,
     ReceiptCreate,
     ReceiptOut,
@@ -46,6 +60,105 @@ async def _ctx(
     require_flag(tenant)
     role = await get_user_role_for_tenant(db, user, tenant.id)
     return db, tenant, user, role
+
+
+@router.get("/lookups/customers", response_model=list[LookupOptionOut])
+async def lookup_customers(
+    response: Response,
+    q: str | None = None,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    id: int | None = None,
+    ctx=Depends(_ctx),
+):
+    db, tenant, _user, role = ctx
+    assert_view(role)
+    total, rows = await lookups_service.lookup_customers(
+        db, tenant, q=q, limit=limit, offset=offset, id=id
+    )
+    response.headers["X-Total-Count"] = str(total)
+    return rows
+
+
+@router.get("/lookups/items", response_model=list[LookupOptionOut])
+async def lookup_items(
+    response: Response,
+    q: str | None = None,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    id: int | None = None,
+    ctx=Depends(_ctx),
+):
+    db, tenant, _user, role = ctx
+    assert_view(role)
+    total, rows = await lookups_service.lookup_items(
+        db, tenant, q=q, limit=limit, offset=offset, id=id
+    )
+    response.headers["X-Total-Count"] = str(total)
+    return rows
+
+
+@router.get("/lookups/styles", response_model=list[LookupOptionOut])
+async def lookup_styles(
+    response: Response,
+    q: str | None = None,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    id: int | None = None,
+    ctx=Depends(_ctx),
+):
+    db, tenant, _user, role = ctx
+    assert_view(role)
+    total, rows = await lookups_service.lookup_styles(
+        db, tenant, q=q, limit=limit, offset=offset, id=id
+    )
+    response.headers["X-Total-Count"] = str(total)
+    return rows
+
+
+@router.get("/lookups/cost-centers", response_model=list[LookupOptionOut])
+async def lookup_cost_centers(
+    response: Response,
+    q: str | None = None,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    id: int | None = None,
+    ctx=Depends(_ctx),
+):
+    db, tenant, _user, role = ctx
+    assert_view(role)
+    total, rows = await lookups_service.lookup_cost_centers(
+        db, tenant, q=q, limit=limit, offset=offset, id=id
+    )
+    response.headers["X-Total-Count"] = str(total)
+    return rows
+
+
+@router.get("/lookups/accounts", response_model=list[LookupOptionOut])
+async def lookup_accounts(
+    response: Response,
+    kind: Literal["cash_bank", "receivable", "revenue"] = Query(...),
+    q: str | None = None,
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    id: int | None = None,
+    customer_id: int | None = None,
+    ctx=Depends(_ctx),
+):
+    db, tenant, _user, role = ctx
+    assert_view(role)
+    total, rows = await lookups_service.lookup_accounts(
+        db,
+        tenant,
+        kind=kind,
+        q=q,
+        limit=limit,
+        offset=offset,
+        id=id,
+        customer_id=customer_id,
+    )
+    response.headers["X-Total-Count"] = str(total)
+    return rows
 
 
 @router.get("/contracts", response_model=list[ContractListItem])
@@ -70,7 +183,7 @@ async def list_contracts(
 async def create_contract(body: ContractCreate, ctx=Depends(_ctx)):
     db, tenant, user, role = ctx
     assert_manage(role)
-    return await contract_service.create_contract(db, tenant, user, body)
+    return await contract_service.create_contract(db, tenant, user, body, role=role)
 
 
 @router.get("/contracts/{contract_id}", response_model=ContractDetail)
@@ -84,7 +197,20 @@ async def get_contract(contract_id: int, ctx=Depends(_ctx)):
 async def update_contract(contract_id: int, body: ContractUpdate, ctx=Depends(_ctx)):
     db, tenant, user, role = ctx
     assert_manage(role)
-    return await contract_service.update_contract(db, tenant, user, contract_id, body)
+    return await contract_service.update_contract(db, tenant, user, contract_id, body, role=role)
+
+
+@router.put("/contracts/{contract_id}/accounting", response_model=ContractDetail)
+async def update_accounting(contract_id: int, body: AccountingUpdate, ctx=Depends(_ctx)):
+    db, tenant, user, role = ctx
+    return await contract_service.update_accounting(db, tenant, user, contract_id, body, role=role)
+
+
+@router.get("/contracts/{contract_id}/print")
+async def print_contract(contract_id: int, ctx=Depends(_ctx)):
+    db, tenant, _user, role = ctx
+    assert_view(role)
+    return await contract_service.contract_print_payload(db, tenant, contract_id)
 
 
 @router.post("/contracts/{contract_id}/confirm", response_model=ContractDetail)
@@ -94,11 +220,24 @@ async def confirm_contract(contract_id: int, ctx=Depends(_ctx)):
     return await contract_service.confirm_contract(db, tenant, user, contract_id)
 
 
+@router.post("/contracts/{contract_id}/transfer-to-order", response_model=CmtTransferOut)
+async def transfer_to_order(contract_id: int, ctx=Depends(_ctx)):
+    db, tenant, user, role = ctx
+    return await cmt_order_service.transfer_to_order(db, tenant, user, contract_id, role=role)
+
+
 @router.post("/contracts/{contract_id}/materials/receive", response_model=ContractDetail)
 async def receive_material(contract_id: int, body: MaterialMovementIn, ctx=Depends(_ctx)):
     db, tenant, user, role = ctx
     assert_manage(role)
     return await materials_service.receive_material(db, tenant, user, contract_id, body)
+
+
+@router.post("/contracts/{contract_id}/materials/receive-batch", response_model=ContractDetail)
+async def receive_material_batch(contract_id: int, body: MaterialReceiveBatchIn, ctx=Depends(_ctx)):
+    db, tenant, user, role = ctx
+    assert_manage(role)
+    return await materials_service.receive_batch(db, tenant, user, contract_id, body)
 
 
 @router.post("/contracts/{contract_id}/materials/consume", response_model=ContractDetail)
@@ -116,10 +255,20 @@ async def return_material(contract_id: int, body: MaterialMovementIn, ctx=Depend
 
 
 @router.get("/contracts/{contract_id}/materials/ledger", response_model=list[LedgerOut])
-async def material_ledger(contract_id: int, ctx=Depends(_ctx)):
+async def material_ledger(
+    response: Response,
+    contract_id: int,
+    limit: int = Query(200, ge=1, le=500),
+    offset: int = Query(0, ge=0),
+    ctx=Depends(_ctx),
+):
     db, tenant, _user, role = ctx
     assert_view(role)
-    return await materials_service.list_ledger(db, tenant, contract_id)
+    total, rows = await materials_service.list_ledger(
+        db, tenant, contract_id, limit=limit, offset=offset
+    )
+    response.headers["X-Total-Count"] = str(total)
+    return rows
 
 
 @router.post("/contracts/{contract_id}/produce", response_model=ContractDetail)

@@ -137,3 +137,101 @@ async def test_job_work_receive_consume_return_adjust_leave_valued_stock_untouch
     assert "RECEIVE" in ledger_kinds
     assert "CONSUME" in ledger_kinds
     assert "RETURN" in ledger_kinds
+
+
+@pytest.mark.asyncio
+async def test_receive_batch_leaves_valued_stock_untouched(db_session_integration):
+    db = db_session_integration
+    tenant, user, customer, item = await _seed(db, flag_on=True)
+
+    before_sm = int(
+        (await db.execute(select(func.count()).select_from(StockMovement).where(StockMovement.tenant_id == tenant.id))).scalar()
+        or 0
+    )
+    before_layers = int(
+        (
+            await db.execute(
+                select(func.count()).select_from(InventoryCostLayer).where(InventoryCostLayer.tenant_id == tenant.id)
+            )
+        ).scalar()
+        or 0
+    )
+    before_gl = int(
+        (
+            await db.execute(
+                select(func.count()).select_from(InventoryGlPosting).where(InventoryGlPosting.tenant_id == tenant.id)
+            )
+        ).scalar()
+        or 0
+    )
+    before_vouchers = int(
+        (await db.execute(select(func.count()).select_from(Voucher).where(Voucher.tenant_id == tenant.id))).scalar() or 0
+    )
+
+    async def _override():
+        yield db
+
+    app.dependency_overrides[get_db] = _override
+    try:
+        headers = _headers(user, tenant)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            created = await client.post(
+                f"{API}/contracts",
+                headers=headers,
+                json={
+                    "customer_id": customer.id,
+                    "cm_rate": "9",
+                    "do_cutting": True,
+                    "deliverables": [{"qty_ordered": "12"}],
+                    "materials": [{"item_id": item.id, "consumption_per_unit": "1", "qty_planned": "12"}],
+                },
+            )
+            assert created.status_code == 201, created.text
+            cid = created.json()["id"]
+            mid = created.json()["materials"][0]["id"]
+            assert (await client.post(f"{API}/contracts/{cid}/confirm", headers=headers)).status_code == 200
+            batch = await client.post(
+                f"{API}/contracts/{cid}/materials/receive-batch",
+                headers=headers,
+                json={"doc_no": "ZV-BATCH", "lines": [{"material_id": mid, "qty": "12"}]},
+            )
+            assert batch.status_code == 200, batch.text
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+    after_sm = int(
+        (await db.execute(select(func.count()).select_from(StockMovement).where(StockMovement.tenant_id == tenant.id))).scalar()
+        or 0
+    )
+    after_layers = int(
+        (
+            await db.execute(
+                select(func.count()).select_from(InventoryCostLayer).where(InventoryCostLayer.tenant_id == tenant.id)
+            )
+        ).scalar()
+        or 0
+    )
+    after_gl = int(
+        (
+            await db.execute(
+                select(func.count()).select_from(InventoryGlPosting).where(InventoryGlPosting.tenant_id == tenant.id)
+            )
+        ).scalar()
+        or 0
+    )
+    after_vouchers = int(
+        (await db.execute(select(func.count()).select_from(Voucher).where(Voucher.tenant_id == tenant.id))).scalar() or 0
+    )
+    assert after_sm == before_sm
+    assert after_layers == before_layers
+    assert after_gl == before_gl
+    assert after_vouchers == before_vouchers
+    ledger = (
+        await db.execute(
+            select(JobWorkMaterialLedger).where(
+                JobWorkMaterialLedger.tenant_id == tenant.id,
+                JobWorkMaterialLedger.doc_no == "ZV-BATCH",
+            )
+        )
+    ).scalars().all()
+    assert len(ledger) == 1

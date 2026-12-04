@@ -898,11 +898,13 @@ export const tutorialHelpIndex: TutorialHelpEntry[] = [
   },
   {
     "id": "mfg-inbound-job-work",
-    "title": "Inbound Job Work (CMT): customer materials, produce, deliver, bill CM",
-    "summary": "When another factory sends free materials for cutting/sewing/finishing, track the contract, zero-value materials, delivery, one CM rate bill, cash/bank receipt, then close.",
+    "title": "Inbound Job Work (CMT): contract, free-issue materials, deliver, bill CM",
+    "summary": "Create a jointly signed CMT contract with T&C, receive free-issue materials in a batch sheet, print delivery notes, tag AR/revenue accounts, transfer to a Merchandising CMT Order with TNA, then bill and close.",
     "relatedAppRoutes": [
       "/app/production/job-work",
       "/app/production/job-work/new",
+      "/app/orders",
+      "/app/followup",
       "/app/settings/config"
     ]
   },

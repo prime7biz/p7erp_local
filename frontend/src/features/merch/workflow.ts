@@ -51,6 +51,8 @@ export const PIPELINE_NA_PRESETS: Record<string, string[]> = {
   local: ["LC_RECEIVED"],
   export: [],
   both: [],
+  /** CMT / inbound job work — skip buying, LC, BOM and PO milestones. */
+  cmt: ["INQUIRY", "QUOTATION", "PI_ISSUED", "LC_RECEIVED", "BOM_CREATED", "PO_ISSUED"],
 };
 
 export function suggestNaSteps(orderType: string | undefined): string[] {

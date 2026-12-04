@@ -1885,9 +1885,9 @@ Many RMG factories run extra in-house units before or after sewing. P7 ERP calls
     },
     {
       id: "mfg-inbound-job-work",
-      title: "Inbound Job Work (CMT): customer materials, produce, deliver, bill CM",
+      title: "Inbound Job Work (CMT): contract, free-issue materials, deliver, bill CM",
       summary:
-        "When another factory sends free materials for cutting/sewing/finishing, track the contract, zero-value materials, delivery, one CM rate bill, cash/bank receipt, then close.",
+        "Create a jointly signed CMT contract with T&C, receive free-issue materials in a batch sheet, print delivery notes, tag AR/revenue accounts, transfer to a Merchandising CMT Order with TNA, then bill and close.",
       content: `## Overview
 
 **Inbound Job Work (CMT)** is for work you do for another factory (the **customer / principal**). They send fabric or trims at **zero value** (no purchase cost in your stock). You cut, sew and/or finish a subset of processes, return unused materials, deliver finished pieces, and bill **one CM rate × accepted delivered quantity**. Money posts as **service revenue / AR**, not as a goods sales invoice.
@@ -1897,36 +1897,40 @@ Menu: **Manufacturing → Units (optional) → Inbound Job Work** (\`/app/produc
 ## Before you start
 
 - An admin turns on **Inbound Job Work** in **Settings → Configuration** (flag \`inbound_job_work_v1\`). When off, the menu and routes are hidden.
-- You need a **Customer** master for the principal factory, and **Items** for the materials they send.
-- System chart of accounts must include AR and service revenue (and VAT output if you use VAT).
+- You need a **Customer** master for the principal factory, and **Items** for the materials they send. With Merchandising access you can **+ New customer** from the create form.
+- System chart of accounts must include AR and service revenue (and VAT output if you use VAT). Users with \`job_work.bill\` (or admin/manager) can tag Cost Center, AR and CM Revenue ledgers on the contract.
 
 ## Steps
 
-1. **Create contract** — **New job work**. Pick customer, CM rate (and currency if not BDT), tick Cutting / Sewing / Finishing, add style/color/size ordered qty and material lines with consumption per piece.
-2. **Confirm** the contract (status CONFIRMED).
-3. **Materials** tab — **Receive** free-issue qty, **Consume** as you use it (cannot exceed received), **Return unused** so remaining goes to zero. These qty live only on the job-work ledger — they never enter normal stock valuation or inventory GL.
-4. **Production** tab — enter **produced qty** per line (Phase 1 is manual; shop-floor links come later).
-5. **Delivery** tab — record delivered and rejected qty. Billable qty = accepted (delivered − rejected). This is a job-work delivery note — it does **not** post stock OUT or COGS.
-6. **Billing** tab — **Bill remaining CM** (qty × rate, optional VAT). Then post a **cash or bank receipt** against the open bill.
-7. **Close** when materials remaining = 0 (or returned), all accepted deliveries are billed, and AR is cleared.
+1. **Create contract** — **New contract**. Pick principal customer (search uses job-work lookups), optional final buyer, CM rate, dates, processes, **multi-line deliverables** (style picker) and **planned free-issue materials**. Add **Terms & conditions** (or **Load standard CMT terms**), signatories, and optional Accounts tagging.
+2. **Print contract** — use **Print contract** (list Actions or detail header) for a jointly signed CMT Contract Agreement PDF/print view.
+3. **Confirm** the contract (status CONFIRMED). While Draft or Confirmed you can still edit commercial fields, T&C and materials (Draft).
+4. **Transfer to CMT Order** (Merchandising access) — creates a \`CMT-xxxx\` order with Style/Tech Pack link and 8 CMT TNA / Follow-up steps. Order detail shows a CMT banner; BOM / Generate POs / Material requirement are blocked for CMT orders.
+5. **Materials** tab — fill the **Receive materials sheet** (doc no, date, note, multi-line qty, **Fill remaining planned**), then Consume / Return unused. Review the paginated **material movement ledger**. Qty never enters normal stock valuation or inventory GL.
+6. **Production** tab — enter **produced qty** per line (Phase 1 is manual).
+7. **Delivery** tab — enter delivery date, reference doc and notes; record delivered/rejected with remaining helper. Use Actions → **Print delivery note**.
+8. **Billing** tab — confirm Accounts tagging, raise a **partial or full CM bill** with live Dr/Cr preview, then post a searchable **cash/bank receipt**. Voucher links need Finance access.
+9. **Close** when materials remaining = 0 (or returned), all accepted deliveries are billed, and AR is cleared.
 
 ## What happens next
 
-- Each bill posts Dr AR / Cr service revenue (plus VAT output if rate &gt; 0).
-- Receipts post Dr cash/bank / Cr AR. Posted vouchers are never edited; cancel bill / reverse receipt create reversing vouchers when allowed.
+- Each bill posts Dr AR / Cr service revenue (plus VAT output if rate &gt; 0), using tagged ledgers and cost center when set.
+- Receipts post Dr cash/bank / Cr AR. Posted vouchers are never edited; cancel bill creates a reversing voucher when allowed.
 - Help for this page opens from the header **Help** button on \`/app/production/job-work\`.
 
 ## Tips
 
 - Do **not** use Consignment, NON_PO GRN, or Delivery Challan “Create invoice” for this flow — those paths can value stock or bill goods sales.
 - Knitting customer job-work on Process Orders is a different, knitting-only path.
+- CMT Merchandising orders skip LC / BOM / PO pipeline milestones on purpose.
 
 ## Common problems
 
 - **Menu missing** → Flag off in Settings → Configuration.
 - **Cannot close** → Check the blockers on the Contract tab (open materials remaining, unbilled deliveries, or unpaid AR).
-- **Bill fails** → Open accounting period missing, or system ledgers for AR / service revenue not seeded.`,
-      tags: ["job work", "CMT", "inbound", "CM", "service revenue", "free issue"],
+- **Bill fails** → Open accounting period missing, or system ledgers for AR / service revenue not seeded; or Accounts tagging locked after the first bill.
+- **Transfer to CMT Order disabled** → Needs Merchandising access; contract must not be Draft or Closed.`,
+      tags: ["job work", "CMT", "inbound", "CM", "service revenue", "free issue", "TNA"],
       keywords: [
         "inbound job work",
         "CMT",
@@ -1936,9 +1940,12 @@ Menu: **Manufacturing → Units (optional) → Inbound Job Work** (\`/app/produc
         "CM rate",
         "job work bill",
         "principal factory",
+        "delivery note",
+        "CMT order",
+        "terms and conditions",
       ],
-      estimatedMinutes: 6,
-      lastUpdated: "2026-11-23",
+      estimatedMinutes: 8,
+      lastUpdated: "2026-12-04",
       audience: "production",
       coverImage: "/tutorials/screens/production.jpg",
       infographics: [
@@ -1946,10 +1953,12 @@ Menu: **Manufacturing → Units (optional) → Inbound Job Work** (\`/app/produc
           type: "flow",
           title: "Inbound Job Work path",
           steps: [
-            { label: "Contract", href: "/app/production/job-work/new" },
+            { label: "Contract + T&C", href: "/app/production/job-work/new" },
+            { label: "Print / Confirm" },
+            { label: "CMT Order + TNA" },
             { label: "Receive materials" },
             { label: "Produce" },
-            { label: "Deliver" },
+            { label: "Deliver + print" },
             { label: "Bill CM" },
             { label: "Cash/bank" },
             { label: "Close" },
@@ -1959,6 +1968,8 @@ Menu: **Manufacturing → Units (optional) → Inbound Job Work** (\`/app/produc
       relatedAppRoutes: [
         "/app/production/job-work",
         "/app/production/job-work/new",
+        "/app/orders",
+        "/app/followup",
         "/app/settings/config",
       ],
       relatedArticleIds: ["mfg-optional-units", "mfg-overview", "settings-overview"],

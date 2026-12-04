@@ -41,6 +41,8 @@ PIPELINE_NA_PRESETS: dict[str, list[str]] = {
     "local": ["LC_RECEIVED"],
     "export": [],
     "both": [],
+    # Inbound Job Work / CMT: principal owns buying & export docs; we track execution only.
+    "cmt": ["INQUIRY", "QUOTATION", "PI_ISSUED", "LC_RECEIVED", "BOM_CREATED", "PO_ISSUED"],
 }
 
 # Legacy execution `status` on orders: manual edits are limited. Lifecycle is driven by

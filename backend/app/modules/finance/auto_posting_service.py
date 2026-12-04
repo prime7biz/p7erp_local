@@ -155,18 +155,28 @@ async def create_system_voucher(
     base_currency: str | None = None,
     exchange_rate: Decimal | str | int | float = Decimal("1"),
     auto_post: bool = False,
+    reverses_voucher_id: int | None = None,
 ) -> Voucher:
     """Create a system voucher from lines.
 
     Amounts and base amounts are rounded once to 4 dp and the rate to 6 dp (the column scales), all in
     Decimal. Debits must equal credits in both the voucher currency and the base currency after that
     rounding; otherwise the whole request is rejected (no balancing line is ever invented).
+
+    When ``reverses_voucher_id`` is set, the target voucher must belong to ``tenant_id``. The link is
+    written before posting, ``strict_duplicate_check`` is skipped, and ``on_voucher_posted`` is not
+    called (the caller should run ``on_voucher_cancelled`` instead).
     """
     if not lines:
         raise HTTPException(status_code=400, detail="At least one voucher line is required")
     vtype = voucher_type.strip().upper()
     await _ensure_voucher_type_allowed(db, tenant_id, vtype)
     rate = quantize_rate(exchange_rate)
+
+    if reverses_voucher_id is not None:
+        target = await db.get(Voucher, reverses_voucher_id)
+        if target is None or target.tenant_id != tenant_id:
+            raise HTTPException(status_code=404, detail="Source voucher not found")
 
     resolved: list[tuple[AutoPostingLine, int, Decimal, Decimal]] = []
     total_dr = Decimal("0")
@@ -242,6 +252,7 @@ async def create_system_voucher(
         source_module_ref=source_module_ref,
         allow_manual_edit=False,
         created_by=user_id,
+        reverses_voucher_id=reverses_voucher_id,
     )
     db.add(voucher)
     await db.flush()
@@ -286,7 +297,11 @@ async def create_system_voucher(
         if voucher.fiscal_year is None:
             voucher.fiscal_year = fiscal_year_calendar(voucher.voucher_date)
         await finalize_posted_voucher_metadata(
-            db, tenant_id, voucher, line_rows, strict_duplicate_check=True
+            db,
+            tenant_id,
+            voucher,
+            line_rows,
+            strict_duplicate_check=(reverses_voucher_id is None),
         )
         from app.modules.finance.posting_core import apply_voucher_to_books
 
@@ -298,7 +313,8 @@ async def create_system_voucher(
         from app.modules.finance.party_ledger_hooks import on_voucher_posted
 
         await process_facility_voucher_posted(db, tenant_id, voucher, user_id)
-        await on_voucher_posted(db, tenant_id, voucher, created_by=user_id)
+        if reverses_voucher_id is None:
+            await on_voucher_posted(db, tenant_id, voucher, created_by=user_id)
         await on_coa_interest_voucher_posted(db, tenant_id, voucher)
         _apply_internal_signature(voucher, line_rows)
 

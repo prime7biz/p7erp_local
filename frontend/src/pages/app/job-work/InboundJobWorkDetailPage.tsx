@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useMatch } from "react-router-dom";
-import { api } from "@/api/client";
 import {
   jobWorkApi,
   type JobWorkBill,
@@ -11,23 +10,30 @@ import {
 } from "@/api/jobWork";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
 import { LinkedRecordsSection } from "@/components/app/LinkedRecordsSection";
-import { RemoteSearchSelect } from "@/components/app/RemoteSearchSelect";
 import { WorkflowSummaryStrip } from "@/components/app/WorkflowSummaryStrip";
 import { mobilePageStickyActionsClass } from "@/components/app/listPageLayout";
+import { isMenuPermissionAllowed } from "@/components/shell/sidebarNavUtils";
+import { useAuth } from "@/context/AuthContext";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { formatMoney } from "@/lib/money";
-import { fetchCustomerPage, fetchInventoryItemPage, hydrateCustomer, hydrateInventoryItem } from "@/lib/remoteSelectFetchers";
 import { logApiError } from "@/utils/logApiError";
 import { JobWorkBillingPanel } from "./components/JobWorkBillingPanel";
+import { JobWorkCreateForm } from "./components/JobWorkCreateForm";
 import { JobWorkDeliverablesPanel } from "./components/JobWorkDeliverablesPanel";
 import { JobWorkMaterialsPanel } from "./components/JobWorkMaterialsPanel";
+import {
+  emptyJobWorkForm,
+  formFromDetail,
+  toCreateBody,
+  toUpdateBody,
+  type JobWorkFormState,
+} from "./components/jobWorkFormState";
 
 type TabId = "contract" | "materials" | "production" | "delivery" | "billing";
 
-const requiredBorder = "border-amber-400 bg-amber-50";
-
 export function InboundJobWorkDetailPage() {
   const navigate = useNavigate();
+  const { me, hasPermission } = useAuth();
   const { jobId } = useParams<{ jobId: string }>();
   const isNew = Boolean(useMatch({ path: "/app/production/job-work/new", end: true }));
   const idNum = jobId && jobId !== "new" ? Number(jobId) : NaN;
@@ -43,28 +49,8 @@ export function InboundJobWorkDetailPage() {
   const [loading, setLoading] = useState(!isNew);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
-  useUnsavedChangesGuard(dirty && isNew);
+  const [form, setForm] = useState<JobWorkFormState>(emptyJobWorkForm);
 
-  // create form
-  const [customerId, setCustomerId] = useState(0);
-  const [cmRate, setCmRate] = useState("");
-  const [currency, setCurrency] = useState("BDT");
-  const [fx, setFx] = useState("1");
-  const [vatPct, setVatPct] = useState("");
-  const [doCutting, setDoCutting] = useState(true);
-  const [doSewing, setDoSewing] = useState(true);
-  const [doFinishing, setDoFinishing] = useState(false);
-  const [locationLabel, setLocationLabel] = useState("");
-  const [notes, setNotes] = useState("");
-  const [styleRef, setStyleRef] = useState("");
-  const [color, setColor] = useState("");
-  const [size, setSize] = useState("");
-  const [qtyOrdered, setQtyOrdered] = useState("0");
-  const [matItemId, setMatItemId] = useState(0);
-  const [matConsumption, setMatConsumption] = useState("0");
-  const [matPlanned, setMatPlanned] = useState("0");
-
-  // ops
   const [matQty, setMatQty] = useState("1");
   const [matLineId, setMatLineId] = useState(0);
   const [prodQty, setProdQty] = useState<Record<number, string>>({});
@@ -73,7 +59,22 @@ export function InboundJobWorkDetailPage() {
   const [receiptAmount, setReceiptAmount] = useState("");
   const [receiptBillId, setReceiptBillId] = useState(0);
   const [cashAccountId, setCashAccountId] = useState(0);
-  const [accounts, setAccounts] = useState<Array<{ id: number; label: string }>>([]);
+
+  useUnsavedChangesGuard(dirty && (isNew || tab === "contract"));
+
+  const authorityOn = me?.authority_classes_enabled === true;
+  const canMerch = isMenuPermissionAllowed(
+    "merch.access",
+    me?.feature_flags ?? {},
+    hasPermission,
+    authorityOn,
+  );
+  const canFinance = isMenuPermissionAllowed(
+    "finance.access",
+    me?.feature_flags ?? {},
+    hasPermission,
+    authorityOn,
+  );
 
   const load = useCallback(async () => {
     if (!Number.isFinite(idNum)) return;
@@ -82,6 +83,8 @@ export function InboundJobWorkDetailPage() {
     try {
       const d = await jobWorkApi.getContract(idNum);
       setDetail(d);
+      setForm(formFromDetail(d));
+      setDirty(false);
       const [dels, bs, rs, preview] = await Promise.all([
         jobWorkApi.listDeliveries(idNum),
         jobWorkApi.listBills(idNum),
@@ -109,20 +112,6 @@ export function InboundJobWorkDetailPage() {
     if (!isNew) void load();
   }, [isNew, load]);
 
-  useEffect(() => {
-    void api
-      .listChartOfAccounts({ active_only: true })
-      .then((rows) =>
-        setAccounts(
-          rows.map((a) => ({
-            id: a.id,
-            label: `${a.account_number || a.id} — ${a.name || ""}`,
-          })),
-        ),
-      )
-      .catch((e) => logApiError("InboundJobWorkDetailPage.accounts", e));
-  }, []);
-
   const workflowItems = useMemo(() => {
     const status = (detail?.status || (isNew ? "DRAFT" : "")).toUpperCase();
     return [
@@ -135,43 +124,50 @@ export function InboundJobWorkDetailPage() {
     ];
   }, [detail, isNew]);
 
+  function updateForm(next: JobWorkFormState) {
+    setForm(next);
+    setDirty(true);
+  }
+
   async function createContract() {
     setSaving(true);
     setError("");
     setSuccess("");
     try {
-      if (!customerId || !cmRate || !(doCutting || doSewing || doFinishing)) {
+      if (!form.customerId || !form.cmRate || !(form.doCutting || form.doSewing || form.doFinishing)) {
         setError("Customer, CM rate and at least one process are required");
         return;
       }
-      const created = await jobWorkApi.createContract({
-        customer_id: customerId,
-        cm_rate: cmRate,
-        currency,
-        exchange_rate_default: fx || "1",
-        vat_rate_pct: vatPct || "0",
-        do_cutting: doCutting,
-        do_sewing: doSewing,
-        do_finishing: doFinishing,
-        location_label: locationLabel || null,
-        notes: notes || null,
-        deliverables: [
-          {
-            style_ref: styleRef || null,
-            color: color || null,
-            size: size || null,
-            qty_ordered: qtyOrdered || "0",
-          },
-        ],
-        materials: matItemId
-          ? [{ item_id: matItemId, consumption_per_unit: matConsumption || "0", qty_planned: matPlanned || "0" }]
-          : [],
-      });
+      const created = await jobWorkApi.createContract(toCreateBody(form));
       setDirty(false);
       navigate(`/app/production/job-work/${created.id}`, { replace: true });
     } catch (e) {
       logApiError("InboundJobWorkDetailPage.create", e);
       setError(e instanceof Error ? e.message : "Create failed");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveContractEdits() {
+    if (!detail) return;
+    setSaving(true);
+    setError("");
+    setSuccess("");
+    try {
+      if (!(form.doCutting || form.doSewing || form.doFinishing)) {
+        setError("Select at least one process");
+        return;
+      }
+      const updated = await jobWorkApi.updateContract(detail.id, toUpdateBody(form));
+      setDetail(updated);
+      setForm(formFromDetail(updated));
+      setDirty(false);
+      setSuccess("Contract saved");
+      await load();
+    } catch (e) {
+      logApiError("InboundJobWorkDetailPage.update", e);
+      setError(e instanceof Error ? e.message : "Update failed");
     } finally {
       setSaving(false);
     }
@@ -193,6 +189,13 @@ export function InboundJobWorkDetailPage() {
     }
   }
 
+  const editableStatuses = detail?.status === "DRAFT" || detail?.status === "CONFIRMED";
+  const showTransfer =
+    detail &&
+    detail.status !== "DRAFT" &&
+    detail.status !== "CLOSED" &&
+    canMerch;
+
   if (loading) {
     return <div className="p-6 text-sm text-gray-500">Loading…</div>;
   }
@@ -206,91 +209,7 @@ export function InboundJobWorkDetailPage() {
           backTo={{ label: "Job work list", to: "/app/production/job-work" }}
         />
         {error ? <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
-        <div className="grid gap-4 rounded-xl border border-gray-200 bg-white p-4 md:grid-cols-2">
-          <label className="text-sm">
-            Customer (principal factory) *
-            <div className="mt-1">
-              <RemoteSearchSelect
-                value={customerId || null}
-                onChange={(v) => {
-                  setCustomerId(Number(v || 0));
-                  setDirty(true);
-                }}
-                fetchPage={fetchCustomerPage}
-                hydrateById={hydrateCustomer}
-                placeholder="Search customer"
-                className={!customerId ? requiredBorder : undefined}
-              />
-            </div>
-          </label>
-          <label className="text-sm">
-            CM rate *
-            <input
-              value={cmRate}
-              onChange={(e) => {
-                setCmRate(e.target.value);
-                setDirty(true);
-              }}
-              className={`mt-1 w-full rounded-lg border px-3 py-2 ${!cmRate ? requiredBorder : "border-gray-300"}`}
-            />
-          </label>
-          <label className="text-sm">
-            Currency
-            <input value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
-          </label>
-          <label className="text-sm">
-            Exchange rate (if not BDT)
-            <input value={fx} onChange={(e) => setFx(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
-          </label>
-          <label className="text-sm md:col-span-2">
-            VAT % (optional — leave empty for nil)
-            <input value={vatPct} onChange={(e) => setVatPct(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" placeholder="0" />
-          </label>
-          <div className="flex flex-wrap gap-4 text-sm md:col-span-2">
-            <label className="inline-flex items-center gap-2">
-              <input type="checkbox" checked={doCutting} onChange={(e) => setDoCutting(e.target.checked)} /> Cutting
-            </label>
-            <label className="inline-flex items-center gap-2">
-              <input type="checkbox" checked={doSewing} onChange={(e) => setDoSewing(e.target.checked)} /> Sewing
-            </label>
-            <label className="inline-flex items-center gap-2">
-              <input type="checkbox" checked={doFinishing} onChange={(e) => setDoFinishing(e.target.checked)} /> Finishing
-            </label>
-          </div>
-          <label className="text-sm">
-            Style / colour / size
-            <div className="mt-1 grid grid-cols-3 gap-2">
-              <input value={styleRef} onChange={(e) => setStyleRef(e.target.value)} placeholder="Style" className="rounded-lg border border-gray-300 px-2 py-2" />
-              <input value={color} onChange={(e) => setColor(e.target.value)} placeholder="Color" className="rounded-lg border border-gray-300 px-2 py-2" />
-              <input value={size} onChange={(e) => setSize(e.target.value)} placeholder="Size" className="rounded-lg border border-gray-300 px-2 py-2" />
-            </div>
-          </label>
-          <label className="text-sm">
-            Ordered qty
-            <input value={qtyOrdered} onChange={(e) => setQtyOrdered(e.target.value)} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
-          </label>
-          <label className="text-sm md:col-span-2">
-            First material (optional — add more after create)
-            <div className="mt-1">
-              <RemoteSearchSelect
-                value={matItemId || null}
-                onChange={(v) => setMatItemId(Number(v || 0))}
-                fetchPage={fetchInventoryItemPage}
-                hydrateById={hydrateInventoryItem}
-                placeholder="Search item"
-              />
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <input value={matConsumption} onChange={(e) => setMatConsumption(e.target.value)} placeholder="Consumption / pc" className="rounded-lg border border-gray-300 px-2 py-2" />
-              <input value={matPlanned} onChange={(e) => setMatPlanned(e.target.value)} placeholder="Planned qty" className="rounded-lg border border-gray-300 px-2 py-2" />
-            </div>
-          </label>
-          <label className="text-sm md:col-span-2">
-            Location / notes
-            <input value={locationLabel} onChange={(e) => setLocationLabel(e.target.value)} placeholder="Floor / line" className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2" />
-            <textarea value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-2 w-full rounded-lg border border-gray-300 px-3 py-2" rows={2} />
-          </label>
-        </div>
+        <JobWorkCreateForm mode="create" form={form} onChange={updateForm} me={me} />
         <div className={mobilePageStickyActionsClass}>
           <button
             type="button"
@@ -332,6 +251,12 @@ export function InboundJobWorkDetailPage() {
         backTo={{ label: "Job work list", to: "/app/production/job-work" }}
         actions={
           <div className="flex flex-wrap gap-2">
+            <Link
+              to={`/app/production/job-work/${detail.id}/print`}
+              className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+            >
+              Print contract
+            </Link>
             {detail.status === "DRAFT" ? (
               <button
                 type="button"
@@ -340,6 +265,25 @@ export function InboundJobWorkDetailPage() {
                 onClick={() => void run(() => jobWorkApi.confirmContract(detail.id), "Confirmed")}
               >
                 Confirm
+              </button>
+            ) : null}
+            {showTransfer && !detail.linked_order_id ? (
+              <button
+                type="button"
+                disabled={saving}
+                className="rounded-lg border border-sky-300 bg-sky-50 px-3 py-1.5 text-sm text-sky-900"
+                onClick={() =>
+                  void run(async () => {
+                    const res = await jobWorkApi.transferToCmtOrder(detail.id);
+                    setSuccess(
+                      res.already_transferred
+                        ? `Already linked to ${res.order_code}`
+                        : `Transferred to ${res.order_code} (${res.followup_actions_created} TNA steps)`,
+                    );
+                  }, "CMT order ready")
+                }
+              >
+                Transfer to CMT Order
               </button>
             ) : null}
             {detail.status !== "CLOSED" ? (
@@ -360,6 +304,31 @@ export function InboundJobWorkDetailPage() {
       {error ? <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
       {success ? <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{success}</p> : null}
 
+      {detail.linked_order_id ? (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">
+          <p className="font-medium">Linked CMT Order {detail.linked_order_code || `#${detail.linked_order_id}`}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Link className="rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs" to={`/app/orders/${detail.linked_order_id}`}>
+              Open order
+            </Link>
+            <Link
+              className="rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs"
+              to={`/app/followup?order_id=${detail.linked_order_id}`}
+            >
+              TNA / Follow-up
+            </Link>
+            {detail.linked_style_id ? (
+              <Link
+                className="rounded-lg border border-sky-300 bg-white px-2.5 py-1 text-xs"
+                to={`/app/merchandising/styles/${detail.linked_style_id}`}
+              >
+                Style / Tech Pack
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
       <LinkedRecordsSection
         title="Linked records"
         columns={[
@@ -371,7 +340,7 @@ export function InboundJobWorkDetailPage() {
                 id: b.id,
                 label: b.bill_no,
                 sub: `${formatMoney(b.gross_amount)} ${b.currency} · ${b.status}`,
-                to: `/app/accounts/vouchers/${b.voucher_id}`,
+                to: canFinance ? `/app/accounts/vouchers/${b.voucher_id}` : `/app/production/job-work/${detail.id}`,
               })),
           },
           {
@@ -382,7 +351,7 @@ export function InboundJobWorkDetailPage() {
                 id: r.id,
                 label: r.receipt_no,
                 sub: `${formatMoney(r.amount)} ${r.currency}`,
-                to: `/app/accounts/vouchers/${r.voucher_id}`,
+                to: canFinance ? `/app/accounts/vouchers/${r.voucher_id}` : `/app/production/job-work/${detail.id}`,
               })),
           },
           {
@@ -391,7 +360,7 @@ export function InboundJobWorkDetailPage() {
               id: d.id,
               label: d.delivery_no,
               sub: `Accepted ${d.qty_accepted}`,
-              to: `/app/production/job-work/${detail.id}`,
+              to: `/app/production/job-work/${detail.id}/deliveries/${d.id}/print`,
             })),
           },
         ]}
@@ -411,17 +380,55 @@ export function InboundJobWorkDetailPage() {
       </div>
 
       {tab === "contract" ? (
-        <div className="rounded-xl border border-gray-200 bg-white p-4 text-sm">
-          <p>
-            Processes: {[detail.do_cutting && "Cutting", detail.do_sewing && "Sewing", detail.do_finishing && "Finishing"]
-              .filter(Boolean)
-              .join(", ") || "—"}
-          </p>
-          <p className="mt-1">Ordered {detail.qty_ordered_total} · Produced {detail.qty_produced_total} · Accepted delivered {detail.qty_delivered_accepted} · Billable {detail.billable_qty}</p>
-          <p className="mt-1">Billed {formatMoney(detail.amount_billed)} · Received {formatMoney(detail.amount_received)} {detail.currency}</p>
-          {detail.notes ? <p className="mt-2 text-gray-600">{detail.notes}</p> : null}
+        <div className="space-y-4">
+          {editableStatuses ? (
+            <>
+              <JobWorkCreateForm
+                mode="edit"
+                form={form}
+                onChange={updateForm}
+                me={me}
+                hideCustomer
+                accountsLocked={Boolean(detail.has_active_bills)}
+              />
+              <div className={mobilePageStickyActionsClass}>
+                <button
+                  type="button"
+                  disabled={saving || !dirty}
+                  onClick={() => void saveContractEdits()}
+                  className="rounded-lg bg-brand-primary px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
+                >
+                  {saving ? "Saving…" : "Save contract"}
+                </button>
+              </div>
+            </>
+          ) : (
+            <div className="rounded-xl border border-gray-200 bg-white p-4 text-sm">
+              <p>
+                Processes: {[detail.do_cutting && "Cutting", detail.do_sewing && "Sewing", detail.do_finishing && "Finishing"]
+                  .filter(Boolean)
+                  .join(", ") || "—"}
+              </p>
+              <p className="mt-1">
+                Ordered {detail.qty_ordered_total} · Produced {detail.qty_produced_total} · Accepted delivered{" "}
+                {detail.qty_delivered_accepted} · Billable {detail.billable_qty}
+              </p>
+              <p className="mt-1">
+                Billed {formatMoney(detail.amount_billed)} · Received {formatMoney(detail.amount_received)} {detail.currency}
+              </p>
+              {detail.payment_terms ? <p className="mt-1">Payment: {detail.payment_terms}</p> : null}
+              {detail.notes ? <p className="mt-2 text-gray-600">{detail.notes}</p> : null}
+              {detail.terms_and_conditions?.length ? (
+                <ol className="mt-3 list-decimal space-y-1 pl-5 text-gray-700">
+                  {detail.terms_and_conditions.map((t, i) => (
+                    <li key={i}>{t}</li>
+                  ))}
+                </ol>
+              ) : null}
+            </div>
+          )}
           {closeReport && !closeReport.can_close ? (
-            <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-amber-900">
               <p className="font-medium">Cannot close yet</p>
               <ul className="mt-1 list-disc pl-5">
                 {closeReport.blockers.map((b) => (
@@ -431,7 +438,7 @@ export function InboundJobWorkDetailPage() {
             </div>
           ) : null}
           {closeReport?.warnings?.length ? (
-            <ul className="mt-2 list-disc pl-5 text-amber-800">
+            <ul className="list-disc pl-5 text-amber-800">
               {closeReport.warnings.map((w) => (
                 <li key={w}>{w}</li>
               ))}
@@ -449,6 +456,7 @@ export function InboundJobWorkDetailPage() {
           onMatLineId={setMatLineId}
           onMatQty={setMatQty}
           onAction={run}
+          onDetailRefresh={load}
         />
       ) : null}
 
@@ -492,7 +500,6 @@ export function InboundJobWorkDetailPage() {
           receiptBillId={receiptBillId}
           receiptAmount={receiptAmount}
           cashAccountId={cashAccountId}
-          accounts={accounts}
           saving={saving}
           onReceiptBillId={setReceiptBillId}
           onReceiptAmount={setReceiptAmount}

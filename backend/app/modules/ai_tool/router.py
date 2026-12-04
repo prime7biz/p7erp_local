@@ -231,7 +231,7 @@ async def send_message_stream(
     body: AiChatRequest,
     tenant: Tenant = Depends(require_tenant),
     user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    _db: AsyncSession = Depends(get_db),
     _: None = chat_limit,
     __: None = daily_quota,
 ):
@@ -244,12 +244,20 @@ async def send_message_stream(
     if not is_ai_chat_streaming_v1_enabled(tenant.feature_flags):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
 
+    # Plain ints, read while the request session is still open. The stream runs longer than
+    # that session: middleware can close it while the model is working, and touching
+    # ``tenant.id`` afterwards raises DetachedInstanceError and drops the reply.
+    tenant_id = int(tenant.id)
+    user_id = int(user.id)
+
     async def event_gen():
         import asyncio
+        import logging
 
         yield service.format_sse("meta", {"status": "started"})
         queue: asyncio.Queue = asyncio.Queue()
         streamed_live = False
+        log = logging.getLogger(__name__)
 
         async def on_llm_delta(text: str) -> None:
             nonlocal streamed_live
@@ -260,26 +268,56 @@ async def send_message_stream(
             await queue.put(("tool_progress", {"tool_name": tool_name, "summary": summary}))
 
         async def run_prompt() -> None:
-            try:
-                result = await service.process_prompt(
-                    db,
-                    tenant=tenant,
-                    user=user,
-                    session_id=session_id,
-                    prompt=body.prompt.strip(),
-                    screen_context=body.context,
-                    on_llm_delta=on_llm_delta,
-                    on_tool_progress=on_tool_progress,
-                )
-                await queue.put(("done", result))
-            except HTTPException as exc:
-                await queue.put(("http_error", exc))
-            except Exception:  # noqa: BLE001 - stream must close cleanly
-                import logging
+            # Own session for the whole answer. The request session is closed when the
+            # HTTP handler returns, which used to detach Tenant/User mid-reply so the
+            # client got a 200 stream with no assistant message.
+            from app.common.rls import bind_session_tenant
+            from app.database import AsyncSessionLocal, safe_async_session_rollback
 
-                logging.getLogger(__name__).exception(
+            try:
+                async with AsyncSessionLocal() as stream_db:
+                    try:
+                        await bind_session_tenant(stream_db, tenant_id)
+                        stream_tenant = await stream_db.get(Tenant, tenant_id)
+                        stream_user = await stream_db.get(User, user_id)
+                        if (
+                            stream_tenant is None
+                            or stream_user is None
+                            or stream_user.tenant_id != tenant_id
+                        ):
+                            await queue.put(
+                                ("http_error", HTTPException(status_code=404, detail="Not found"))
+                            )
+                            return
+                        result = await service.process_prompt(
+                            stream_db,
+                            tenant=stream_tenant,
+                            user=stream_user,
+                            session_id=session_id,
+                            prompt=body.prompt.strip(),
+                            screen_context=body.context,
+                            on_llm_delta=on_llm_delta,
+                            on_tool_progress=on_tool_progress,
+                        )
+                        # process_prompt flushes the assistant row and commits only the user
+                        # turn. Commit here so the reply survives after this session closes.
+                        await stream_db.commit()
+                        await queue.put(("done", result))
+                    except HTTPException as exc:
+                        await safe_async_session_rollback(stream_db)
+                        await queue.put(("http_error", exc))
+                    except Exception:  # noqa: BLE001 - stream must close cleanly
+                        await safe_async_session_rollback(stream_db)
+                        log.exception(
+                            "ai_chat_stream_failed tenant_id=%s session_id=%s",
+                            tenant_id,
+                            session_id,
+                        )
+                        await queue.put(("error", None))
+            except Exception:  # noqa: BLE001 - opening the session must not kill the stream
+                log.exception(
                     "ai_chat_stream_failed tenant_id=%s session_id=%s",
-                    getattr(tenant, "id", None),
+                    tenant_id,
                     session_id,
                 )
                 await queue.put(("error", None))

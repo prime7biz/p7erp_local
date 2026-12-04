@@ -350,3 +350,171 @@ async def test_stream_endpoint_404_when_flag_off(db_session_integration):
     finally:
         for dep in (get_db, get_current_user, require_tenant):
             app.dependency_overrides.pop(dep, None)
+
+
+class _StreamSession:
+    """Stand-in for ``AsyncSessionLocal()`` that reuses the test session and does not close it."""
+
+    def __init__(self, session):
+        self.session = session
+
+    def __call__(self):
+        return self
+
+    async def __aenter__(self):
+        return self.session
+
+    async def __aexit__(self, exc_type, exc, tb):
+        return False
+
+
+def _chat_response(content: str):
+    from datetime import datetime
+
+    from app.modules.ai_tool.schemas import AiChatResponse, AiMessageResponse, AiSessionResponse
+
+    now = datetime.utcnow()
+    message = AiMessageResponse(
+        id=2, session_id=1, role="assistant", content=content, content_json={"mode": "agent"}, created_at=now
+    )
+    user_message = AiMessageResponse(
+        id=1, session_id=1, role="user", content="hello", content_json=None, created_at=now
+    )
+    session = AiSessionResponse(
+        id=1,
+        tenant_id=1,
+        user_id=1,
+        session_code="s",
+        title=None,
+        status="ACTIVE",
+        provider=None,
+        model_name=None,
+        last_message_at=now,
+        created_at=now,
+        updated_at=now,
+    )
+    return AiChatResponse(
+        session=session,
+        user_message=user_message,
+        assistant_message=message,
+        detected_intent="help_request",
+        confidence=0.5,
+        request_id="abc",
+    )
+
+
+@pytest.mark.asyncio
+async def test_stream_saves_answer_on_its_own_session(db_session_integration, monkeypatch):
+    """The reply must be committed on a session the stream owns, then sent as SSE.
+
+    Using the request session here used to detach Tenant mid-reply and leave the chat blank.
+    """
+    from httpx import ASGITransport, AsyncClient
+
+    from app.common.auth import create_access_token, get_current_user
+    from app.common.tenant import require_tenant
+    from app.database import get_db
+    from app.main import app
+    from app.modules.ai_tool import service as ai_service
+    from tests.go_live_fixtures import create_admin_tenant_with_user
+
+    db = db_session_integration
+    tenant, user, _ = await create_admin_tenant_with_user(db)
+    tenant.feature_flags = {**(tenant.feature_flags or {}), AI_CHAT_STREAMING_V1: True}
+    await db.commit()
+
+    seen: dict = {}
+
+    async def fake_prompt_checked(stream_db, **kwargs):
+        seen["same_session"] = stream_db is db
+        seen["prompt"] = kwargs.get("prompt")
+        tenant_row = kwargs.get("tenant")
+        seen["tenant_id"] = tenant_row.id
+        return _chat_response("Orders are on track")
+
+    monkeypatch.setattr(ai_service, "process_prompt", fake_prompt_checked)
+    monkeypatch.setattr("app.database.AsyncSessionLocal", _StreamSession(db))
+
+    async def o_db():
+        yield db
+
+    async def o_user():
+        return user
+
+    async def o_tenant():
+        return tenant
+
+    app.dependency_overrides[get_db] = o_db
+    app.dependency_overrides[get_current_user] = o_user
+    app.dependency_overrides[require_tenant] = o_tenant
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            token = create_access_token(
+                user.id, tenant_id=tenant.id, session_version=user.auth_session_version
+            )
+            r = await ac.post(
+                "/api/v1/ai-tool/sessions/1/messages/stream",
+                headers={"Authorization": f"Bearer {token}", "X-Tenant-Id": str(tenant.id)},
+                json={"prompt": "hello"},
+            )
+        assert r.status_code == 200
+        assert "Orders are on track" in r.text
+        assert "event: done" in r.text
+        assert seen["same_session"] is True
+        assert seen["tenant_id"] == tenant.id
+        assert seen["prompt"] == "hello"
+    finally:
+        for dep in (get_db, get_current_user, require_tenant):
+            app.dependency_overrides.pop(dep, None)
+
+
+@pytest.mark.asyncio
+async def test_stream_error_is_an_sse_event_not_a_crash(db_session_integration, monkeypatch):
+    from httpx import ASGITransport, AsyncClient
+
+    from app.common.auth import create_access_token, get_current_user
+    from app.common.tenant import require_tenant
+    from app.database import get_db
+    from app.main import app
+    from app.modules.ai_tool import service as ai_service
+    from tests.go_live_fixtures import create_admin_tenant_with_user
+
+    db = db_session_integration
+    tenant, user, _ = await create_admin_tenant_with_user(db)
+    tenant.feature_flags = {**(tenant.feature_flags or {}), AI_CHAT_STREAMING_V1: True}
+    await db.commit()
+
+    async def boom(*_args, **_kwargs):
+        raise RuntimeError("model down")
+
+    monkeypatch.setattr(ai_service, "process_prompt", boom)
+    monkeypatch.setattr("app.database.AsyncSessionLocal", _StreamSession(db))
+
+    async def o_db():
+        yield db
+
+    async def o_user():
+        return user
+
+    async def o_tenant():
+        return tenant
+
+    app.dependency_overrides[get_db] = o_db
+    app.dependency_overrides[get_current_user] = o_user
+    app.dependency_overrides[require_tenant] = o_tenant
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
+            token = create_access_token(
+                user.id, tenant_id=tenant.id, session_version=user.auth_session_version
+            )
+            r = await ac.post(
+                "/api/v1/ai-tool/sessions/1/messages/stream",
+                headers={"Authorization": f"Bearer {token}", "X-Tenant-Id": str(tenant.id)},
+                json={"prompt": "hello"},
+            )
+        assert r.status_code == 200
+        assert "event: error" in r.text
+        assert "The assistant failed" in r.text
+    finally:
+        for dep in (get_db, get_current_user, require_tenant):
+            app.dependency_overrides.pop(dep, None)

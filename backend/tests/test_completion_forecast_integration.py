@@ -18,7 +18,9 @@ from app.common.business_date import today_local
 from app.models.production import HourlyProductionEntry
 from app.modules.ai_tool.agent import catalog
 from app.modules.ai_tool.agent.catalog import AgentContext
+from app.modules.mfg_intelligence.calendar_helpers import CalendarContext
 from app.modules.production.calendar_service import add_working_days
+from app.modules.production.completion_forecast_service import working_day_end
 from tests.mfg_intel_fixtures import add_order, add_plan, client_for, new_tenant, seed_basic_factory
 
 API = "/api/v1/production/forecast"
@@ -76,7 +78,9 @@ async def test_ewma_end_date_matches_the_known_output_history(db_session_integra
     await _seed_output(db, tenant, cfg, fx.line, order, as_of, {3: 10, 2: 20, 1: 30})
     await db.commit()
 
-    expected_end = add_working_days(as_of + timedelta(days=1), 6, weekend_days=WEEKEND, overrides={})
+    # Match service semantics: N-th working day on/after tomorrow (weekends do not count as day 1).
+    expected_end = working_day_end(as_of + timedelta(days=1), 6, CalendarContext(weekend_days=WEEKEND))
+    assert expected_end is not None
     async with client_for(db, tenant, user) as c:
         body = (await c.get(f"{API}/orders/{order.id}")).json()
     assert body["status"] == "ON_TRACK"

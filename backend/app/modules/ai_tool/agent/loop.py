@@ -379,23 +379,33 @@ async def _audit_call(
     severity: str = "INFO",
     latency_ms: int | None = None,
 ) -> None:
-    await audit.log_ai_event(
-        ctx.db,
-        tenant_id=ctx.tenant.id,
-        user_id=ctx.user.id,
-        session_id=ctx.session_id,
-        message_id=ctx.message_id,
-        tool_invocation_id=invocation_id,
-        action="AGENT_TOOL_CALL",
-        severity=severity if decision != "deny" else "WARN",
-        request_id=ctx.request_id,
-        trace_id=ctx.request_id,
-        resource=name[:64],
-        details=details[:500],
-        decision=decision,
-        reason_code=reason_code,
-        latency_ms=latency_ms,
-    )
+    """Best-effort audit in a SAVEPOINT so a bad FK never flips BLOCKED→FAILED or poisons the chat txn."""
+    try:
+        async with ctx.db.begin_nested():
+            await audit.log_ai_event(
+                ctx.db,
+                tenant_id=ctx.tenant.id,
+                user_id=ctx.user.id if ctx.user else None,
+                session_id=ctx.session_id,
+                message_id=ctx.message_id,
+                tool_invocation_id=invocation_id,
+                action="AGENT_TOOL_CALL",
+                severity=severity if decision != "deny" else "WARN",
+                request_id=ctx.request_id,
+                trace_id=ctx.request_id,
+                resource=name[:64],
+                details=details[:500],
+                decision=decision,
+                reason_code=reason_code,
+                latency_ms=latency_ms,
+            )
+    except Exception:
+        logger.exception(
+            "ai_agent_audit_failed tool=%s tenant_id=%s decision=%s",
+            name[:64],
+            ctx.tenant.id,
+            decision,
+        )
 
 
 def _llm_tool_data(data: dict[str, Any] | None) -> dict[str, Any]:

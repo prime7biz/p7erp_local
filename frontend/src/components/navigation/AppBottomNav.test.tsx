@@ -5,6 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 
 vi.mock("@/app/prefetchRoutes", () => ({ prefetchSidebarRoute: () => {} }));
+vi.mock("@/context/AiChatContext", () => ({
+  useAiChatContext: () => ({ setWidgetOpen: vi.fn(), widgetOpen: false }),
+}));
 
 import { AppBottomNav } from "./AppBottomNav";
 

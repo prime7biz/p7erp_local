@@ -124,7 +124,8 @@ async def test_r1_finance_tools_blocked_when_finance_gate_denies(db_session_inte
 
     db = db_session_integration
     tenant, user, _ = await create_admin_tenant_with_user(db)
-    ctx = AgentContext(db=db, tenant=tenant, user=user, session_id=1, message_id=None, request_id="gate-deny")
+    # session_id=None: avoid FK to a missing ai_sessions row on a clean CI database.
+    ctx = AgentContext(db=db, tenant=tenant, user=user, session_id=None, message_id=None, request_id="gate-deny")
 
     async def _deny_finance(c, tool_name, gate):
         if gate is GATE_FINANCE or gate.module == "finance":
@@ -134,7 +135,7 @@ async def test_r1_finance_tools_blocked_when_finance_gate_denies(db_session_inte
     monkeypatch.setattr("app.modules.ai_tool.agent.loop.check_gate", _deny_finance)
     for name in ("get_budget_vs_actual", "get_cash_runway", "get_finance_health_score"):
         result, _ = await execute_tool_call(ctx, name, {}, timeout=5.0)
-        assert result.status == "BLOCKED", name
+        assert result.status == "BLOCKED", (name, result.status, result.reason_code, result.summary)
         assert result.reason_code == "POLICY_DENIED"
 
 
@@ -144,7 +145,7 @@ async def test_r1_inventory_tool_blocked_when_inventory_gate_denies(db_session_i
 
     db = db_session_integration
     tenant, user, _ = await create_admin_tenant_with_user(db)
-    ctx = AgentContext(db=db, tenant=tenant, user=user, session_id=1, message_id=None, request_id="inv-deny")
+    ctx = AgentContext(db=db, tenant=tenant, user=user, session_id=None, message_id=None, request_id="inv-deny")
 
     async def _deny_inventory(c, tool_name, gate):
         if gate is GATE_INVENTORY or gate.module == "inventory":

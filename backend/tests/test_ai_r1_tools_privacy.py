@@ -124,8 +124,10 @@ async def test_r1_finance_tools_blocked_when_finance_gate_denies(db_session_inte
 
     db = db_session_integration
     tenant, user, _ = await create_admin_tenant_with_user(db)
-    # session_id=None: avoid FK to a missing ai_sessions row on a clean CI database.
-    ctx = AgentContext(db=db, tenant=tenant, user=user, session_id=None, message_id=None, request_id="gate-deny")
+    from app.modules.ai_tool import service as ai_service
+
+    session = await ai_service.create_session(db, tenant=tenant, user=user, title="r1-gate-deny")
+    ctx = AgentContext(db=db, tenant=tenant, user=user, session_id=session.id, message_id=None, request_id="gate-deny")
 
     async def _deny_finance(c, tool_name, gate):
         if gate is GATE_FINANCE or gate.module == "finance":
@@ -142,10 +144,12 @@ async def test_r1_finance_tools_blocked_when_finance_gate_denies(db_session_inte
 @pytest.mark.asyncio
 async def test_r1_inventory_tool_blocked_when_inventory_gate_denies(db_session_integration, monkeypatch):
     from app.modules.ai_tool.agent.loop import execute_tool_call
+    from app.modules.ai_tool import service as ai_service
 
     db = db_session_integration
     tenant, user, _ = await create_admin_tenant_with_user(db)
-    ctx = AgentContext(db=db, tenant=tenant, user=user, session_id=None, message_id=None, request_id="inv-deny")
+    session = await ai_service.create_session(db, tenant=tenant, user=user, title="r1-inv-deny")
+    ctx = AgentContext(db=db, tenant=tenant, user=user, session_id=session.id, message_id=None, request_id="inv-deny")
 
     async def _deny_inventory(c, tool_name, gate):
         if gate is GATE_INVENTORY or gate.module == "inventory":

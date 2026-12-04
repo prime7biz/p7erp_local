@@ -42,7 +42,7 @@ class AgentContext:
     db: AsyncSession
     tenant: Tenant
     user: User
-    session_id: int | None
+    session_id: int
     message_id: int | None
     request_id: str
     _gate_cache: dict[tuple, tuple[bool, str | None]] = field(default_factory=dict)

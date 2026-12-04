@@ -255,6 +255,14 @@ async def execute_tool_call(
         return await _execute_tool_call(ctx, name, raw_args, timeout=timeout)
     except Exception:
         logger.exception("ai_agent_tool_call_crashed tool=%s tenant_id=%s", name[:64], ctx.tenant.id)
+        # Integrity / statement errors abort the Postgres transaction; clear it so the caller
+        # (especially parallel isolated sessions) can still commit or reuse the connection.
+        try:
+            from app.database import safe_async_session_rollback
+
+            await safe_async_session_rollback(ctx.db)
+        except Exception:
+            logger.exception("ai_agent_tool_rollback_failed tool=%s", name[:64])
         return _result(name, "FAILED", f"{name[:64]} failed.", "agent",
                        reason_code="TOOL_EXECUTION_FAILED", error_category="runtime"), []
 
@@ -436,6 +444,10 @@ async def _execute_tool_call_isolated(
 
     AsyncSession is not concurrency-safe. Each parallel call gets its own session, RLS tenant
     bind, and commit so audit / invocation rows persist even if the request later falls back.
+
+    ``message_id`` is omitted: the parent user message is usually still uncommitted on the
+    request session, so a parallel session cannot see it and would hit
+    ``ai_tool_invocations_message_id_fkey``. Session id is safe (created on an earlier commit).
     """
     from app.common.rls import bind_session_tenant
     from app.database import AsyncSessionLocal, safe_async_session_rollback
@@ -448,11 +460,19 @@ async def _execute_tool_call_isolated(
                 tenant=ctx.tenant,
                 user=ctx.user,
                 session_id=ctx.session_id,
-                message_id=ctx.message_id,
+                message_id=None,
                 request_id=ctx.request_id,
             )
             result = await execute_tool_call(tool_ctx, name, raw_args, timeout=timeout)
-            await tool_db.commit()
+            try:
+                await tool_db.commit()
+            except Exception:
+                await safe_async_session_rollback(tool_db)
+                logger.exception(
+                    "ai_agent_isolated_commit_failed tool=%s tenant_id=%s",
+                    name[:64],
+                    ctx.tenant.id,
+                )
             return result
         except Exception:
             await safe_async_session_rollback(tool_db)

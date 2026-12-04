@@ -275,6 +275,13 @@ async def send_message_stream(
             except HTTPException as exc:
                 await queue.put(("http_error", exc))
             except Exception:  # noqa: BLE001 - stream must close cleanly
+                import logging
+
+                logging.getLogger(__name__).exception(
+                    "ai_chat_stream_failed tenant_id=%s session_id=%s",
+                    getattr(tenant, "id", None),
+                    session_id,
+                )
                 await queue.put(("error", None))
 
         task = asyncio.create_task(run_prompt())

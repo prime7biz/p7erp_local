@@ -224,3 +224,52 @@ async def test_single_tool_step_uses_request_session_not_isolated(db_session_int
     assert results[0][0].summary == "sequential"
     isolated.assert_not_awaited()
     sequential.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_isolated_tool_context_drops_uncommitted_message_id(db_session_integration, monkeypatch):
+    """Parallel tools open a new session; the parent user message is not visible there yet."""
+    from unittest.mock import AsyncMock, MagicMock
+
+    db = db_session_integration
+    tenant, user, _ = await create_admin_tenant_with_user(db)
+    parent = AgentContext(
+        db=db,
+        tenant=tenant,
+        user=user,
+        session_id=42,
+        message_id=99,
+        request_id="req-isolated-msg",
+    )
+    seen: dict[str, object] = {}
+
+    async def _capture_execute(tool_ctx, name, raw_args, *, timeout):
+        seen["message_id"] = tool_ctx.message_id
+        seen["session_id"] = tool_ctx.session_id
+        return (
+            AiToolInvocationResult(
+                tool_name=name,
+                status="SUCCESS",
+                summary="ok",
+                source_area="dashboard",
+                data={},
+            ),
+            [],
+        )
+
+    fake_db = MagicMock()
+    fake_db.commit = AsyncMock()
+    fake_db.__aenter__ = AsyncMock(return_value=fake_db)
+    fake_db.__aexit__ = AsyncMock(return_value=None)
+
+    monkeypatch.setattr(agent_loop, "execute_tool_call", _capture_execute)
+    monkeypatch.setattr("app.database.AsyncSessionLocal", lambda: fake_db)
+    monkeypatch.setattr("app.common.rls.bind_session_tenant", AsyncMock())
+
+    result, _ = await agent_loop._execute_tool_call_isolated(
+        parent, "get_dashboard_summary", {}, timeout=5.0
+    )
+    assert result.status == "SUCCESS"
+    assert seen["message_id"] is None
+    assert seen["session_id"] == 42
+    fake_db.commit.assert_awaited()

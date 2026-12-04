@@ -93,12 +93,26 @@ async def transfer_to_order(
 
         style: GarmentStyle | None = None
         first_style_ref = None
+        style_ids = [d.style_id for d in deliverables if d.style_id is not None]
+        styles_by_id: dict[int, GarmentStyle] = {}
+        if style_ids:
+            styles_by_id = {
+                s.id: s
+                for s in (
+                    await db.execute(
+                        select(GarmentStyle).where(
+                            GarmentStyle.tenant_id == tenant.id,
+                            GarmentStyle.id.in_(style_ids),
+                        )
+                    )
+                ).scalars().all()
+            }
         for d in deliverables:
             if first_style_ref is None and (d.style_ref or "").strip():
                 first_style_ref = d.style_ref.strip()
             if d.style_id is not None:
-                candidate = await db.get(GarmentStyle, d.style_id)
-                if candidate is not None and candidate.tenant_id == tenant.id:
+                candidate = styles_by_id.get(d.style_id)
+                if candidate is not None:
                     style = candidate
                     break
 

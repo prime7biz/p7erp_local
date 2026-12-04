@@ -1037,6 +1037,8 @@ MANIFEST: dict[str, dict[str, str]] = {
         'to_warehouse_id': 'unreviewed',
     },
     'POST /api/v1/job-work/contracts': {
+        'ar_account_id': 'reviewed: ensure_owned ChartOfAccount via validate_accounting_tags, job_work/accounting_validation.py',
+        'cost_center_id': 'reviewed: ensure_owned CostCenter via validate_accounting_tags, job_work/accounting_validation.py',
         'customer_id': 'reviewed: ensure_owned Customer',
         'deliverables[].colorway_id': 'reviewed: resolve_style_colorway, job_work/contract_service.py:127-129 -> style_tagging.py:25-27',
         'deliverables[].order_id': 'reviewed: ensure_owned Order, job_work/contract_service.py:130-131',
@@ -1047,6 +1049,7 @@ MANIFEST: dict[str, dict[str, str]] = {
         'materials[].item_id': 'reviewed: ensure_owned Item',
         'materials[].style_id': 'reviewed: resolve_style_colorway, job_work/contract_service.py:125 -> style_tagging.py:23',
         'proforma_invoice_id': 'reviewed: ensure_owned ProformaInvoice, job_work/contract_service.py:136-137',
+        'revenue_account_id': 'reviewed: ensure_owned ChartOfAccount via validate_accounting_tags, job_work/accounting_validation.py',
     },
     'POST /api/v1/job-work/contracts/{contract_id}/deliveries': {
         'lines[].deliverable_id': 'reviewed: tenant-scoped JobWorkDeliverable loader',
@@ -1056,6 +1059,9 @@ MANIFEST: dict[str, dict[str, str]] = {
     },
     'POST /api/v1/job-work/contracts/{contract_id}/materials/receive': {
         'material_id': 'reviewed: tenant+contract JobWorkMaterial loader',
+    },
+    'POST /api/v1/job-work/contracts/{contract_id}/materials/receive-batch': {
+        'lines[].material_id': 'reviewed: tenant+contract JobWorkMaterial batch loader, job_work/materials_service.py receive_batch',
     },
     'POST /api/v1/job-work/contracts/{contract_id}/materials/return': {
         'material_id': 'reviewed: tenant+contract JobWorkMaterial loader',
@@ -1750,15 +1756,23 @@ MANIFEST: dict[str, dict[str, str]] = {
         'warehouse_id': 'unreviewed',
     },
     'PUT /api/v1/job-work/contracts/{contract_id}': {
-        'deliverables[].colorway_id': 'reviewed: accepted by ContractUpdate but never read or stored by update_contract (job_work/contract_service.py:220-339), so no foreign key is written (replacement rows at :285-294 / :313-321 omit it)',
-        'deliverables[].order_id': 'reviewed: accepted by ContractUpdate but never read or stored by update_contract (job_work/contract_service.py:220-339), so no foreign key is written (replacement rows at :285-294 / :313-321 omit it)',
-        'deliverables[].style_id': 'reviewed: accepted by ContractUpdate but never read or stored by update_contract (job_work/contract_service.py:220-339), so no foreign key is written (replacement rows at :285-294 / :313-321 omit it)',
-        'final_customer_id': 'reviewed: accepted by ContractUpdate but never read or stored by update_contract (job_work/contract_service.py:220-339), so no foreign key is written',
-        'master_contract_id': 'reviewed: accepted by ContractUpdate but never read or stored by update_contract (job_work/contract_service.py:220-339), so no foreign key is written',
-        'materials[].colorway_id': 'reviewed: accepted by ContractUpdate but never read or stored by update_contract (job_work/contract_service.py:220-339), so no foreign key is written (replacement rows at :285-294 / :313-321 omit it)',
+        'ar_account_id': 'reviewed: ensure_owned ChartOfAccount via validate_accounting_tags on update',
+        'cost_center_id': 'reviewed: ensure_owned CostCenter via validate_accounting_tags on update',
+        'deliverables[].colorway_id': 'reviewed: resolve_style_colorway when deliverables replaced (DRAFT only)',
+        'deliverables[].order_id': 'reviewed: ensure_owned Order when deliverables replaced (DRAFT only)',
+        'deliverables[].style_id': 'reviewed: resolve_style_colorway when deliverables replaced (DRAFT only)',
+        'final_customer_id': 'reviewed: ensure_owned Customer when provided on update',
+        'master_contract_id': 'reviewed: ensure_owned MasterContract when provided on update',
+        'materials[].colorway_id': 'reviewed: resolve_style_colorway when materials replaced (DRAFT only)',
         'materials[].item_id': 'reviewed: ensure_owned Item',
-        'materials[].style_id': 'reviewed: accepted by ContractUpdate but never read or stored by update_contract (job_work/contract_service.py:220-339), so no foreign key is written (replacement rows at :285-294 / :313-321 omit it)',
-        'proforma_invoice_id': 'reviewed: accepted by ContractUpdate but never read or stored by update_contract (job_work/contract_service.py:220-339), so no foreign key is written',
+        'materials[].style_id': 'reviewed: resolve_style_colorway when materials replaced (DRAFT only)',
+        'proforma_invoice_id': 'reviewed: ensure_owned ProformaInvoice when provided on update',
+        'revenue_account_id': 'reviewed: ensure_owned ChartOfAccount via validate_accounting_tags on update',
+    },
+    'PUT /api/v1/job-work/contracts/{contract_id}/accounting': {
+        'ar_account_id': 'reviewed: ensure_owned ChartOfAccount via validate_accounting_tags, job_work/accounting_validation.py',
+        'cost_center_id': 'reviewed: ensure_owned CostCenter via validate_accounting_tags, job_work/accounting_validation.py',
+        'revenue_account_id': 'reviewed: ensure_owned ChartOfAccount via validate_accounting_tags, job_work/accounting_validation.py',
     },
     'PUT /api/v1/procurement/requisitions/{pr_id}': {
         'lines[].item_id': 'unreviewed',

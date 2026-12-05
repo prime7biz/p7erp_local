@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import { api, type CommissionMode, type SettingsConfigUpdate, type TenantType } from "@/api/client";
+import { AppPageHeader } from "@/components/app/AppPageHeader";
+import { listPageRootClass } from "@/components/app/listPageLayout";
+import { SettingsFormSkeleton } from "@/pages/settings/components/SettingsPageSkeleton";
 
 const TENANT_TYPE_OPTIONS: Array<{ value: TenantType; label: string }> = [
   { value: "manufacturer", label: "Manufacturer" },
@@ -79,17 +82,15 @@ export function TenantSettingsPage() {
     }
   };
 
-  if (loading) return <p>Loading tenant settings...</p>;
+  if (loading) return <SettingsFormSkeleton />;
 
   return (
-    <div className="space-y-4 max-w-2xl">
-      <div>
-        <h2 className="text-xl font-bold text-text-primary">Tenant Settings</h2>
-        <p className="text-sm text-text-secondary">
-          Company profile and tenant type for this organization.
-        </p>
-        <p className="text-xs text-text-muted mt-1">Fields marked with ** are mandatory.</p>
-      </div>
+    <div className={`${listPageRootClass} max-w-2xl`}>
+      <AppPageHeader
+        title="Tenant Settings"
+        description="Company profile and tenant type for this organization."
+      />
+      <p className="text-xs text-text-muted">Fields marked with * are mandatory.</p>
       {(error || success) && (
         <div className="space-y-2">
           {error && <div className="rounded border border-status-danger/20 bg-status-danger-subtle px-3 py-2 text-sm text-status-danger-foreground">{error}</div>}
@@ -103,7 +104,7 @@ export function TenantSettingsPage() {
           <p className="text-xs text-text-muted mt-0.5">Read-only; used for login.</p>
         </div>
         <div>
-          <label className="block text-sm font-medium text-text-secondary mb-1">Company name **</label>
+          <label className="block text-sm font-medium text-text-secondary mb-1">Company name *</label>
           <input
             type="text"
             value={form.company_name}
@@ -184,7 +185,7 @@ export function TenantSettingsPage() {
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          className="rounded-lg bg-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary-foreground disabled:opacity-50"
         >
           {saving ? "Saving…" : "Save changes"}
         </button>

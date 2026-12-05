@@ -67,7 +67,7 @@ export function AccountDeletionPage() {
           .
         </p>
         <p>
-          Company administrators can also deactivate a user straight away in <strong>Settings → User Mgmt</strong>. To close a
+          Company administrators can also deactivate a user straight away in <strong>Settings → Users</strong>. To close a
           whole company account, write to{" "}
           <a href="mailto:support@prime7erp.com" className="font-medium text-brand-primary hover:underline">
             support@prime7erp.com

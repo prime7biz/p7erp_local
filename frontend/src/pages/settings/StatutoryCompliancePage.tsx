@@ -7,7 +7,20 @@ import {
   type StatutoryTaxConfigRow,
   type StatutoryTaxLineCalcResponse,
 } from "@/api/client";
-import { listPageErrorClass, listTableHeadCellClass, listTableRowClass } from "@/components/app/listPageLayout";
+import { AppPageHeader } from "@/components/app/AppPageHeader";
+import {
+  listPageErrorClass,
+  listPageRootClass,
+  listPageTableCardClass,
+  listTableBaseClass,
+  listTableTheadClass,
+  listTableThClass,
+  listTableTdClass,
+  listTableTdPrimaryClass,
+  listTableTrClass,
+} from "@/components/app/listPageLayout";
+import { SettingsPageSkeleton } from "@/pages/settings/components/SettingsPageSkeleton";
+import { SettingsTabs } from "@/pages/settings/components/SettingsTabs";
 import { Button } from "@/components/ui/button";
 
 type ComplianceTab = "tax" | "bonded" | "payroll";
@@ -198,16 +211,14 @@ export function StatutoryCompliancePage() {
     }
   }
 
-  if (loading) return <p>Loading statutory compliance…</p>;
+  if (loading) return <SettingsPageSkeleton rows={4} />;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-text-primary">Bangladesh statutory compliance</h2>
-        <p className="text-sm text-text-muted">
-          Configure VAT/VDS/TDS rates, bonded warehouse UD/UP register, and payroll statutory deductions.
-        </p>
-      </div>
+    <div className={`${listPageRootClass} space-y-6`}>
+      <AppPageHeader
+        title="Bangladesh statutory compliance"
+        description="Configure VAT/VDS/TDS rates, bonded warehouse UD/UP register, and payroll statutory deductions."
+      />
 
       {error && <div className={listPageErrorClass}>{error}</div>}
       {success && (
@@ -216,28 +227,16 @@ export function StatutoryCompliancePage() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2 border-b border-border pb-2">
-        {(
-          [
-            ["tax", "Tax rates"],
-            ["bonded", "Bonded warehouse"],
-            ["payroll", "Payroll statutory"],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setTab(key)}
-            className={`rounded-lg px-3 py-1.5 text-sm ${
-              tab === key
-                ? "bg-brand-primary text-white"
-                : "border border-border text-text-secondary hover:bg-surface-subtle"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <SettingsTabs
+        ariaLabel="Compliance sections"
+        activeId={tab}
+        onChange={(id) => setTab(id as ComplianceTab)}
+        items={[
+          { id: "tax", label: "Tax rates" },
+          { id: "bonded", label: "Bonded warehouse" },
+          { id: "payroll", label: "Payroll statutory" },
+        ]}
+      />
 
       {tab === "tax" && (
         <div className="grid gap-6 lg:grid-cols-2">
@@ -297,13 +296,13 @@ export function StatutoryCompliancePage() {
           </form>
 
           <div className="space-y-4">
-            <div className="rounded-xl border border-border bg-surface-raised overflow-hidden">
-              <table className="min-w-full text-sm">
-                <thead className="bg-surface-subtle border-b border-border text-left">
+            <div className={`${listPageTableCardClass} overflow-x-auto`}>
+              <table className={`${listTableBaseClass} min-w-full`}>
+                <thead className={listTableTheadClass}>
                   <tr>
-                    <th className={listTableHeadCellClass}>Code</th>
-                    <th className={listTableHeadCellClass}>Rate %</th>
-                    <th className={listTableHeadCellClass}>Active</th>
+                    <th className={listTableThClass}>Code</th>
+                    <th className={listTableThClass}>Rate %</th>
+                    <th className={listTableThClass}>Active</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -315,10 +314,10 @@ export function StatutoryCompliancePage() {
                     </tr>
                   ) : (
                     taxRows.map((r) => (
-                      <tr key={r.id} className={listTableRowClass}>
-                        <td className="py-2 px-4 font-medium">{r.tax_code}</td>
-                        <td className="py-2 px-4">{r.rate_pct}</td>
-                        <td className="py-2 px-4">{r.is_active ? "Yes" : "No"}</td>
+                      <tr key={r.id} className={listTableTrClass}>
+                        <td className={listTableTdPrimaryClass}>{r.tax_code}</td>
+                        <td className={listTableTdClass}>{r.rate_pct}</td>
+                        <td className={listTableTdClass}>{r.is_active ? "Yes" : "No"}</td>
                       </tr>
                     ))
                   )}
@@ -443,13 +442,13 @@ export function StatutoryCompliancePage() {
             </Button>
           </form>
 
-          <div className="rounded-xl border border-border bg-surface-raised overflow-hidden">
-            <table className="min-w-full text-sm">
-              <thead className="bg-surface-subtle border-b border-border text-left">
+          <div className={`${listPageTableCardClass} overflow-x-auto`}>
+            <table className={`${listTableBaseClass} min-w-full`}>
+              <thead className={listTableTheadClass}>
                 <tr>
-                  <th className={listTableHeadCellClass}>Reference</th>
-                  <th className={listTableHeadCellClass}>UD / UP</th>
-                  <th className={listTableHeadCellClass}>Status</th>
+                  <th className={listTableThClass}>Reference</th>
+                  <th className={listTableThClass}>UD / UP</th>
+                  <th className={listTableThClass}>Status</th>
                 </tr>
               </thead>
               <tbody>
@@ -461,12 +460,12 @@ export function StatutoryCompliancePage() {
                   </tr>
                 ) : (
                   bondedRows.map((r) => (
-                    <tr key={r.id} className={listTableRowClass}>
-                      <td className="py-2 px-4 font-medium">{r.reference_no}</td>
-                      <td className="py-2 px-4 text-text-secondary">
+                    <tr key={r.id} className={listTableTrClass}>
+                      <td className={listTableTdPrimaryClass}>{r.reference_no}</td>
+                      <td className={listTableTdClass}>
                         {[r.ud_no, r.up_no].filter(Boolean).join(" / ") || "—"}
                       </td>
-                      <td className="py-2 px-4">{r.status}</td>
+                      <td className={listTableTdClass}>{r.status}</td>
                     </tr>
                   ))
                 )}

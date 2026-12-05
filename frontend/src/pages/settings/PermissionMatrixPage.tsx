@@ -6,7 +6,17 @@ import { Link } from "react-router-dom";
 import { api } from "@/api/client";
 import type { MyPermissionsSummary } from "@/api/models";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
-import { listPageRootClass } from "@/components/app/listPageLayout";
+import {
+  listPageRootClass,
+  listPageTableCardClass,
+  listTableBaseClass,
+  listTableTdClass,
+  listTableThClass,
+  listTableTheadClass,
+  listTableTrClass,
+} from "@/components/app/listPageLayout";
+import { SettingsPageSkeleton } from "./components/SettingsPageSkeleton";
+import { SettingsTableEmpty } from "./components/SettingsTableEmpty";
 import { logApiError } from "@/utils/logApiError";
 
 export function PermissionMatrixPage() {
@@ -49,7 +59,7 @@ export function PermissionMatrixPage() {
           </div>
         }
       />
-      {loading ? <p className="text-sm text-text-muted">Loading…</p> : null}
+      {loading ? <SettingsPageSkeleton rows={5} /> : null}
       {error ? <p className="text-sm text-status-danger-foreground">{error}</p> : null}
       {data ? (
         <div className="space-y-4">
@@ -65,35 +75,38 @@ export function PermissionMatrixPage() {
               Registry keys considered: {data.registry_key_count}. Showing first {entries.length}.
             </p>
           </div>
-          <div className="overflow-x-auto rounded-xl border border-border bg-surface-raised">
-            <table className="min-w-full text-sm">
-              <thead className="bg-surface-subtle text-left text-text-secondary">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Permission key</th>
-                  <th className="px-3 py-2 font-medium">Effective</th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map(([key, value]) => (
-                  <tr key={key} className="border-t border-border">
-                    <td className="px-3 py-2 font-mono text-xs text-text-primary">{key}</td>
-                    <td className="px-3 py-2">
-                      <span
-                        className={
-                          value === "deny"
-                            ? "text-status-danger-foreground"
-                            : value === "allow"
-                              ? "text-status-success-foreground"
-                              : "text-text-secondary"
-                        }
-                      >
-                        {value}
-                      </span>
-                    </td>
+          <div className={listPageTableCardClass}>
+            <div className="overflow-x-auto">
+              <table className={`${listTableBaseClass} min-w-[24rem]`}>
+                <thead className={listTableTheadClass}>
+                  <tr>
+                    <th className={listTableThClass}>Permission key</th>
+                    <th className={listTableThClass}>Effective</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {entries.length === 0 ? <SettingsTableEmpty colSpan={2} message="No permission keys to show." /> : null}
+                  {entries.map(([key, value]) => (
+                    <tr key={key} className={listTableTrClass}>
+                      <td className={`${listTableTdClass} font-mono text-xs text-text-primary`}>{key}</td>
+                      <td className={listTableTdClass}>
+                        <span
+                          className={
+                            value === "deny"
+                              ? "text-status-danger-foreground"
+                              : value === "allow"
+                                ? "text-status-success-foreground"
+                                : "text-text-secondary"
+                          }
+                        >
+                          {value}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       ) : null}

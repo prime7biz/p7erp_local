@@ -5,7 +5,9 @@ import type { ExternalAccessOverview, ExternalFeatureFlagsPatch } from "@/types/
 import { AppPageHeader } from "@/components/app/AppPageHeader";
 import { CompanyLoginSettingsCard } from "@/components/settings/CompanyLoginSettingsCard";
 import { Button } from "@/components/ui/button";
-import { listPageErrorClass } from "@/components/app/listPageLayout";
+import { listPageErrorClass, listPageRootClass } from "@/components/app/listPageLayout";
+import { SettingsPageSkeleton } from "@/pages/settings/components/SettingsPageSkeleton";
+import { ExternalAccessSubNav } from "./ExternalAccessSubNav";
 
 export function ExternalAccessPage() {
   const [o, setO] = useState<ExternalAccessOverview | null>(null);
@@ -42,11 +44,12 @@ export function ExternalAccessPage() {
   }
 
   return (
-    <div>
+    <div className={listPageRootClass}>
       <AppPageHeader
         title="External access"
         description="Customer, financier and supplier portals — enable per tenant, then invite users from the sub-pages."
       />
+      <ExternalAccessSubNav />
       {err ? <div className={listPageErrorClass}>{err}</div> : null}
       <div className="mt-6 grid gap-4 md:grid-cols-2">
         <CompanyLoginSettingsCard />
@@ -146,7 +149,7 @@ export function ExternalAccessPage() {
           </div>
         </div>
       ) : (
-        !err && <p className="text-sm text-text-muted">Loading…</p>
+        !err && <SettingsPageSkeleton rows={3} />
       )}
     </div>
   );

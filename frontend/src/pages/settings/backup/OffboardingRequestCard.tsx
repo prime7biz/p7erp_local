@@ -62,7 +62,7 @@ export function OffboardingRequestCard() {
   }
 
   return (
-    <form onSubmit={submit} className="rounded-xl border border-border bg-surface-raised p-4 space-y-3">
+    <form onSubmit={submit} className="max-w-2xl space-y-3 rounded-lg border border-border bg-surface-raised p-4">
       <h3 className="text-sm font-semibold text-text-primary">Close this company (offboarding request)</h3>
       <p className="text-sm text-text-secondary">
         Export your data first. After approval we keep your data for 90 days so you can still download it.
@@ -110,7 +110,7 @@ export function OffboardingRequestCard() {
       <button
         type="submit"
         disabled={!canSubmit || hasOpen}
-        className="rounded-lg bg-status-danger px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+        className="rounded-lg bg-status-danger px-4 py-2 text-sm font-semibold text-status-danger-foreground disabled:opacity-60"
       >
         {busy ? "Sending..." : "Send offboarding request"}
       </button>

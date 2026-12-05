@@ -161,9 +161,9 @@ describe("AppBottomNav with mobile_ui_v2", () => {
   it("does not search hidden modules in the More menu filter", async () => {
     renderNav(() => true, V2);
     await userEvent.click(screen.getByRole("button", { name: "More" }));
-    await userEvent.type(screen.getByLabelText("Filter modules and pages"), "user mgmt");
+    await userEvent.type(screen.getByLabelText("Filter modules and pages"), "configuration");
     const drawer = screen.getByRole("dialog", { name: "All modules" });
-    expect(within(drawer).queryByText("User Mgmt")).toBeNull();
+    expect(within(drawer).queryByText("Configuration")).toBeNull();
     expect(within(drawer).getByText(/No pages match/)).toBeTruthy();
   });
 

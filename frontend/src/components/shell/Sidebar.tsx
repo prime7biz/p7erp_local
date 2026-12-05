@@ -28,6 +28,8 @@ export type SidebarProps = {
   /** Fixed-class authority: filter sidebar by module grants even when soft RBAC is off. */
   authorityClassesEnabled?: boolean;
   moduleGrants?: string[] | null;
+  /** Role name for platformAdminOnly Settings links. */
+  roleName?: string | null;
   compact?: boolean;
 };
 
@@ -45,6 +47,7 @@ export function Sidebar({
   canViewConfidentialReports,
   authorityClassesEnabled,
   moduleGrants,
+  roleName,
   compact = false,
 }: SidebarProps) {
   const location = useLocation();
@@ -72,6 +75,7 @@ export function Sidebar({
         canViewConfidentialReports,
         authorityClassesEnabled,
         moduleGrants,
+        roleName,
       }),
     [
       tenantType,
@@ -81,6 +85,7 @@ export function Sidebar({
       canViewConfidentialReports,
       authorityClassesEnabled,
       moduleGrants,
+      roleName,
     ],
   );
 

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
@@ -67,13 +68,25 @@ afterEach(cleanup);
 
 describe("AuditPage (User Activity)", () => {
   it("shows activity rows with user, via Support badge, IP and location", async () => {
-    render(<AuditPage />);
-    expect(await screen.findByRole("heading", { name: /user activity/i })).toBeTruthy();
+    render(
+      <MemoryRouter initialEntries={["/app/settings/activity-logs"]}>
+        <AuditPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: "User Activity & Sessions" })).toBeTruthy();
     await waitFor(() => expect(h.api.settingsListAuditLogs).toHaveBeenCalled());
     expect(await screen.findByText(/Ada Admin/)).toBeTruthy();
     expect(screen.getByText("via Support")).toBeTruthy();
     expect(screen.getByText("10.0.0.8")).toBeTruthy();
     expect(screen.getByText("Private network")).toBeTruthy();
     expect(screen.getByText("Signed in")).toBeTruthy();
+  });
+  it("shows the System Audit Log title on the /audit route", async () => {
+    render(
+      <MemoryRouter initialEntries={["/app/settings/audit"]}>
+        <AuditPage />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByRole("heading", { name: "System Audit Log" })).toBeTruthy();
   });
 });

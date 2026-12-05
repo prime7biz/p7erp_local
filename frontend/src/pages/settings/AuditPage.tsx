@@ -6,7 +6,15 @@ import {
   type UserLoginSessionResponse,
   type UserWithRoleResponse,
 } from "@/api/client";
+import { useLocation } from "react-router-dom";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
+import { LocalSearchSelect, type LocalSelectOption } from "@/components/app/LocalSearchSelect";
+import {
+  listPageFilterPanelClass,
+  listPageRootClass,
+  listPageTableCardClass,
+} from "@/components/app/listPageLayout";
+import { SettingsTabs } from "@/pages/settings/components/SettingsTabs";
 import { useAuth } from "@/context/AuthContext";
 import { useLatestRequest } from "@/hooks/useLatestRequest";
 import { saveTextFile } from "@/lib/fileSave";
@@ -35,6 +43,7 @@ function csvEscape(value: string): string {
 
 export function AuditPage() {
   const { me } = useAuth();
+  const { pathname } = useLocation();
   const isTenantAdmin =
     (me?.role_name || "").toLowerCase() === "admin" || Boolean(me?.is_tenant_super_admin);
 
@@ -237,64 +246,55 @@ export function AuditPage() {
     }
   };
 
-  const tabBtn = (id: PageTab, label: string) => (
-    <button
-      type="button"
-      onClick={() => {
-        setPageTab(id);
-        setOffset(0);
-      }}
-      className={`rounded-lg border px-3 py-1.5 text-sm ${
-        pageTab === id
-          ? "border-brand-primary bg-brand-primary text-brand-primary-foreground"
-          : "border-border bg-surface-raised text-text-secondary"
-      }`}
-    >
-      {label}
-    </button>
+  const isSystemAudit = pathname.replace(/\/+$/, "").endsWith("/audit");
+  const userOptions = useMemo<LocalSelectOption[]>(
+    () =>
+      users.map((u) => ({
+        value: String(u.id),
+        label: displayUserName({
+          full_name: [u.first_name, u.last_name].filter(Boolean).join(" ") || null,
+          username: u.username,
+          user_id: u.id,
+        }),
+      })),
+    [users],
   );
 
   return (
-    <div className="space-y-4">
+    <div className={listPageRootClass}>
       <AppPageHeader
-        title="User Activity"
+        title={isSystemAudit ? "System Audit Log" : "User Activity & Sessions"}
         description="See who signed in, how long they stayed, what they changed, and from which IP."
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        {tabBtn("activity", "Activity")}
-        {tabBtn("sessions", "Sessions")}
+        <SettingsTabs
+          variant="pills"
+          ariaLabel="Activity or sessions"
+          activeId={pageTab}
+          onChange={(id) => {
+            setPageTab(id as PageTab);
+            setOffset(0);
+          }}
+          items={[
+            { id: "activity", label: "Activity" },
+            { id: "sessions", label: "Sessions" },
+          ]}
+        />
         {isTenantAdmin && (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode("tenant");
-                setOffset(0);
-              }}
-              className={`rounded-lg border px-3 py-1.5 text-sm ${
-                viewMode === "tenant"
-                  ? "border-brand-primary bg-brand-primary text-brand-primary-foreground"
-                  : "border-border bg-surface-raised text-text-secondary"
-              }`}
-            >
-              All users
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setViewMode("mine");
-                setOffset(0);
-              }}
-              className={`rounded-lg border px-3 py-1.5 text-sm ${
-                viewMode === "mine"
-                  ? "border-brand-primary bg-brand-primary text-brand-primary-foreground"
-                  : "border-border bg-surface-raised text-text-secondary"
-              }`}
-            >
-              My {pageTab === "sessions" ? "sessions" : "activity"}
-            </button>
-          </>
+          <SettingsTabs
+            variant="pills"
+            ariaLabel="Whose records"
+            activeId={viewMode}
+            onChange={(id) => {
+              setViewMode(id as ViewMode);
+              setOffset(0);
+            }}
+            items={[
+              { id: "tenant", label: "All users" },
+              { id: "mine", label: `My ${pageTab === "sessions" ? "sessions" : "activity"}` },
+            ]}
+          />
         )}
         <button
           type="button"
@@ -316,7 +316,7 @@ export function AuditPage() {
         )}
       </div>
 
-      <form onSubmit={applyFilters} className="rounded-xl border border-border bg-surface-raised p-4">
+      <form onSubmit={applyFilters} className={listPageFilterPanelClass}>
         <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-4">
           {pageTab === "activity" ? (
             <>
@@ -376,23 +376,15 @@ export function AuditPage() {
             </label>
           )}
           {viewMode === "tenant" && (
-            <select
+            <LocalSearchSelect
               value={userId}
-              onChange={(e) => setUserId(e.target.value)}
-              className="rounded border border-border px-3 py-2 text-sm"
+              onChange={(next) => setUserId(next === "" ? "" : String(next))}
+              options={userOptions}
+              placeholder="All users"
               aria-label="Filter by user"
-            >
-              <option value="">All users</option>
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {displayUserName({
-                    full_name: [u.first_name, u.last_name].filter(Boolean).join(" ") || null,
-                    username: u.username,
-                    user_id: u.id,
-                  })}
-                </option>
-              ))}
-            </select>
+              allowClear
+              menuPortal
+            />
           )}
           <button
             type="submit"
@@ -408,7 +400,7 @@ export function AuditPage() {
         <p>Loading…</p>
       ) : pageTab === "sessions" ? (
         <>
-          <div className="overflow-x-auto rounded-xl border border-border">
+          <div className={`${listPageTableCardClass} overflow-x-auto`}>
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b-2 border-border bg-surface-raised text-left">
@@ -463,7 +455,7 @@ export function AuditPage() {
         </>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border border-border">
+          <div className={`${listPageTableCardClass} overflow-x-auto`}>
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b-2 border-border bg-surface-raised text-left">

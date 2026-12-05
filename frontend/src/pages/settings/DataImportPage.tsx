@@ -1,7 +1,18 @@
 import { useEffect, useState } from "react";
 
 import { api, type DataMigrationImportResponse, type DataMigrationTemplateEntity } from "@/api/client";
-import { listPageErrorClass, listTableHeadCellClass, listTableRowClass } from "@/components/app/listPageLayout";
+import { AppPageHeader } from "@/components/app/AppPageHeader";
+import {
+  listPageErrorClass,
+  listPageRootClass,
+  listPageTableCardClass,
+  listTableBaseClass,
+  listTableTheadClass,
+  listTableThClass,
+  listTableTdClass,
+  listTableTrClass,
+} from "@/components/app/listPageLayout";
+import { SettingsPageSkeleton } from "@/pages/settings/components/SettingsPageSkeleton";
 import { Button } from "@/components/ui/button";
 import { saveBlob } from "@/lib/fileSave";
 
@@ -73,21 +84,18 @@ export function DataImportPage() {
     void saveBlob(blob, `${entityType}-import-template.csv`);
   }
 
-  if (loading) return <p>Loading data import templates…</p>;
+  if (loading) return <SettingsPageSkeleton rows={3} />;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-text-primary">Data import</h2>
-        <p className="text-sm text-text-muted">
-          Upload CSV or Excel (.xlsx, first sheet) files to migrate customers, vendors, items, and more. Always run a dry-run
-          preview first.
-        </p>
-      </div>
+    <div className={listPageRootClass}>
+      <AppPageHeader
+        title="Data import"
+        description="Upload CSV or Excel (.xlsx, first sheet) files to migrate customers, vendors, items, and more. Always run a dry-run preview first."
+      />
 
       {error && <div className={listPageErrorClass}>{error}</div>}
 
-      <div className="rounded-xl border border-border bg-surface-raised p-4 space-y-4">
+      <div className="rounded-lg border border-border bg-surface-raised p-4 space-y-4">
         <label className="block text-sm">
           <span className="text-text-muted">Entity type</span>
           <select
@@ -159,20 +167,20 @@ export function DataImportPage() {
           </div>
 
           {result.rows && result.rows.length > 0 && (
-            <div className="rounded-xl border border-border bg-surface-raised overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead className="bg-surface-subtle border-b border-border text-left">
+            <div className={`${listPageTableCardClass} overflow-x-auto`}>
+              <table className={`${listTableBaseClass} min-w-full`}>
+                <thead className={listTableTheadClass}>
                   <tr>
-                    <th className={listTableHeadCellClass}>Row</th>
-                    <th className={listTableHeadCellClass}>Status</th>
-                    <th className={listTableHeadCellClass}>Message</th>
+                    <th className={listTableThClass}>Row</th>
+                    <th className={listTableThClass}>Status</th>
+                    <th className={listTableThClass}>Message</th>
                   </tr>
                 </thead>
                 <tbody>
                   {result.rows.map((row) => (
-                    <tr key={row.row_number} className={listTableRowClass}>
-                      <td className="py-2 px-4">{row.row_number}</td>
-                      <td className="py-2 px-4">
+                    <tr key={row.row_number} className={listTableTrClass}>
+                      <td className={listTableTdClass}>{row.row_number}</td>
+                      <td className={listTableTdClass}>
                         <span
                           className={
                             row.status === "error"
@@ -185,7 +193,7 @@ export function DataImportPage() {
                           {row.status}
                         </span>
                       </td>
-                      <td className="py-2 px-4 text-text-secondary">{row.message}</td>
+                      <td className={listTableTdClass}>{row.message}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { erpControlFocusClass } from "@/components/app/listPageLayout";
+import { LocalSearchSelect } from "@/components/app/LocalSearchSelect";
 import { RemoteSearchSelect } from "@/components/app/RemoteSearchSelect";
 import type { CustomerResponse } from "@/api/client";
 import { fetchCustomerPage, hydrateCustomer } from "@/lib/remoteSelectFetchers";
@@ -148,25 +149,24 @@ export function ExternalAccessInviteModal({
             <>
               <div>
                 <label className="text-xs font-medium text-text-muted">Financier party (bank / lender record)</label>
-                <select
+                <LocalSearchSelect
                   className={`mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm ${erpControlFocusClass}`}
-                  value={financierInvite!.principalsLoading ? "__loading__" : selectedFinancierPartyId}
-                  onChange={(e) => setSelectedFinancierPartyId(e.target.value)}
+                  aria-label="Financier party"
+                  placeholder={
+                    financierInvite!.principalsLoading
+                      ? "Loading parties…"
+                      : "None (new external user — link facility later)"
+                  }
+                  value={selectedFinancierPartyId === "__none__" ? "" : selectedFinancierPartyId}
+                  onChange={(next) => setSelectedFinancierPartyId(next === "" ? "__none__" : String(next))}
+                  options={financierInvite!.principals.map((p) => ({
+                    value: String(p.id),
+                    label: `${p.id} — ${p.full_name || "—"} (${p.email || "no email"})`,
+                  }))}
                   disabled={financierInvite!.principalsLoading}
-                >
-                  {financierInvite!.principalsLoading ? (
-                    <option value="__loading__">Loading parties…</option>
-                  ) : (
-                    <>
-                      <option value="__none__">None (new external user — link facility later)</option>
-                      {financierInvite!.principals.map((p) => (
-                        <option key={p.id} value={String(p.id)}>
-                          {p.id} — {p.full_name || "—"} ({p.email || "no email"})
-                        </option>
-                      ))}
-                    </>
-                  )}
-                </select>
+                  allowClear
+                  menuPortal
+                />
                 <p className="mt-1 text-[11px] text-text-muted">
                   Choose the same party you set on facilities as <strong>financier party</strong> for credit-line views.
                 </p>

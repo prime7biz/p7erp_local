@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   api,
   type LinkableEmployeeRow,
@@ -11,6 +11,23 @@ import {
 import { PasswordFieldInput } from "@/components/auth/PasswordFieldInput";
 import { useAuth } from "@/context/AuthContext";
 import { logApiError } from "@/utils/logApiError";
+import { AppPageHeader } from "@/components/app/AppPageHeader";
+import { LocalSearchSelect } from "@/components/app/LocalSearchSelect";
+import { RemoteSearchSelect, type RemoteSelectOption } from "@/components/app/RemoteSearchSelect";
+import {
+  listPageRootClass,
+  listPageTableCardClass,
+  listTableBaseClass,
+  listTableTdClass,
+  listTableTdPrimaryClass,
+  listTableThClass,
+  listTableThRightClass,
+  listTableTheadClass,
+  listTableTrClass,
+} from "@/components/app/listPageLayout";
+import { SettingsActionsMenu } from "./components/SettingsActionsMenu";
+import { SettingsPageSkeleton } from "./components/SettingsPageSkeleton";
+import { SettingsTableEmpty } from "./components/SettingsTableEmpty";
 
 const AUTHORITY_OPTIONS = [
   { value: "CLASS_1", label: "Class 1 — Approval" },
@@ -89,11 +106,9 @@ export function UsersPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [openActionsId, setOpenActionsId] = useState<number | null>(null);
+  const [openActionsId, setOpenActionsId] = useState<string | number | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteSaving, setInviteSaving] = useState(false);
-  const [employeeSearch, setEmployeeSearch] = useState("");
-  const [employeeOptions, setEmployeeOptions] = useState<LinkableEmployeeRow[]>([]);
   const [inviteForm, setInviteForm] = useState({
     email: "",
     first_name: "",
@@ -132,33 +147,24 @@ export function UsersPage() {
     void load();
   }, []);
 
-  useEffect(() => {
-    const close = () => setOpenActionsId(null);
-    document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
+  const fetchEmployeePage = useCallback(async (query: string) => {
+    const rows = await api.settingsListLinkableEmployees(query);
+    const options: RemoteSelectOption<LinkableEmployeeRow>[] = rows.map((r) => ({ value: r.id, label: r.label, meta: r }));
+    return { options, total: options.length };
   }, []);
 
-  useEffect(() => {
-    if (!authorityOn) return;
-    let cancelled = false;
-    const t = window.setTimeout(() => {
-      void api
-        .settingsListLinkableEmployees(employeeSearch)
-        .then((rows) => {
-          if (!cancelled) setEmployeeOptions(rows);
-        })
-        .catch((e) => logApiError("UsersPage.linkableEmployees", e));
-    }, 250);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(t);
-    };
-  }, [authorityOn, employeeSearch]);
-
+  const hydrateEmployee = useCallback(
+    async (id: number): Promise<RemoteSelectOption<LinkableEmployeeRow> | null> => {
+      if (form.employee_id === id && form.employee_label) {
+        return { value: id, label: form.employee_label };
+      }
+      return { value: id, label: `Employee #${id}` };
+    },
+    [form.employee_id, form.employee_label],
+  );
   const resetForm = () => {
     setEditingId(null);
     setForm(emptyForm(roles[0]?.id || 0));
-    setEmployeeSearch("");
   };
 
   const editingUser = useMemo(
@@ -402,15 +408,15 @@ export function UsersPage() {
 
   const selectedRoleForInvite = roles.find((r) => r.id === inviteForm.role_id);
 
-  if (loading) return <p>Loading users...</p>;
+  if (loading) return <SettingsPageSkeleton rows={5} />;
   if (!authorityOn && roles.length === 0) {
-    return <p style={{ color: "#dc2626" }}>No roles found. Create a role first.</p>;
+    return <p className="text-sm text-status-danger-foreground">No roles found. Create a role first.</p>;
   }
 
   const modulePicker = (selected: string[], target: "form" | "invite", disabled = false) => (
     <div className="md:col-span-2 rounded border border-border bg-surface-subtle p-3 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-medium text-text-secondary">Modules **</p>
+        <p className="text-xs font-medium text-text-secondary">Modules *</p>
         <button
           type="button"
           disabled={disabled}
@@ -442,8 +448,8 @@ export function UsersPage() {
   );
 
   return (
-    <div className="space-y-4">
-      <h1 style={{ marginTop: 0 }}>Users</h1>
+    <div className={listPageRootClass}>
+      <AppPageHeader title="Users" description="Create staff accounts, invite people and control their access." />
       {authorityOn ? (
         <p className="text-sm text-text-muted">
           Authority classes are on. Choose Class and modules for each user. Super Admin is protected and cannot be
@@ -479,20 +485,20 @@ export function UsersPage() {
         </button>
       </div>
 
-      <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-white p-4 space-y-3">
+      <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-surface-raised p-4 space-y-3">
         <h2 className="font-semibold text-text-primary text-sm">{editingId ? "Edit user" : "Create user"}</h2>
         {editingLocked ? (
           <div className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
             This is the protected Super Admin. Credentials can only be recovered through platform break-glass.
           </div>
         ) : null}
-        <p className="text-xs text-text-muted">Fields marked with ** are mandatory.</p>
+        <p className="text-xs text-text-muted">Fields marked with * are mandatory.</p>
         <div className="grid gap-3 md:grid-cols-2">
           <input
             value={form.email}
             onChange={(e) => setForm((prev) => ({ ...prev, email: e.target.value }))}
             className="rounded border border-border px-3 py-2 text-sm"
-            placeholder="Email **"
+            placeholder="Email *"
             type="email"
             required
             disabled={editingLocked}
@@ -527,26 +533,37 @@ export function UsersPage() {
 
           {authorityOn ? (
             <>
-              <select
-                value={form.authority_class}
-                onChange={(e) => setForm((prev) => ({ ...prev, authority_class: e.target.value }))}
-                className="rounded border border-border px-3 py-2 text-sm"
-                required
-                disabled={editingLocked}
-              >
-                {AUTHORITY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-              <div className="space-y-1">
-                <input
-                  value={employeeSearch}
-                  onChange={(e) => setEmployeeSearch(e.target.value)}
-                  className="w-full rounded border border-border px-3 py-2 text-sm"
-                  placeholder="Search employee to link"
+              <div className="rounded border border-border text-sm">
+                <LocalSearchSelect
+                  aria-label="Authority class"
+                  value={form.authority_class}
+                  onChange={(next) => setForm((prev) => ({ ...prev, authority_class: String(next) }))}
+                  options={AUTHORITY_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
                   disabled={editingLocked}
+                  required
+                  allowClear={false}
+                  menuPortal
+                />
+              </div>
+              <div className="space-y-1">
+                <RemoteSearchSelect<LinkableEmployeeRow>
+                  aria-label="Linked employee"
+                  placeholder="Search employee to link"
+                  value={form.employee_id ?? ""}
+                  onChange={(next, opt) => {
+                    const id = typeof next === "number" && next > 0 ? next : null;
+                    setForm((prev) => ({
+                      ...prev,
+                      employee_id: id,
+                      employee_label: id ? opt?.meta?.label ?? opt?.label ?? prev.employee_label : "",
+                      designation: id ? opt?.meta?.designation_title ?? "" : "",
+                    }));
+                  }}
+                  fetchPage={fetchEmployeePage}
+                  hydrateById={hydrateEmployee}
+                  disabled={editingLocked}
+                  allowClear
+                  menuPortal
                 />
                 {form.employee_label || form.designation ? (
                   <p className="text-xs text-text-muted">
@@ -554,46 +571,23 @@ export function UsersPage() {
                     {form.designation ? ` · Designation: ${form.designation}` : ""}
                   </p>
                 ) : null}
-                {employeeOptions.length > 0 ? (
-                  <select
-                    className="w-full rounded border border-border px-3 py-2 text-sm"
-                    value={form.employee_id ?? ""}
-                    disabled={editingLocked}
-                    onChange={(e) => {
-                      const id = e.target.value ? Number(e.target.value) : null;
-                      const row = employeeOptions.find((r) => r.id === id);
-                      setForm((prev) => ({
-                        ...prev,
-                        employee_id: id,
-                        employee_label: row?.label ?? "",
-                        designation: row?.designation_title ?? "",
-                      }));
-                    }}
-                  >
-                    <option value="">No employee link</option>
-                    {employeeOptions.map((row) => (
-                      <option key={row.id} value={row.id}>
-                        {row.label}
-                      </option>
-                    ))}
-                  </select>
-                ) : null}
               </div>
               {modulePicker(form.module_grants, "form", editingLocked)}
             </>
           ) : (
-            <select
-              value={form.role_id}
-              onChange={(e) => setForm((prev) => ({ ...prev, role_id: Number(e.target.value) }))}
-              className="rounded border border-border px-3 py-2 text-sm"
-              required
-            >
-              {roles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.display_name}
-                </option>
-              ))}
-            </select>
+            <div className="rounded border border-border text-sm">
+              <LocalSearchSelect
+                aria-label="Role"
+                placeholder="Role *"
+                value={form.role_id || ""}
+                onChange={(next) => setForm((prev) => ({ ...prev, role_id: Number(next) }))}
+                options={roles.map((r) => ({ value: r.id, label: r.display_name }))}
+                disabled={editingLocked}
+                required
+                allowClear={false}
+                menuPortal
+              />
+            </div>
           )}
 
           {!editingLocked ? (
@@ -601,7 +595,7 @@ export function UsersPage() {
               id={`settings-user-password-${editingId ?? "new"}`}
               value={form.password}
               onChange={(next) => setForm((prev) => ({ ...prev, password: next }))}
-              placeholder={editingId ? "New password (optional)" : "Password **"}
+              placeholder={editingId ? "New password (optional)" : "Password *"}
               required={!editingId}
               autoComplete="new-password"
               showLock={false}
@@ -642,176 +636,113 @@ export function UsersPage() {
         </div>
       </form>
 
-      <div className="overflow-x-auto">
-        <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
-          <thead>
-            <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left" }}>
-              <th style={{ padding: 8 }}>Email</th>
-              <th style={{ padding: 8 }}>Name</th>
-              <th style={{ padding: 8 }}>{authorityOn ? "Class" : "Role"}</th>
-              {authorityOn ? <th style={{ padding: 8 }}>Modules</th> : null}
-              <th style={{ padding: 8 }}>Active</th>
-              <th style={{ padding: 8 }}>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} style={{ borderBottom: "1px solid #e2e8f0" }}>
-                <td style={{ padding: 8 }}>
-                  {u.email}
-                  {u.is_tenant_super_admin ? (
-                    <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-                      Super Admin
-                    </span>
-                  ) : null}
-                </td>
-                <td style={{ padding: 8 }}>{[u.first_name, u.last_name].filter(Boolean).join(" ") || "-"}</td>
-                <td style={{ padding: 8 }}>{authorityOn ? classLabel(u.authority_class) : u.role_name}</td>
-                {authorityOn ? (
-                  <td style={{ padding: 8 }} className="text-xs text-text-muted">
-                    {(u.module_grants || []).join(", ") || "—"}
-                  </td>
-                ) : null}
-                <td style={{ padding: 8 }}>{u.is_active ? "Yes" : "No"}</td>
-                <td style={{ padding: 8 }}>
-                  <div className="relative inline-block" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      onClick={() => setOpenActionsId(openActionsId === u.id ? null : u.id)}
-                      className="rounded-lg border border-border px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-subtle"
-                    >
-                      Actions
-                    </button>
-                    {openActionsId === u.id && (
-                      <div className="absolute right-0 z-10 mt-1 w-40 rounded-lg border border-border bg-surface-raised p-1 shadow-lg">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            startEdit(u);
-                            setOpenActionsId(null);
-                          }}
-                          className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-text-secondary hover:bg-surface-subtle"
-                        >
-                          Edit
-                        </button>
-                        {!u.is_tenant_super_admin && u.is_active ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setOpenActionsId(null);
-                                void handleSignOutDevices(u);
-                              }}
-                              className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-text-secondary hover:bg-surface-subtle"
-                            >
-                              Sign out devices
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void handleDeactivate(u);
-                                setOpenActionsId(null);
-                              }}
-                              className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-text-secondary hover:bg-surface-subtle"
-                            >
-                              Deactivate
-                            </button>
-                          </>
-                        ) : null}
-                        {!u.is_tenant_super_admin && !u.is_active ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void handleActivate(u);
-                              setOpenActionsId(null);
-                            }}
-                            className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-text-secondary hover:bg-surface-subtle"
-                          >
-                            Activate
-                          </button>
-                        ) : null}
-                        {!u.is_tenant_super_admin ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              void handleDelete(u);
-                              setOpenActionsId(null);
-                            }}
-                            className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-status-danger-foreground hover:bg-status-danger-subtle"
-                          >
-                            Delete
-                          </button>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
-                </td>
+      <div className={listPageTableCardClass}>
+        <div className="overflow-x-auto">
+          <table className={`${listTableBaseClass} min-w-[40rem]`}>
+            <thead className={listTableTheadClass}>
+              <tr>
+                <th className={listTableThClass}>Email</th>
+                <th className={listTableThClass}>Name</th>
+                <th className={listTableThClass}>{authorityOn ? "Class" : "Role"}</th>
+                {authorityOn ? <th className={listTableThClass}>Modules</th> : null}
+                <th className={listTableThClass}>Active</th>
+                <th className={listTableThRightClass}>Actions</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {users.length === 0 ? <SettingsTableEmpty colSpan={authorityOn ? 6 : 5} message="No users yet." /> : null}
+              {users.map((u) => {
+                const items = [{ key: "edit", label: "Edit", onClick: () => startEdit(u) }];
+                if (!u.is_tenant_super_admin && u.is_active) {
+                  items.push(
+                    { key: "signout", label: "Sign out devices", onClick: () => void handleSignOutDevices(u) },
+                    { key: "deactivate", label: "Deactivate", onClick: () => void handleDeactivate(u) },
+                  );
+                }
+                if (!u.is_tenant_super_admin && !u.is_active) {
+                  items.push({ key: "activate", label: "Activate", onClick: () => void handleActivate(u) });
+                }
+                const menuItems: { key: string; label: string; onClick: () => void; danger?: boolean }[] = [...items];
+                if (!u.is_tenant_super_admin) {
+                  menuItems.push({ key: "delete", label: "Delete", danger: true, onClick: () => void handleDelete(u) });
+                }
+                return (
+                  <tr key={u.id} className={listTableTrClass}>
+                    <td className={listTableTdPrimaryClass}>
+                      {u.email}
+                      {u.is_tenant_super_admin ? (
+                        <span className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                          Super Admin
+                        </span>
+                      ) : null}
+                    </td>
+                    <td className={listTableTdClass}>{[u.first_name, u.last_name].filter(Boolean).join(" ") || "-"}</td>
+                    <td className={listTableTdClass}>{authorityOn ? classLabel(u.authority_class) : u.role_name}</td>
+                    {authorityOn ? (
+                      <td className={`${listTableTdClass} text-xs`}>{(u.module_grants || []).join(", ") || "—"}</td>
+                    ) : null}
+                    <td className={listTableTdClass}>{u.is_active ? "Yes" : "No"}</td>
+                    <td className={`${listTableTdClass} text-right whitespace-nowrap`}>
+                      <SettingsActionsMenu rowId={u.id} openId={openActionsId} onOpenChange={setOpenActionsId} items={menuItems} />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <div className="rounded-xl border border-border bg-white p-4 space-y-3">
+      <div className="rounded-xl border border-border bg-surface-raised p-4 space-y-3">
         <h2 className="font-semibold text-text-primary text-sm">Pending invitations</h2>
         <p className="text-xs text-text-muted">Staff accept invites at /accept-invite?token=…</p>
         {invitations.length === 0 ? (
-          <p className="text-sm text-text-muted">No invitations yet.</p>
+          <SettingsTableEmpty message="No invitations yet." className="p-6" />
         ) : (
-          <div className="overflow-x-auto">
-            <table style={{ width: "100%", borderCollapse: "collapse" }}>
-              <thead>
-                <tr style={{ borderBottom: "2px solid #e2e8f0", textAlign: "left" }}>
-                  <th style={{ padding: 8 }}>Email</th>
-                  <th style={{ padding: 8 }}>Name</th>
-                  <th style={{ padding: 8 }}>{authorityOn ? "Class" : "Role"}</th>
-                  <th style={{ padding: 8 }}>Status</th>
-                  <th style={{ padding: 8 }}>Expires</th>
-                  <th style={{ padding: 8 }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invitations.map((inv) => (
-                  <tr key={inv.id} style={{ borderBottom: "1px solid #e2e8f0" }}>
-                    <td style={{ padding: 8 }}>{inv.email}</td>
-                    <td style={{ padding: 8 }}>{[inv.first_name, inv.last_name].filter(Boolean).join(" ") || "—"}</td>
-                    <td style={{ padding: 8 }}>
-                      {authorityOn ? classLabel(inv.authority_class) : inv.role_name}
-                    </td>
-                    <td style={{ padding: 8 }}>{inv.status}</td>
-                    <td style={{ padding: 8 }}>{new Date(inv.expires_at).toLocaleString()}</td>
-                    <td style={{ padding: 8 }}>
-                      <div className="relative inline-block" onClick={(e) => e.stopPropagation()}>
+          <div className={listPageTableCardClass}>
+            <div className="overflow-x-auto">
+              <table className={`${listTableBaseClass} min-w-[40rem]`}>
+                <thead className={listTableTheadClass}>
+                  <tr>
+                    <th className={listTableThClass}>Email</th>
+                    <th className={listTableThClass}>Name</th>
+                    <th className={listTableThClass}>{authorityOn ? "Class" : "Role"}</th>
+                    <th className={listTableThClass}>Status</th>
+                    <th className={listTableThClass}>Expires</th>
+                    <th className={listTableThRightClass}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invitations.map((inv) => (
+                    <tr key={inv.id} className={listTableTrClass}>
+                      <td className={listTableTdPrimaryClass}>{inv.email}</td>
+                      <td className={listTableTdClass}>{[inv.first_name, inv.last_name].filter(Boolean).join(" ") || "—"}</td>
+                      <td className={listTableTdClass}>{authorityOn ? classLabel(inv.authority_class) : inv.role_name}</td>
+                      <td className={listTableTdClass}>{inv.status}</td>
+                      <td className={listTableTdClass}>{new Date(inv.expires_at).toLocaleString()}</td>
+                      <td className={`${listTableTdClass} text-right whitespace-nowrap`}>
                         {inv.status === "pending" ? (
-                          <div className="flex flex-wrap gap-1">
-                            <button
-                              type="button"
-                              onClick={() => void handleResendInvite(inv)}
-                              className="rounded-lg border border-border px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-subtle"
-                            >
-                              Resend
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleCancelInvite(inv)}
-                              className="rounded-lg border border-border px-2.5 py-1 text-xs text-status-danger-foreground hover:bg-status-danger-subtle"
-                            >
-                              Cancel
-                            </button>
-                          </div>
+                          <SettingsActionsMenu
+                            rowId={`inv-${inv.id}`}
+                            openId={openActionsId}
+                            onOpenChange={setOpenActionsId}
+                            items={[
+                              { key: "resend", label: "Resend", onClick: () => void handleResendInvite(inv) },
+                              { key: "cancel", label: "Cancel", danger: true, onClick: () => void handleCancelInvite(inv) },
+                            ]}
+                          />
                         ) : (
                           <span className="text-xs text-text-muted">—</span>
                         )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </div>
-
       {inviteOpen ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
@@ -819,7 +750,7 @@ export function UsersPage() {
           role="presentation"
         >
           <div
-            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-white p-6 shadow-xl"
+            className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-xl border border-border bg-surface-raised p-6 shadow-xl"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -836,7 +767,7 @@ export function UsersPage() {
                 value={inviteForm.email}
                 onChange={(e) => setInviteForm((p) => ({ ...p, email: e.target.value }))}
                 className="w-full rounded border border-border px-3 py-2 text-sm"
-                placeholder="Email **"
+                placeholder="Email *"
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
@@ -854,34 +785,33 @@ export function UsersPage() {
               </div>
               {authorityOn ? (
                 <>
-                  <select
-                    required
-                    value={inviteForm.authority_class}
-                    onChange={(e) => setInviteForm((p) => ({ ...p, authority_class: e.target.value }))}
-                    className="w-full rounded border border-border px-3 py-2 text-sm"
-                  >
-                    {AUTHORITY_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="rounded border border-border text-sm">
+                    <LocalSearchSelect
+                      aria-label="Authority class"
+                      value={inviteForm.authority_class}
+                      onChange={(next) => setInviteForm((p) => ({ ...p, authority_class: String(next) }))}
+                      options={AUTHORITY_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                      required
+                      allowClear={false}
+                      menuPortal
+                    />
+                  </div>
                   {modulePicker(inviteForm.module_grants, "invite")}
                 </>
               ) : (
                 <>
-                  <select
-                    required
-                    value={inviteForm.role_id}
-                    onChange={(e) => setInviteForm((p) => ({ ...p, role_id: Number(e.target.value) }))}
-                    className="w-full rounded border border-border px-3 py-2 text-sm"
-                  >
-                    {roles.map((role) => (
-                      <option key={role.id} value={role.id}>
-                        {role.display_name}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="rounded border border-border text-sm">
+                    <LocalSearchSelect
+                      aria-label="Invite role"
+                      placeholder="Role *"
+                      value={inviteForm.role_id || ""}
+                      onChange={(next) => setInviteForm((p) => ({ ...p, role_id: Number(next) }))}
+                      options={roles.map((r) => ({ value: r.id, label: r.display_name }))}
+                      required
+                      allowClear={false}
+                      menuPortal
+                    />
+                  </div>
                   {selectedRoleForInvite ? (
                     <p className="text-xs text-text-muted rounded border border-border bg-surface-subtle p-2 max-h-24 overflow-auto">
                       Role permissions preview: {Object.keys(selectedRoleForInvite.permissions || {}).length} keys set

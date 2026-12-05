@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { erpControlFocusClass } from "@/components/app/listPageLayout";
+import { LocalSearchSelect } from "@/components/app/LocalSearchSelect";
 import type { FinancierPrincipalOption } from "@/components/external-access/ExternalAccessInviteModal";
 import type { ExternalPrincipalAdminRow } from "@/types/externalAccess";
 
@@ -92,25 +93,20 @@ export function ExternalFinancierAccessEditModal({
           </div>
           <div>
             <label className="text-xs font-medium text-text-muted">Financier party (bank / lender record)</label>
-            <select
+            <LocalSearchSelect
               className={`mt-1 w-full rounded-lg border border-border px-3 py-2 text-sm ${erpControlFocusClass}`}
-              value={principalsLoading ? "__loading__" : selectedFinancierPartyId}
-              onChange={(e) => setSelectedFinancierPartyId(e.target.value)}
+              aria-label="Financier party"
+              placeholder={principalsLoading ? "Loading parties…" : "None"}
+              value={selectedFinancierPartyId === "__none__" ? "" : selectedFinancierPartyId}
+              onChange={(next) => setSelectedFinancierPartyId(next === "" ? "__none__" : String(next))}
+              options={principals.map((party) => ({
+                value: String(party.id),
+                label: `${party.id} — ${party.full_name || "—"} (${party.email || "no email"})`,
+              }))}
               disabled={principalsLoading}
-            >
-              {principalsLoading ? (
-                <option value="__loading__">Loading parties…</option>
-              ) : (
-                <>
-                  <option value="__none__">None</option>
-                  {principals.map((party) => (
-                    <option key={party.id} value={String(party.id)}>
-                      {party.id} — {party.full_name || "—"} ({party.email || "no email"})
-                    </option>
-                  ))}
-                </>
-              )}
-            </select>
+              allowClear
+              menuPortal
+            />
             <p className="mt-1 text-[11px] text-text-muted">
               Match this with the same financier party used on facilities for credit and portfolio views.
             </p>

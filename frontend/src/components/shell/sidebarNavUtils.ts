@@ -40,6 +40,8 @@ export type MenuVisibilityContext = {
   /** Fixed-class authority: filter by module grants even when soft RBAC is off. */
   authorityClassesEnabled?: boolean;
   moduleGrants?: string[] | null;
+  /** Used for platformAdminOnly Settings items (Bulk tenant onboarding). */
+  roleName?: string | null;
 };
 
 /**
@@ -87,7 +89,14 @@ function sectionAllowed(
  * "More" drawer so both menus always list the same pages.
  */
 export function filterVisibleMenuSections(sections: MenuSection[], ctx: MenuVisibilityContext): MenuSection[] {
-  const { tenantType, enabledOptionalProductionUnits, featureFlags, hasPermission, canViewConfidentialReports } = ctx;
+  const {
+    tenantType,
+    enabledOptionalProductionUnits,
+    featureFlags,
+    hasPermission,
+    canViewConfidentialReports,
+    roleName,
+  } = ctx;
   const authorityOn = ctx.authorityClassesEnabled === true;
   // finance_hubs_v2 ON: the Finance section is replaced by the hub links, each filtered by its own
   // permission (finance.access or facility.access), so the section-level check is skipped for it.
@@ -115,7 +124,7 @@ export function filterVisibleMenuSections(sections: MenuSection[], ctx: MenuVisi
         const subsections = s.subsections
           .map((sub) => {
             let items = sub.items.filter((i) =>
-              isNavItemVisibleForTenant(i, tenantType, enabledOptionalProductionUnits, featureFlags),
+              isNavItemVisibleForTenant(i, tenantType, enabledOptionalProductionUnits, featureFlags, roleName),
             );
             if (essOnly && s.section === "HR") items = filterEssOnlyHrItems(items);
             return { ...sub, items };
@@ -124,7 +133,7 @@ export function filterVisibleMenuSections(sections: MenuSection[], ctx: MenuVisi
         return { ...s, items: [], subsections };
       }
       let items = s.items.filter((i) =>
-        isNavItemVisibleForTenant(i, tenantType, enabledOptionalProductionUnits, featureFlags),
+        isNavItemVisibleForTenant(i, tenantType, enabledOptionalProductionUnits, featureFlags, roleName),
       );
       if (essOnly && s.section === "HR") items = filterEssOnlyHrItems(items);
       return {

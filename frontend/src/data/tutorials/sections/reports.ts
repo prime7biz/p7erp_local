@@ -694,7 +694,7 @@ The **KPI cockpit** (\`/app/kpi\`) shows governed measures (order book, T&A, cap
 - Predictive order-delay scores need \`kpi_predictive_v1\` and do not overwrite factual KPIs.`,
       tags: ["kpi", "analytics", "otif", "efficiency", "executive"],
       keywords: ["kpi_engine_v1", "KPI cockpit", "OTIF", "DHU", "sewing efficiency", "commitment revisions"],
-      relatedAppRoutes: ["/app/kpi", "/app/settings/configuration"],
+      relatedAppRoutes: ["/app/kpi", "/app/settings/config"],
       relatedArticleIds: ["reports-overview", "settings-configuration"],
       lastUpdated: "2026-11-19",
     },

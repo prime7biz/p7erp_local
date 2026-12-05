@@ -56,7 +56,7 @@ This page is for **everyone on their first day** — merchandisers, store keeper
 
 ## Before you start
 
-- Your admin must create a user for you (**Settings → User Mgmt**). You will get either an **invitation email** or your **Company Code**, **Email** and a first **password**.
+- Your admin must create a user for you (**Settings → Users**). You will get either an **invitation email** or your **Company Code**, **Email** and a first **password**.
 - Use a modern browser (Chrome or Edge). The app also works on a phone.
 - One user = one person. Do not share a login: signing in on a second device signs the first one out.
 
@@ -159,7 +159,7 @@ Everyone signs in on the same page: \`/login\`.
 ## Before you start
 
 - Get your **Company Code** from your admin (it is also shown under your name in the sidebar after you sign in).
-- Your admin creates your user in **Settings → User Mgmt** and gives you a password, or sends you an **invitation email**.
+- Your admin creates your user in **Settings → Users** and gives you a password, or sends you an **invitation email**.
 - Fields marked with **\\*\\*** on the sign-in page are mandatory.
 
 ## Steps
@@ -279,7 +279,7 @@ On the sign-in page you see **Install the app** (and **Download Android app** on
 ## Tips
 
 - On a shared phone, always tap your name → **Logout** when you finish.
-- Lost your phone? Ask your admin to use **Settings → User Mgmt → Actions → Sign out devices**.
+- Lost your phone? Ask your admin to use **Settings → Users → Actions → Sign out devices**.
 - Without a connection the app shows **You are offline**; nothing you saved is lost.
 - Want your login account deleted? Use **Delete account** at the bottom of the sign-in page (\`/account-deletion\`).
 
@@ -347,11 +347,11 @@ This is different from:
 - Use **one browser** for P7 ERP. Opening it in a second browser (for example Chrome and Edge) also counts as a second device.
 - Several tabs in the **same** browser are fine — they share one session.
 - Shared office PC or phone? Click your name → **Logout** when you leave, so the next person signs in as themselves. If you still have production scans waiting to send, Logout asks first; they stay on that device under your login and are sent the next time you sign in there.
-- Lost your phone? Ask your admin to use **Settings → User Mgmt → Actions → Sign out devices** straight away.
+- Lost your phone? Ask your admin to use **Settings → Users → Actions → Sign out devices** straight away.
 
 ## Common problems
 
-- **I keep getting signed out every few minutes** → two people are using the same login. Ask your admin to create a separate user for each person (**Settings → User Mgmt**).
+- **I keep getting signed out every few minutes** → two people are using the same login. Ask your admin to create a separate user for each person (**Settings → Users**).
 - **Signed out on my phone after using my laptop** → expected. Sign in on the device you are using now.`,
       tags: ["login", "session", "security", "signed out", "device"],
       keywords: ["logged out", "kicked out", "session replaced", "another device", "single session", "session expired", "auto logout", "lost phone", "sign out devices"],

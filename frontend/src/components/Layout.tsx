@@ -73,6 +73,7 @@ export function Layout() {
       canViewConfidentialReports,
       authorityClassesEnabled: authorityOn,
       moduleGrants: me.module_grants,
+      roleName: me.role_name,
     });
     const rows = flattenMenuRoutes(filtered);
     // HR pages live as tabs inside hubs; list each tab so it stays searchable in the palette.
@@ -137,6 +138,7 @@ export function Layout() {
           canViewConfidentialReports={me.can_view_pnl_balance_sheet !== false}
           authorityClassesEnabled={me.authority_classes_enabled === true}
           moduleGrants={me.module_grants}
+          roleName={me.role_name}
           compact={appShellV2}
         />
       </div>
@@ -195,6 +197,7 @@ export function Layout() {
         canViewConfidentialReports={me.can_view_pnl_balance_sheet !== false}
         authorityClassesEnabled={me.authority_classes_enabled === true}
         moduleGrants={me.module_grants}
+        roleName={me.role_name}
       />
     </div>
   );

@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { api, type SettingsPricingResponse } from "@/api/client";
 import { downloadSettingsInvoicePdf, listSettingsInvoices, type SettingsInvoiceRow } from "@/api/freemium";
+import { AppPageHeader } from "@/components/app/AppPageHeader";
+import { listPageRootClass, listPageTableCardClass } from "@/components/app/listPageLayout";
+import { SettingsActionsMenu } from "@/pages/settings/components/SettingsActionsMenu";
+import { SettingsPageSkeleton } from "@/pages/settings/components/SettingsPageSkeleton";
 import { openOrSaveBlob } from "@/lib/fileSave";
 import { logApiError } from "@/utils/logApiError";
 
@@ -116,7 +120,7 @@ export function PricingSettingsPage() {
     }
   }
 
-  if (loading) return <p>Loading subscription...</p>;
+  if (loading) return <SettingsPageSkeleton rows={3} />;
   if (error) {
     return (
       <div className="rounded-lg bg-status-danger-subtle border border-status-danger/20 px-4 py-3 text-sm text-status-danger-foreground">
@@ -129,11 +133,11 @@ export function PricingSettingsPage() {
   const pending = data?.pending_payment_requests || [];
 
   return (
-    <div className="space-y-6 max-w-3xl">
-      <div>
-        <h2 className="text-xl font-bold text-text-primary">Subscription &amp; Billing</h2>
-        <p className="text-sm text-text-muted">Current plan, seats, and upgrade / downgrade for this company.</p>
-      </div>
+    <div className={`${listPageRootClass} max-w-5xl space-y-6`}>
+      <AppPageHeader
+        title="Subscription & Billing"
+        description="Current plan, seats, and upgrade / downgrade for this company."
+      />
 
       {data && (
         <div className="rounded-xl border border-border bg-surface-raised p-6 space-y-4">
@@ -156,7 +160,7 @@ export function PricingSettingsPage() {
           {data.max_seats != null && data.max_seats > 0 && (
             <div>
               <div className="h-2 rounded-full bg-surface-subtle overflow-hidden">
-                <div className="h-full bg-primary transition-all" style={{ width: `${seatPct}%` }} />
+                <div className="h-full bg-brand-primary transition-all" style={{ width: `${seatPct}%` }} />
               </div>
               <p className="mt-1 text-xs text-text-muted">
                 {data.active_users ?? 0} active users
@@ -229,7 +233,7 @@ export function PricingSettingsPage() {
             type="button"
             disabled={submitting}
             onClick={submitPayment}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary/90 disabled:opacity-60"
+            className="rounded-lg bg-brand-primary px-4 py-2 text-sm font-medium text-brand-primary-foreground hover:bg-brand-primary/90 disabled:opacity-60"
           >
             {submitting ? "Submitting..." : "Submit payment reference"}
           </button>
@@ -252,7 +256,7 @@ export function PricingSettingsPage() {
         </div>
       )}
 
-      <div className="rounded-xl border border-border bg-surface-raised p-6 space-y-3">
+      <div className={`${listPageTableCardClass} p-6 space-y-3`}>
         <h3 className="font-semibold text-text-primary">Invoices</h3>
         {invoices.length === 0 ? (
           <p className="text-sm text-text-muted">{invoicesNote || "No invoices yet."}</p>
@@ -276,32 +280,12 @@ export function PricingSettingsPage() {
                       {inv.currency ?? ""} {inv.amount ?? "-"}
                     </td>
                     <td className="py-2 text-right">
-                      <div className="relative inline-block text-left">
-                        <button
-                          type="button"
-                          className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50"
-                          aria-haspopup="menu"
-                          aria-expanded={openActionsId === inv.id}
-                          onClick={() => setOpenActionsId(openActionsId === inv.id ? null : inv.id)}
-                        >
-                          Actions
-                        </button>
-                        {openActionsId === inv.id && (
-                          <div
-                            role="menu"
-                            className="absolute right-0 z-10 mt-1 w-36 rounded-lg border border-gray-200 bg-white p-1 shadow-lg"
-                          >
-                            <button
-                              type="button"
-                              role="menuitem"
-                              className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-gray-700 hover:bg-gray-50"
-                              onClick={() => void downloadInvoice(inv)}
-                            >
-                              Download PDF
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                      <SettingsActionsMenu
+                        rowId={inv.id}
+                        openId={openActionsId}
+                        onOpenChange={(id) => setOpenActionsId(id as number | null)}
+                        items={[{ key: "pdf", label: "Download PDF", onClick: () => void downloadInvoice(inv) }]}
+                      />
                     </td>
                   </tr>
                 ))}

@@ -6,6 +6,21 @@ import { useEffect, useState } from "react";
 import { api, type CurrencyExchangeRateResponse } from "@/api/client";
 import { getCurrencySymbol, CURRENCY_CODES } from "@/lib/currency";
 import { todayLocalISO } from "@/lib/dates";
+import { AppPageHeader } from "@/components/app/AppPageHeader";
+import {
+  listPageRootClass,
+  listPageTableCardClass,
+  listTableBaseClass,
+  listTableTheadClass,
+  listTableThClass,
+  listTableThRightClass,
+  listTableTdClass,
+  listTableTdPrimaryClass,
+  listTableTrClass,
+} from "@/components/app/listPageLayout";
+import { SettingsActionsMenu } from "@/pages/settings/components/SettingsActionsMenu";
+import { SettingsPageSkeleton } from "@/pages/settings/components/SettingsPageSkeleton";
+import { SettingsTableEmpty } from "@/pages/settings/components/SettingsTableEmpty";
 
 const today = () => todayLocalISO();
 
@@ -22,6 +37,7 @@ export function CurrencyManagementPage() {
   const [effectiveDate, setEffectiveDate] = useState(today());
   const [source, setSource] = useState("manual");
   const [saving, setSaving] = useState(false);
+  const [openActionsId, setOpenActionsId] = useState<string | number | null>(null);
 
   const load = async () => {
     setLoading(true);
@@ -109,25 +125,23 @@ export function CurrencyManagementPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h2 className="text-xl font-bold text-text-primary">Currency Management</h2>
-          <p className="text-text-secondary text-sm mt-0.5">
-            Manage exchange rates for multi-currency transactions
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => {
-            resetForm();
-            setFormOpen(true);
-          }}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-primary px-4 py-2.5 text-sm font-semibold text-brand-primary-foreground shadow hover:bg-brand-primary/90"
-        >
-          Add exchange rate
-        </button>
-      </div>
+    <div className={listPageRootClass}>
+      <AppPageHeader
+        title="Currency Management"
+        description="Manage exchange rates for multi-currency transactions"
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              resetForm();
+              setFormOpen(true);
+            }}
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary-foreground shadow hover:bg-brand-primary/90"
+          >
+            Add exchange rate
+          </button>
+        }
+      />
 
       {(error || success) && (
         <div className="space-y-2">
@@ -248,43 +262,41 @@ export function CurrencyManagementPage() {
         </div>
       )}
 
-      <div className="rounded-xl border border-border bg-surface-raised overflow-hidden">
+      <div className={listPageTableCardClass}>
         <h3 className="text-sm font-semibold text-text-primary p-4 border-b border-border">
           Exchange rates
         </h3>
         {loading ? (
-          <div className="p-8 text-center text-text-muted">Loading…</div>
+          <SettingsPageSkeleton rows={4} className="p-4" />
         ) : rates.length === 0 ? (
-          <div className="p-8 text-center text-text-muted">
-            No exchange rates yet. Add one above to enable multi-currency support.
-          </div>
+          <SettingsTableEmpty message="No exchange rates yet. Add one above to enable multi-currency support." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead className="bg-surface-subtle border-b border-border text-left text-text-muted">
+            <table className={`${listTableBaseClass} min-w-full`}>
+              <thead className={listTableTheadClass}>
                 <tr>
-                  <th className="py-2 px-4">Currency pair</th>
-                  <th className="py-2 px-4">Rate</th>
-                  <th className="py-2 px-4">Effective date</th>
-                  <th className="py-2 px-4">Source</th>
-                  <th className="py-2 px-4">Status</th>
-                  <th className="py-2 px-4 text-right">Actions</th>
+                  <th className={listTableThClass}>Currency pair</th>
+                  <th className={listTableThClass}>Rate</th>
+                  <th className={listTableThClass}>Effective date</th>
+                  <th className={listTableThClass}>Source</th>
+                  <th className={listTableThClass}>Status</th>
+                  <th className={listTableThRightClass}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {rates.map((r) => (
-                  <tr key={r.id} className="border-b border-border-subtle last:border-0">
-                    <td className="py-2 px-4 font-medium text-text-primary">
+                  <tr key={r.id} className={listTableTrClass}>
+                    <td className={listTableTdPrimaryClass}>
                       {r.from_currency} → {r.to_currency}
                     </td>
-                    <td className="py-2 px-4 text-text-secondary font-mono">
+                    <td className={`${listTableTdClass} font-mono`}>
                       1 {r.from_currency} = {Number(r.exchange_rate).toFixed(6)} {r.to_currency}
                     </td>
-                    <td className="py-2 px-4 text-text-secondary">
+                    <td className={listTableTdClass}>
                       {new Date(r.effective_date).toLocaleDateString()}
                     </td>
-                    <td className="py-2 px-4 text-text-secondary">{r.source}</td>
-                    <td className="py-2 px-4">
+                    <td className={listTableTdClass}>{r.source}</td>
+                    <td className={listTableTdClass}>
                       <span
                         className={
                           r.is_active
@@ -295,21 +307,16 @@ export function CurrencyManagementPage() {
                         {r.is_active ? "Active" : "Inactive"}
                       </span>
                     </td>
-                    <td className="py-2 px-4 text-right space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => handleEdit(r)}
-                        className="rounded border border-border-strong px-2 py-1 text-xs text-text-secondary hover:bg-surface-subtle"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDelete(r.id)}
-                        className="rounded border border-status-danger/20 px-2 py-1 text-xs text-status-danger hover:bg-status-danger-subtle"
-                      >
-                        Delete
-                      </button>
+                    <td className={`${listTableTdClass} text-right`}>
+                      <SettingsActionsMenu
+                        rowId={r.id}
+                        openId={openActionsId}
+                        onOpenChange={setOpenActionsId}
+                        items={[
+                          { key: "edit", label: "Edit", onClick: () => handleEdit(r) },
+                          { key: "delete", label: "Delete", danger: true, onClick: () => handleDelete(r.id) },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

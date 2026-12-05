@@ -363,7 +363,7 @@ The **Employees** list is the master record of every worker and staff member. At
 - Departments and designations exist (see **Set up departments, designations and sections & lines**).
 - The **employee number** is given automatically when you save, for example **EMP-0000001**, then **EMP-0000002**. A number is used once only: it is never given to another person, even after someone leaves or the prefix changes. Change the prefix and digits under **HR → HR Setup → Settings → Employee number format**. The same number is printed on the ID card and typed at the **Scan station**.
 - After **Bangladesh setup**, every employee needs a Bangladesh **mobile number** (like 01712345678) and either an **NID** (10, 13 or 17 digits) or a **birth registration number** (17 digits). The same NID or birth registration number cannot be used for two employees.
-- If the person will use **My Leave / My Attendance / My Payslips**, create their login first under **Settings → User Mgmt**.
+- If the person will use **My Leave / My Attendance / My Payslips**, create their login first under **Settings → Users**.
 
 > **Tip:** If your admin has switched on **Unified employee workspace** (Settings → Configuration), **Add employee** and **Actions → Edit** open one tabbed screen with AI autofill, salary set-up, a checklist and QR-signed letters instead of the dialog below. See **Unified employee workspace: add and edit employees**.
 
@@ -423,7 +423,7 @@ The **Employees** list is the master record of every worker and staff member. At
 - **"An employee file with this NID already exists (EMP-…)"** → the person already has a record (maybe inactive). Reactivate it instead of creating a new number.
 - **"The employee number is permanent and cannot be changed"** → numbers never change after creation.
 - **Camera does not open** → allow camera access in the browser (the live site needs HTTPS), or use **Take photo with phone** / **Upload file**.
-- **The person's login is not in Linked app user** → create the user under **Settings → User Mgmt** first, then edit the employee again.
+- **The person's login is not in Linked app user** → create the user under **Settings → Users** first, then edit the employee again.
 - **Generate document fails** → your role may lack the HR documents permission; ask your admin.`,
       tags: ["HR", "employees", "onboarding", "employee master", "ESS"],
       keywords: [
@@ -1818,7 +1818,7 @@ To bring someone back (re-join), set **Status** to **Inactive only** on Employee
 
 - Inactive employees are hidden from the Employees list unless the **Status** filter is **Inactive only** or **All statuses** (or you click the **Inactive** card).
 - Their attendance, leave and payslip history stays for reports and audits.
-- If their login is linked, ask the admin to disable the user under **Settings → User Mgmt**.
+- If their login is linked, ask the admin to disable the user under **Settings → Users**.
 
 ## Tips
 
@@ -1829,7 +1829,7 @@ To bring someone back (re-join), set **Status** to **Inactive only** on Employee
 
 - **Add status change does nothing** → the effective date is empty.
 - **I cannot find a person who left** → set **Status** to **All statuses** on Employees.
-- **The leaver still logs in** → disable their user in **Settings → User Mgmt**.`,
+- **The leaver still logs in** → disable their user in **Settings → Users**.`,
       tags: ["HR", "exit", "separation", "resignation", "termination", "employees"],
       keywords: ["resign", "resignation", "termination", "separation", "exit", "left job", "final settlement", "deactivate", "inactive", "absconding", "lefty", "unauthorised absence", "retire", "chakri chhara"],
       lastUpdated: "2026-11-10",

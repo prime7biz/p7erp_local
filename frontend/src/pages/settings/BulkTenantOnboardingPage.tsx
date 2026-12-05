@@ -5,7 +5,17 @@ import {
   type PlatformAdminTenantCreatedRow,
   type TenantType,
 } from "@/api/client";
-import { listPageErrorClass, listTableHeadCellClass, listTableRowClass } from "@/components/app/listPageLayout";
+import { AppPageHeader } from "@/components/app/AppPageHeader";
+import {
+  listPageErrorClass,
+  listPageRootClass,
+  listPageTableCardClass,
+  listTableBaseClass,
+  listTableTheadClass,
+  listTableThClass,
+  listTableTdClass,
+  listTableTrClass,
+} from "@/components/app/listPageLayout";
 import { Button } from "@/components/ui/button";
 import { todayLocalISO } from "@/lib/dates";
 import { PLATFORM_ADMIN_TOKEN_KEY } from "@/api/authStorage";
@@ -120,13 +130,11 @@ export function BulkTenantOnboardingPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-text-primary">Bulk tenant onboarding</h2>
-        <p className="text-sm text-text-muted">
-          Platform-admin tool for creating customer factory tenants in batches. Use approved onboarding lists only.
-        </p>
-      </div>
+    <div className={listPageRootClass}>
+      <AppPageHeader
+        title="Bulk tenant onboarding"
+        description="Platform-admin tool for creating customer factory tenants in batches. Use approved onboarding lists only."
+      />
 
       {error && <div className={listPageErrorClass}>{error}</div>}
       {success && (
@@ -135,7 +143,7 @@ export function BulkTenantOnboardingPage() {
         </div>
       )}
 
-      <section className="rounded-xl border border-border bg-surface-raised p-4">
+      <section className="rounded-lg border border-border bg-surface-raised p-4">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h3 className="font-semibold text-text-primary">Platform admin session</h3>
@@ -176,7 +184,7 @@ export function BulkTenantOnboardingPage() {
         )}
       </section>
 
-      <section className="rounded-xl border border-border bg-surface-raised p-4 space-y-4">
+      <section className="rounded-lg border border-border bg-surface-raised p-4 space-y-4">
         <div>
           <h3 className="font-semibold text-text-primary">Tenant list</h3>
           <p className="mt-1 text-sm text-text-muted">
@@ -233,21 +241,21 @@ export function BulkTenantOnboardingPage() {
               Download company codes
             </Button>
           </div>
-          <div className="overflow-hidden rounded-xl border border-border bg-surface-raised">
-            <table className="min-w-full text-sm">
-              <thead className="bg-surface-subtle border-b border-border text-left">
+          <div className={`${listPageTableCardClass} overflow-x-auto`}>
+            <table className={`${listTableBaseClass} min-w-full`}>
+              <thead className={listTableTheadClass}>
                 <tr>
-                  <th className={listTableHeadCellClass}>ID</th>
-                  <th className={listTableHeadCellClass}>Company code</th>
-                  <th className={listTableHeadCellClass}>Name</th>
+                  <th className={listTableThClass}>ID</th>
+                  <th className={listTableThClass}>Company code</th>
+                  <th className={listTableThClass}>Name</th>
                 </tr>
               </thead>
               <tbody>
                 {created.map((row) => (
-                  <tr key={row.id} className={listTableRowClass}>
-                    <td className="py-2 px-4">{row.id}</td>
-                    <td className="py-2 px-4 font-semibold text-brand-primary">{row.company_code ?? "-"}</td>
-                    <td className="py-2 px-4">{row.name}</td>
+                  <tr key={row.id} className={listTableTrClass}>
+                    <td className={listTableTdClass}>{row.id}</td>
+                    <td className={`${listTableTdClass} font-semibold text-brand-primary`}>{row.company_code ?? "-"}</td>
+                    <td className={listTableTdClass}>{row.name}</td>
                   </tr>
                 ))}
               </tbody>

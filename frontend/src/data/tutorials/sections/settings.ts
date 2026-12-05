@@ -15,7 +15,7 @@ export const settingsSection: TutorialSection = {
 
 **Settings** is where an administrator sets up the company in P7 ERP: which features are switched on, who can log in, what each person may do, and how outside people (buyers, banks, suppliers) get their own portal. Most staff never need it; **company admins** and **IT / system officers** do.
 
-You reach it two ways: the **Settings** group in the left sidebar, or the tab bar at the top of any Settings page (**Overview**, **Configuration**, **Users**, **Roles**, **Tenant**, **Currency**, **Accounting periods**, **Pricing**, **Audit**, **External access**, **Activity logs**, **Backup & Restore**, **Statutory compliance**, **Data import**, **Bulk tenant onboarding**, **Cheque templates**).
+You reach it two ways: the **Settings** group in the left sidebar, or the grouped bar at the top of any Settings page (**Company**, **Access & Security**, **Data & Activity**). Each group shows its pages as tabs. The **Overview** page lists every Settings screen as cards.
 
 ## Before you start
 
@@ -25,7 +25,7 @@ You reach it two ways: the **Settings** group in the left sidebar, or the tab ba
 ## Steps: which screen do I need?
 
 1. **Switch a feature on or off** (Trade module, financial year, MIS, AI agents, order-execution rules) → **Configuration** (\`/app/settings/config\`). Guide: *Configuration: company details and feature switches*.
-2. **Give someone a login / remove a leaver** → **User Mgmt** (\`/app/settings/users\`). Guide: *Users and invitations*.
+2. **Give someone a login / remove a leaver** → **Users** (\`/app/settings/users\`). Guide: *Users and invitations*.
 3. **Decide what a job role may see and approve** → **Roles** (\`/app/settings/roles\`). Guide: *Roles and permissions*.
 4. **Company name, type, commission default, country, time zone** → **Tenant** (\`/app/settings/tenant\`).
 5. **Exchange rates (USD → BDT…)** → **Currency** (\`/app/settings/currency\`).
@@ -45,13 +45,13 @@ Most changes take effect immediately. After changing **Configuration** or a **Ro
 
 ## Tips
 
-- Recommended first-day order for a new company: **Tenant** → **Configuration** → **Currency** → **Roles** → **User Mgmt** → **Data import**.
-- Use **User Activity & Sessions** after any big change to confirm it was recorded.
+- Recommended first-day order for a new company: **Tenant Profile** → **Configuration** → **Currency** → **Roles & Permissions** → **Users** → **Data Import**.
+- Use **Activity & Sessions** after any big change to confirm it was recorded.
 
 ## Common problems
 
 - **Settings menu is missing** → your role has no Settings access. Ask an admin.
-- **A menu disappeared for everyone** → someone switched a feature off in **Configuration**. Check the switch and **Activity Logs**.`,
+- **A menu disappeared for everyone** → someone switched a feature off in **Configuration**. Check the switch and **Activity & Sessions**.`,
       tags: ["settings", "admin", "administration", "configuration", "users", "roles", "map"],
       keywords: [
         "setup",
@@ -65,7 +65,7 @@ Most changes take effect immediately. After changing **Configuration** or a **Ro
         "portal",
       ],
       estimatedMinutes: 4,
-      lastUpdated: "2026-12-02",
+      lastUpdated: "2026-03-05",
       featured: true,
       coverImage: "/tutorials/screens/settings.jpg",
       infographics: [
@@ -77,7 +77,7 @@ Most changes take effect immediately. After changing **Configuration** or a **Ro
             { label: "Configuration", href: "/app/settings/config" },
             { label: "Currency", href: "/app/settings/currency" },
             { label: "Roles", href: "/app/settings/roles" },
-            { label: "User Mgmt", href: "/app/settings/users" },
+            { label: "Users", href: "/app/settings/users" },
             { label: "Data import", href: "/app/settings/data-import" },
           ],
         },
@@ -126,10 +126,12 @@ Most changes take effect immediately. After changing **Configuration** or a **Ro
       id: "settings-configuration",
       title: "Configuration: company details and feature switches",
       summary:
-        "Edit company name and type, then switch modules on or off using the Essential / More features / All features view, and click Save configuration.",
+        "Use the category rail and search to find switches, choose Essential / More / All, then Save configuration from the sticky bar.",
       content: `## Overview
 
 **Settings → Configuration** (\`/app/settings/config\`) holds the company's basic details and the **feature switches** that decide which modules and rules exist for everyone. It works like Tally's **F11 features**: start with **Essential** and reveal advanced switches only when you need them.
+
+The page is organised into **categories** (Company Profile, Finance, Manufacturing, AI, HR, and more). Pick a category on the left (or from the chips on a phone). Use the **search box** at the top to jump straight to a switch by name or technical key. Deep links such as \`/app/settings/config?section=finance-core\` open a category directly.
 
 Who uses it: the company admin, usually during setup and at the start of a financial year.
 
@@ -141,12 +143,14 @@ Who uses it: the company admin, usually during setup and at the start of a finan
 
 ## Steps
 
-1. Open **Settings → Configuration**. **Company code** is shown at the top (read-only; used for login).
-2. Check **Company name \\*\\***, **Domain (optional)**, **Logo URL (optional)**, **Tenant type** (**Manufacturer**, **Buying House**, **Both**), **Country code (ISO)** (for example \`BD\`) and **Timezone (IANA)** (for example \`Asia/Dhaka\`).
-3. At **Show company features**, choose **Essential**, **More features** or **All features**. If a note says *"N switches are on in hidden sections"*, choose a bigger view to see them.
-4. Tick or untick switches. Each one has a short explanation under its name.
-5. Click **Save configuration** at the bottom. The message **Configuration updated successfully.** confirms it.
+1. Open **Settings → Configuration**. **Company code** is shown near the top (read-only; used for login).
+2. Open the **Company Profile** category and check **Company name**, **Domain (optional)**, **Logo URL (optional)**, **Tenant type** (**Manufacturer**, **Buying House**, **Both**), **Country code (ISO)** (for example \`BD\`) and **Timezone (IANA)** (for example \`Asia/Dhaka\`).
+3. Choose **Essential**, **More features** or **All features**. If a note says *"N switches are on in hidden sections"*, choose a bigger view to see them.
+4. Use the **category rail** (or search) to find a switch, then turn it on or off. Each one has a short explanation under its name.
+5. When the sticky bar says you have unsaved changes, click **Save configuration**. The message **Configuration updated successfully.** confirms it. **Discard** restores the last saved values.
 6. Ask users to refresh their browser (F5) so menus update.
+
+> **Tip:** Bangladesh salary TDS and Authority cutover panels save immediately on their own — they do not wait for **Save configuration**.
 
 ## The switches, by view
 
@@ -187,7 +191,7 @@ Switched-on modules appear in the sidebar for users whose role allows them. Swit
         "phone layout",
       ],
       estimatedMinutes: 6,
-      lastUpdated: "2026-11-19",
+      lastUpdated: "2026-03-05",
       coverImage: "/tutorials/screens/settings-config.jpg",
       infographics: [
         {
@@ -196,26 +200,26 @@ Switched-on modules appear in the sidebar for users whose role allows them. Swit
           steps: [
             {
               title: "Open Configuration",
-              body: "**Settings → Configuration**. Check company name and tenant type first.",
+              body: "**Settings → Configuration**. Open **Company Profile** and check company name and tenant type first.",
               href: "/app/settings/config",
               imageSrc: "/tutorials/screens/settings-config.jpg",
-              imageAlt: "Configuration page with company code, company name, domain, logo URL, tenant type, country code and timezone",
+              imageAlt: "Configuration page with category rail, company profile and feature level selector",
             },
             {
               title: "Choose the view",
-              body: "At **Show company features** click **More features** (or **All features**).",
+              body: "Click **More features** (or **All features**) at the top, then pick a category on the left (or search for the switch).",
               imageSrc: "/tutorials/screens/settings-config-more-features.jpg",
               imageAlt: "Show company features selector with Essential, More features and All features buttons",
             },
             {
-              title: "Tick the switch",
-              body: "Read the short help under the switch, then tick it.",
+              title: "Turn on the switch",
+              body: "Read the short help under the switch, then turn it on.",
               imageSrc: "/tutorials/screens/settings-config-ai-switches.jpg",
-              imageAlt: "Order execution spine switches including AI exception agents and Ask-a-metric dashboard cards",
+              imageAlt: "Feature switches in a Configuration category panel",
             },
             {
               title: "Save",
-              body: "Click **Save configuration** and ask users to refresh (F5).",
+              body: "Click **Save configuration** on the sticky bar and ask users to refresh (F5).",
             },
           ],
         },
@@ -262,10 +266,10 @@ Cutover **never** rewrites shared **Roles**. It only sets each user's Class, mod
 1. Open **Settings → Configuration** and choose **More features**.
 2. Scroll to **User authority classes** / **Authority cutover (pilot)**.
 3. Click **1. Dry-run**. Review the table: suggested Super Admin, Class 1–4, modules, and any **Needs fix** rows.
-4. Fix unresolved people on **User Mgmt** (give them a role), then Dry-run again until Apply is enabled.
+4. Fix unresolved people on **Users** (give them a role), then Dry-run again until Apply is enabled.
 5. Click **2. Apply** and confirm. Other people may need to sign in again.
 6. As the Super Admin, tick **User authority classes** and click **Save configuration**. Activation runs a preflight (enough Class 1–4 actors per module).
-7. On **User Mgmt**, assign Class + modules for new people. Use **Approvals** for Class 1 pending items.
+7. On **Users**, assign Class + modules for new people. Use **Approvals** for Class 1 pending items.
 
 ## Rollback
 
@@ -306,7 +310,7 @@ Cutover **never** rewrites shared **Roles**. It only sets each user's Class, mod
         "Invite staff by email or create a user directly; with authority classes ON assign Class 1–4 and modules (and optional employee link); deactivate leavers instead of deleting them.",
       content: `## Overview
 
-**Settings → User Mgmt** (\`/app/settings/users\`, page title **Users**) controls who can log in to P7 ERP for your company. Every person gets **one login**.
+**Settings → Users** (\`/app/settings/users\`, page title **Users**) controls who can log in to P7 ERP for your company. Every person gets **one login**.
 
 Two ways to add someone:
 
@@ -337,7 +341,7 @@ Class 1 with the **Finance** module (and Super Admin) can open **Profit & Loss**
 
 ## Steps: invite a new staff member
 
-1. Open **Settings → User Mgmt** and click **Invite staff**.
+1. Open **Settings → Users** and click **Invite staff**.
 2. Type **Email \\*\\***, **First name** and **Last name**.
 3. Choose the **role** (flag OFF) **or** Class + modules (flag ON). Optionally pick a linkable employee.
 4. Click **Send invite**. The message **Invitation sent.** appears and the person is listed under **Pending invitations** with an **Expires** time.
@@ -405,7 +409,7 @@ The user sees only the menus their role or Class + modules allow. Every change i
           poster: "/tutorials/videos/settings-invite-user-poster.jpg",
           title: "Invite a new staff user",
           caption:
-            "Open User Mgmt, click Invite staff, fill email, name and role. The demo closes the dialog instead of clicking Send invite.",
+            "Open Users, click Invite staff, fill email, name and role. The demo closes the dialog instead of clicking Send invite.",
           durationSeconds: 47,
         },
       ],
@@ -416,7 +420,7 @@ The user sees only the menus their role or Class + modules allow. Every change i
           steps: [
             {
               title: "Click Invite staff",
-              body: "On **Settings → User Mgmt**.",
+              body: "On **Settings → Users**.",
               href: "/app/settings/users",
               imageSrc: "/tutorials/screens/settings-users.jpg",
               imageAlt: "Users page with Invite staff button, Create user form and the user table",
@@ -467,7 +471,7 @@ A **role** is a job profile such as *Store keeper*, *Merchandiser* or *Accounts 
 5. In the matrix, tick **Access** for each module the person needs (Merchandising, Inventory, Production, Finance, HR, Trade, Settings, Reports, AI tools, Loans & Facilities, Business Overview). *Module Access gates the whole module; sub-permissions apply when Access is on.*
 6. For each area tick the levels: **Read**, **Write** (create), **Edit**, **Approve**, **Export**. Shortcuts: **All modules** (whole column), **All** (one module), **Row all** (one area).
 7. Scroll to **Material control & finance governance** and tick extra powers this role needs (see below).
-8. Click **Create role**. Then assign it to people in **User Mgmt**.
+8. Click **Create role**. Then assign it to people in **Users**.
 
 ## Steps: change or delete a role
 
@@ -565,7 +569,7 @@ Users with the role see the change after refreshing. The table column **Enabled 
             },
             {
               title: "Create role and assign",
-              body: "Click **Create role**, then pick it for users in **User Mgmt**.",
+              body: "Click **Create role**, then pick it for users in **Users**.",
               href: "/app/settings/users",
             },
           ],

@@ -6,7 +6,18 @@ import { Link } from "react-router-dom";
 import { api } from "@/api/client";
 import type { OutboundWebhookEndpoint } from "@/api/models";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
-import { listPageRootClass } from "@/components/app/listPageLayout";
+import {
+  listPageRootClass,
+  listPageTableCardClass,
+  listTableBaseClass,
+  listTableTdClass,
+  listTableTdPrimaryClass,
+  listTableThClass,
+  listTableTheadClass,
+  listTableTrClass,
+} from "@/components/app/listPageLayout";
+import { SettingsPageSkeleton } from "./components/SettingsPageSkeleton";
+import { SettingsTableEmpty } from "./components/SettingsTableEmpty";
 import { useAuth } from "@/context/AuthContext";
 import { logApiError } from "@/utils/logApiError";
 
@@ -16,6 +27,7 @@ export function OutboundWebhooksPage() {
   const { me } = useAuth();
   const flagOn = me?.feature_flags?.outbound_webhooks_v1 === true;
   const [rows, setRows] = useState<OutboundWebhookEndpoint[]>([]);
+  const [loading, setLoading] = useState(true);
   const [name, setName] = useState("Primary hook");
   const [url, setUrl] = useState("https://");
   const [secret, setSecret] = useState("");
@@ -31,7 +43,8 @@ export function OutboundWebhooksPage() {
       .catch((e) => {
         logApiError("OutboundWebhooksPage.list", e);
         setError((e as Error).message);
-      });
+      })
+      .finally(() => setLoading(false));
   };
 
   useEffect(() => {
@@ -129,35 +142,35 @@ export function OutboundWebhooksPage() {
         </button>
       </section>
 
-      <section className="mt-6 rounded-xl border border-border bg-surface-raised overflow-x-auto">
-        <table className="min-w-full text-sm">
-          <thead className="bg-surface-subtle text-left text-text-secondary">
-            <tr>
-              <th className="px-3 py-2">Name</th>
-              <th className="px-3 py-2">URL</th>
-              <th className="px-3 py-2">Events</th>
-              <th className="px-3 py-2">Active</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="border-t border-border">
-                <td className="px-3 py-2 font-medium text-text-primary">{row.name}</td>
-                <td className="px-3 py-2 font-mono text-xs text-text-secondary">{row.target_url}</td>
-                <td className="px-3 py-2 text-text-secondary">{(row.event_allowlist || []).join(", ")}</td>
-                <td className="px-3 py-2">{row.is_active ? "Yes" : "No"}</td>
-              </tr>
-            ))}
-            {rows.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="px-3 py-4 text-text-muted">
-                  No endpoints yet.
-                </td>
-              </tr>
-            ) : null}
-          </tbody>
-        </table>
-      </section>
+      {loading ? (
+        <SettingsPageSkeleton rows={3} />
+      ) : (
+        <div className={listPageTableCardClass}>
+          <div className="overflow-x-auto">
+            <table className={`${listTableBaseClass} min-w-[40rem]`}>
+              <thead className={listTableTheadClass}>
+                <tr>
+                  <th className={listTableThClass}>Name</th>
+                  <th className={listTableThClass}>URL</th>
+                  <th className={listTableThClass}>Events</th>
+                  <th className={listTableThClass}>Active</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.length === 0 ? <SettingsTableEmpty colSpan={4} message="No endpoints yet." /> : null}
+                {rows.map((row) => (
+                  <tr key={row.id} className={listTableTrClass}>
+                    <td className={listTableTdPrimaryClass}>{row.name}</td>
+                    <td className={`${listTableTdClass} font-mono text-xs`}>{row.target_url}</td>
+                    <td className={listTableTdClass}>{(row.event_allowlist || []).join(", ")}</td>
+                    <td className={listTableTdClass}>{row.is_active ? "Yes" : "No"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

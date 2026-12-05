@@ -10,6 +10,20 @@ import {
 } from "@/api/client";
 import { getRbacMode } from "@/components/auth/rbacMode";
 import { useAuth } from "@/context/AuthContext";
+import { AppPageHeader } from "@/components/app/AppPageHeader";
+import {
+  listPageTableCardClass,
+  listTableBaseClass,
+  listTableTdClass,
+  listTableTdPrimaryClass,
+  listTableThClass,
+  listTableThRightClass,
+  listTableTheadClass,
+  listTableTrClass,
+} from "@/components/app/listPageLayout";
+import { SettingsActionsMenu } from "./components/SettingsActionsMenu";
+import { SettingsPageSkeleton } from "./components/SettingsPageSkeleton";
+import { SettingsTableEmpty } from "./components/SettingsTableEmpty";
 
 /** Level columns shown left-to-right when present in the registry. */
 const LEVEL_COLUMN_ORDER = ["read", "write", "edit", "approve", "export"] as const;
@@ -152,7 +166,7 @@ export function RolesPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [editingRoleId, setEditingRoleId] = useState<number | null>(null);
-  const [openActionsId, setOpenActionsId] = useState<number | null>(null);
+  const [openActionsId, setOpenActionsId] = useState<string | number | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [form, setForm] = useState({
     name: "",
@@ -187,12 +201,6 @@ export function RolesPage() {
 
   useEffect(() => {
     load();
-  }, []);
-
-  useEffect(() => {
-    const close = () => setOpenActionsId(null);
-    document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
   }, []);
 
   const editingRole = editingRoleId ? roles.find((r) => r.id === editingRoleId) : null;
@@ -356,14 +364,14 @@ export function RolesPage() {
     setForm((prev) => ({ ...prev, permissions: next }));
   };
 
-  if (loading || !registry) return <p>Loading roles...</p>;
+  if (loading || !registry) return <SettingsPageSkeleton rows={5} />;
 
   const authorityOn =
     me?.feature_flags?.user_authority_classes_v1 === true || me?.authority_classes_enabled === true;
 
   return (
     <div className="space-y-4">
-      <h1 style={{ marginTop: 0 }}>Roles</h1>
+      <AppPageHeader title="Roles" description="Create roles and choose what each one can open and change." />
 
       {authorityOn ? (
         <div className="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
@@ -397,7 +405,7 @@ export function RolesPage() {
 
       <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-surface-raised p-4 space-y-3">
         <h2 className="font-semibold text-text-primary text-sm">{editingRoleId ? "Edit role" : "Add role"}</h2>
-        <p className="text-xs text-text-muted">Fields marked with ** are mandatory.</p>
+        <p className="text-xs text-text-muted">Fields marked with * are mandatory.</p>
         {readOnly && (
           <div className="rounded border border-border bg-surface-subtle px-3 py-2 text-sm text-text-secondary">
             The <strong>admin</strong> role is fully enabled and cannot be edited here.
@@ -408,7 +416,7 @@ export function RolesPage() {
             value={form.name}
             onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
             className="rounded border border-border px-3 py-2 text-sm"
-            placeholder="System name (e.g. merch_manager) **"
+            placeholder="System name (e.g. merch_manager) *"
             required
             disabled={!!editingRoleId || readOnly}
           />
@@ -416,7 +424,7 @@ export function RolesPage() {
             value={form.display_name}
             onChange={(e) => setForm((prev) => ({ ...prev, display_name: e.target.value }))}
             className="rounded border border-border px-3 py-2 text-sm"
-            placeholder="Display name **"
+            placeholder="Display name *"
             required
             disabled={readOnly}
           />
@@ -445,9 +453,9 @@ export function RolesPage() {
           Module <strong>Access</strong> gates the whole module; sub-permissions apply when Access is on.
         </p>
 
-        <div className="overflow-x-auto rounded border border-border bg-white">
+        <div className="max-h-[70vh] overflow-auto rounded border border-border bg-surface-raised">
           <table className="min-w-full border-collapse text-xs">
-            <thead>
+            <thead className="sticky top-0 z-[2] bg-surface-subtle">
               <tr className="border-b border-border bg-surface-subtle text-left">
                 <th className="p-2 font-semibold text-text-primary">Module / area</th>
                 <th className="p-2 font-semibold text-text-primary w-16">Access</th>
@@ -620,62 +628,50 @@ export function RolesPage() {
         </div>
       </form>
 
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
-        <thead>
-          <tr className="border-b-2 border-border text-left">
-            <th style={{ padding: 8 }}>Name</th>
-            <th style={{ padding: 8 }}>Display name</th>
-            <th style={{ padding: 8 }}>Enabled permissions</th>
-            <th style={{ padding: 8 }}>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {roles.map((r) => (
-            <tr key={r.id} className="border-b border-border">
-              <td style={{ padding: 8 }}>{r.name}</td>
-              <td style={{ padding: 8 }}>{r.display_name}</td>
-              <td style={{ padding: 8 }}>{Object.keys(r.permissions || {}).length}</td>
-              <td style={{ padding: 8 }}>
-                <div className="relative inline-block" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    type="button"
-                    onClick={() => setOpenActionsId(openActionsId === r.id ? null : r.id)}
-                    className="rounded-lg border border-border px-2.5 py-1 text-xs text-text-secondary hover:bg-surface-subtle"
-                  >
-                    Actions
-                  </button>
-                  {openActionsId === r.id && (
-                    <div className="absolute right-0 z-10 mt-1 w-36 rounded-lg border border-border bg-surface-raised p-1 shadow-lg">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          startEdit(r);
-                          setOpenActionsId(null);
-                        }}
-                        className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-text-secondary hover:bg-surface-subtle"
-                      >
-                        {r.name.toLowerCase() === "admin" ? "View" : "Edit"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          handleDelete(r);
-                          setOpenActionsId(null);
-                        }}
-                        disabled={r.name.toLowerCase() === "admin"}
-                        title={r.name.toLowerCase() === "admin" ? "Admin role cannot be deleted" : undefined}
-                        className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-status-danger-foreground hover:bg-status-danger-subtle disabled:opacity-50 disabled:pointer-events-none"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <div className={listPageTableCardClass}>
+        <div className="overflow-x-auto">
+          <table className={`${listTableBaseClass} min-w-[32rem]`}>
+            <thead className={listTableTheadClass}>
+              <tr>
+                <th className={listTableThClass}>Name</th>
+                <th className={listTableThClass}>Display name</th>
+                <th className={listTableThClass}>Enabled permissions</th>
+                <th className={listTableThRightClass}>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {roles.length === 0 ? <SettingsTableEmpty colSpan={4} message="No roles yet." /> : null}
+              {roles.map((r) => {
+                const isAdmin = r.name.toLowerCase() === "admin";
+                return (
+                  <tr key={r.id} className={listTableTrClass}>
+                    <td className={listTableTdPrimaryClass}>{r.name}</td>
+                    <td className={listTableTdClass}>{r.display_name}</td>
+                    <td className={listTableTdClass}>{Object.keys(r.permissions || {}).length}</td>
+                    <td className={`${listTableTdClass} text-right whitespace-nowrap`}>
+                      <SettingsActionsMenu
+                        rowId={r.id}
+                        openId={openActionsId}
+                        onOpenChange={setOpenActionsId}
+                        items={[
+                          { key: "edit", label: isAdmin ? "View" : "Edit", onClick: () => startEdit(r) },
+                          {
+                            key: "delete",
+                            label: "Delete",
+                            danger: true,
+                            disabled: isAdmin,
+                            onClick: () => void handleDelete(r),
+                          },
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }

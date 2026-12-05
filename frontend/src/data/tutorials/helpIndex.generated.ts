@@ -1965,7 +1965,7 @@ export const tutorialHelpIndex: TutorialHelpEntry[] = [
     "summary": "Turn on kpi_engine_v1, open Operations → KPI cockpit, seed definitions, then read cards with status, freshness and evidence drill-down.",
     "relatedAppRoutes": [
       "/app/kpi",
-      "/app/settings/configuration"
+      "/app/settings/config"
     ]
   },
   {
@@ -1994,7 +1994,7 @@ export const tutorialHelpIndex: TutorialHelpEntry[] = [
   {
     "id": "settings-configuration",
     "title": "Configuration: company details and feature switches",
-    "summary": "Edit company name and type, then switch modules on or off using the Essential / More features / All features view, and click Save configuration.",
+    "summary": "Use the category rail and search to find switches, choose Essential / More / All, then Save configuration from the sticky bar.",
     "relatedAppRoutes": [
       "/app/settings/config"
     ]

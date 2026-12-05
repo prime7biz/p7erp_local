@@ -121,7 +121,8 @@ switch ($Command) {
                 $path -match '\.(pem|key|p12|pfx)$' -or
                 $path -match '(^|/)(backend/media|frontend/dist|node_modules|__pycache__|\.pytest_cache)(/|$)' -or
                 $path -match '\.(dump|sql|sql\.gz|bak)$' -or
-                $path -match '(^|/)backups?/'
+                # Plural dump dir only (e.g. backups/db). Do not match UI paths like settings/backup/.
+                $path -match '(^|/)backups/'
             })
             if ($forbidden.Count -gt 0) {
                 Write-Output 'Files that must never be committed:'

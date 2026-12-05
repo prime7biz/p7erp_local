@@ -5,6 +5,8 @@ import {
   requestDataExport,
   type DataExportJob,
 } from "@/api/freemium";
+import { listPageTableCardClass, listTableBaseClass, listTableTheadClass, listTableThClass, listTableThRightClass, listTableTdClass, listTableTrClass } from "@/components/app/listPageLayout";
+import { SettingsActionsMenu } from "@/pages/settings/components/SettingsActionsMenu";
 import { saveBlob } from "@/lib/fileSave";
 import { logApiError } from "@/utils/logApiError";
 
@@ -80,7 +82,7 @@ export function DataPortabilityCard() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-border bg-surface-raised p-4 text-sm text-text-secondary space-y-2">
+      <div className="max-w-2xl rounded-lg border border-border bg-surface-raised p-4 text-sm text-text-secondary space-y-2">
         <h3 className="text-sm font-semibold text-text-primary">Data ownership &amp; portability</h3>
         <ul className="list-disc space-y-1 pl-5">
           <li>Your company data belongs to your company.</li>
@@ -97,13 +99,13 @@ export function DataPortabilityCard() {
         </p>
       </div>
 
-      <div className="rounded-xl border border-border bg-surface-raised p-4 space-y-3">
+      <div className="space-y-3 rounded-lg border border-border bg-surface-raised p-4">
         <h3 className="text-sm font-semibold text-text-primary">Export your data</h3>
         <p className="text-xs text-text-muted">
           Sensitive HR columns are included only when your role already has payroll or identity permission. Re-enter
           your password to start an export.
         </p>
-        <label className="block text-sm space-y-1">
+        <label className="block max-w-md text-sm space-y-1">
           <span className="text-text-secondary">Your password</span>
           <input
             type="password"
@@ -117,7 +119,7 @@ export function DataPortabilityCard() {
           type="button"
           onClick={startExport}
           disabled={busy || !password.trim()}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+          className="rounded-lg bg-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary-foreground disabled:opacity-60"
         >
           {busy ? "Requesting..." : "Request data export"}
         </button>
@@ -133,55 +135,41 @@ export function DataPortabilityCard() {
         ) : jobs.length === 0 ? (
           <p className="text-sm text-text-muted">No exports requested yet.</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead className="bg-surface-subtle text-left text-text-muted">
+          <div className={`${listPageTableCardClass} overflow-x-auto`}>
+            <table className={`${listTableBaseClass} min-w-full`}>
+              <thead className={listTableTheadClass}>
                 <tr>
-                  <th className="px-3 py-2">Requested</th>
-                  <th className="px-3 py-2">Status</th>
-                  <th className="px-3 py-2">Size</th>
-                  <th className="px-3 py-2 text-right">Actions</th>
+                  <th className={listTableThClass}>Requested</th>
+                  <th className={listTableThClass}>Status</th>
+                  <th className={listTableThClass}>Size</th>
+                  <th className={listTableThRightClass}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {jobs.map((job) => (
-                  <tr key={job.id} className="border-t border-border">
-                    <td className="px-3 py-2">
+                  <tr key={job.id} className={listTableTrClass}>
+                    <td className={listTableTdClass}>
                       {job.created_at ? new Date(job.created_at).toLocaleString() : `#${job.id}`}
                     </td>
-                    <td className="px-3 py-2">
+                    <td className={listTableTdClass}>
                       {STATUS_LABEL[job.status] ?? job.status}
                       {job.status === "failed" && job.error_message ? ` - ${job.error_message}` : ""}
                     </td>
-                    <td className="px-3 py-2">{formatBytes(job.byte_size)}</td>
-                    <td className="px-3 py-2 text-right">
-                      <div className="relative inline-block text-left">
-                        <button
-                          type="button"
-                          className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-50"
-                          aria-haspopup="menu"
-                          aria-expanded={openActionsId === job.id}
-                          onClick={() => setOpenActionsId(openActionsId === job.id ? null : job.id)}
-                        >
-                          Actions
-                        </button>
-                        {openActionsId === job.id && (
-                          <div
-                            role="menu"
-                            className="absolute right-0 z-10 mt-1 w-36 rounded-lg border border-gray-200 bg-white p-1 shadow-lg"
-                          >
-                            <button
-                              type="button"
-                              role="menuitem"
-                              disabled={job.status !== "ready"}
-                              className="block w-full rounded-md px-2 py-1.5 text-left text-xs text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                              onClick={() => void download(job)}
-                            >
-                              Download
-                            </button>
-                          </div>
-                        )}
-                      </div>
+                    <td className={listTableTdClass}>{formatBytes(job.byte_size)}</td>
+                    <td className={`${listTableTdClass} text-right`}>
+                      <SettingsActionsMenu
+                        rowId={job.id}
+                        openId={openActionsId}
+                        onOpenChange={(id) => setOpenActionsId(id as number | null)}
+                        items={[
+                          {
+                            key: "download",
+                            label: "Download",
+                            disabled: job.status !== "ready",
+                            onClick: () => void download(job),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

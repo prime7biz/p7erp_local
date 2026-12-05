@@ -100,6 +100,7 @@ export function AppBottomNav({
   canViewConfidentialReports,
   authorityClassesEnabled,
   moduleGrants,
+  roleName,
 }: {
   tenantType: TenantType;
   /** From Production setup; gates optional units (knitting, dyeing, …) in the mobile “More” menu. */
@@ -110,6 +111,7 @@ export function AppBottomNav({
   canViewConfidentialReports?: boolean;
   authorityClassesEnabled?: boolean;
   moduleGrants?: string[] | null;
+  roleName?: string | null;
 }) {
   const location = useLocation();
   const { setWidgetOpen } = useAiChatContext();
@@ -136,6 +138,7 @@ export function AppBottomNav({
         canViewConfidentialReports,
         authorityClassesEnabled,
         moduleGrants,
+        roleName,
       }),
     [
       tenantType,
@@ -145,6 +148,7 @@ export function AppBottomNav({
       canViewConfidentialReports,
       authorityClassesEnabled,
       moduleGrants,
+      roleName,
     ],
   );
 

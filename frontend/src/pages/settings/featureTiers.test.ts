@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { hiddenEnabledCount, tierVisible } from "./featureTiers";
+import { CONFIG_CATALOG } from "./configuration/configCatalog";
+import { TIER_KEYS, hiddenEnabledCount, tierVisible } from "./featureTiers";
 
 describe("feature tiers", () => {
   it("shows sections up to the selected tier", () => {
@@ -37,6 +38,15 @@ describe("feature tiers", () => {
   it("lists the Manufacturing Intelligence forward plan switch in the More tier", () => {
     expect(hiddenEnabledCount({ mfg_advanced_planning_v1: true }, "essential")).toBe(1);
     expect(hiddenEnabledCount({ mfg_advanced_planning_v1: true }, "more")).toBe(0);
+  });
+
+  it("derives TIER_KEYS from the catalog and never counts essential switches", () => {
+    const more = CONFIG_CATALOG.filter((s) => s.tier === "more").length;
+    const all = CONFIG_CATALOG.filter((s) => s.tier === "all").length;
+    expect(TIER_KEYS.more).toHaveLength(more);
+    expect(TIER_KEYS.all).toHaveLength(all);
+    expect(TIER_KEYS.more).not.toContain("voucher_entry_assist_enabled");
+    expect(hiddenEnabledCount({ voucher_entry_assist_enabled: true, trade_enabled: true }, "essential")).toBe(0);
   });
 
   it("lists the Finance Control Tower switch in the More tier", () => {

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type MySignature } from "@/api/client";
 import { AppPageHeader } from "@/components/app/AppPageHeader";
+import { listPageRootClass } from "@/components/app/listPageLayout";
+import { SettingsFormSkeleton } from "@/pages/settings/components/SettingsPageSkeleton";
 import { useSecureImageState } from "@/hooks/useSecureImage";
 import { logApiError } from "@/utils/logApiError";
 
@@ -95,10 +97,10 @@ export function MySignaturePage() {
     }
   };
 
-  if (loading) return <p className="p-4 text-sm text-text-muted">Loading your signature...</p>;
+  if (loading) return <SettingsFormSkeleton />;
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className={`${listPageRootClass} max-w-2xl`}>
       <AppPageHeader
         title="My Signature"
         description="When you check, approve or post a voucher, delivery challan, gate pass, GRN or other document, your name, designation, date and signature image are printed in its signature block."
@@ -142,7 +144,7 @@ export function MySignaturePage() {
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          className="rounded-lg bg-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary-foreground disabled:opacity-50"
         >
           {saving ? "Saving…" : "Save designation"}
         </button>
@@ -179,7 +181,7 @@ export function MySignaturePage() {
             type="button"
             disabled={uploading}
             onClick={() => fileInputRef.current?.click()}
-            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+            className="rounded-lg bg-brand-primary px-4 py-2 text-sm font-semibold text-brand-primary-foreground disabled:opacity-50"
           >
             {uploading ? "Working…" : signature?.signature_image_url ? "Replace image" : "Upload image"}
           </button>

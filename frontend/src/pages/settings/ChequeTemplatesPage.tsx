@@ -1,5 +1,19 @@
 import { useEffect, useState } from "react";
 import { api, type SettingsChequeTemplateRow } from "@/api/client";
+import { AppPageHeader } from "@/components/app/AppPageHeader";
+import {
+  listPageErrorClass,
+  listPageRootClass,
+  listPageTableCardClass,
+  listTableBaseClass,
+  listTableTheadClass,
+  listTableThClass,
+  listTableTdClass,
+  listTableTdPrimaryClass,
+  listTableTrClass,
+} from "@/components/app/listPageLayout";
+import { SettingsPageSkeleton } from "@/pages/settings/components/SettingsPageSkeleton";
+import { SettingsTableEmpty } from "@/pages/settings/components/SettingsTableEmpty";
 
 export function ChequeTemplatesPage() {
   const [items, setItems] = useState<SettingsChequeTemplateRow[]>([]);
@@ -14,39 +28,28 @@ export function ChequeTemplatesPage() {
       .finally(() => setLoading(false));
   }, []);
 
-  if (loading) return <p>Loading cheque templates...</p>;
+  if (loading) return <SettingsPageSkeleton rows={3} />;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold text-text-primary">Cheque Templates</h2>
-        <p className="text-sm text-text-muted">
-          Manage cheque print templates for payment vouchers.
-        </p>
-      </div>
-      {error && (
-        <div className="rounded-lg bg-status-danger-subtle border border-status-danger/20 px-4 py-3 text-sm text-status-danger-foreground">
-          {error}
-        </div>
-      )}
-      <div className="rounded-xl border border-border bg-surface-raised overflow-hidden">
+    <div className={listPageRootClass}>
+      <AppPageHeader title="Cheque Templates" description="Manage cheque print templates for payment vouchers." />
+      {error && <div className={listPageErrorClass}>{error}</div>}
+      <div className={`${listPageTableCardClass} overflow-x-auto`}>
         {items.length === 0 ? (
-          <div className="p-12 text-center text-text-muted">
-            No cheque templates yet. This feature will be available in a future release.
-          </div>
+          <SettingsTableEmpty message="No cheque templates yet. This feature will be available in a future release." />
         ) : (
-          <table className="min-w-full text-sm">
-            <thead className="bg-surface-subtle border-b border-border text-left text-text-muted">
+          <table className={`${listTableBaseClass} min-w-full`}>
+            <thead className={listTableTheadClass}>
               <tr>
-                <th className="py-2 px-4">Name</th>
-                <th className="py-2 px-4">Default</th>
+                <th className={listTableThClass}>Name</th>
+                <th className={listTableThClass}>Default</th>
               </tr>
             </thead>
             <tbody>
               {items.map((r) => (
-                <tr key={r.id} className="border-b border-border-subtle last:border-0">
-                  <td className="py-2 px-4 font-medium text-text-primary">{r.name}</td>
-                  <td className="py-2 px-4 text-text-secondary">{r.is_default ? "Yes" : "No"}</td>
+                <tr key={r.id} className={listTableTrClass}>
+                  <td className={listTableTdPrimaryClass}>{r.name}</td>
+                  <td className={listTableTdClass}>{r.is_default ? "Yes" : "No"}</td>
                 </tr>
               ))}
             </tbody>

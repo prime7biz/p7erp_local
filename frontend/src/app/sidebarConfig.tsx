@@ -59,8 +59,10 @@ import {
   GitBranch,
   Percent,
   PenLine,
+  Webhook,
 } from "lucide-react";
 import { getHrHub, hrHubHref, type HrHubId } from "@/components/hr/kit/hrHubs";
+import { canSeeBulkTenantOnboarding } from "@/pages/settings/settingsNavConfig";
 
 export type TenantTypeFilter = "manufacturer" | "buying_house" | "both";
 
@@ -85,6 +87,8 @@ export interface NavItem {
   requiresKnittingTenantFeature?: boolean;
   /** Hide when `me.feature_flags[this key] === false` (default-on flags such as `mis_reports_enabled`). */
   hideWhenFeatureFlagFalse?: string;
+  /** Show only for platform operators / platform-admin session (Bulk tenant onboarding). */
+  platformAdminOnly?: boolean;
 }
 
 /** Nested groups under a section (e.g. HR sub-menus). */
@@ -138,6 +142,7 @@ export function isNavItemVisibleForTenant(
   tenantType: TenantTypeFilter,
   enabledOptionalProductionUnits: string[],
   featureFlags?: Record<string, boolean | string | number | null> | null,
+  roleName?: string | null,
 ): boolean {
   const filter = item.visibleFor;
   if (filter && filter.length > 0) {
@@ -155,6 +160,7 @@ export function isNavItemVisibleForTenant(
     if (!featureFlags || featureFlags.knitting_enabled !== true) return false;
   }
   if (item.hideWhenFeatureFlagFalse && featureFlags?.[item.hideWhenFeatureFlagFalse] === false) return false;
+  if (item.platformAdminOnly && !canSeeBulkTenantOnboarding(roleName)) return false;
   return true;
 }
 
@@ -981,21 +987,33 @@ export const menuSections: MenuSection[] = [
     icon: Settings,
     hideInMobileMenu: true,
     items: [
+      { icon: Settings, label: "Overview", href: `${PREFIX}/settings`, exact: true },
       { icon: Wrench, label: "Configuration", href: `${PREFIX}/settings/config` },
-      { icon: Settings, label: "Settings", href: `${PREFIX}/settings` },
-      { icon: UserCog, label: "User Mgmt", href: `${PREFIX}/settings/users` },
+      { icon: UserCog, label: "Users", href: `${PREFIX}/settings/users` },
       { icon: PenLine, label: "My Signature", href: `${PREFIX}/my-signature` },
-      { icon: Shield, label: "Roles", href: `${PREFIX}/settings/roles` },
-      { icon: Building2, label: "Tenant", href: `${PREFIX}/settings/tenant` },
-      { icon: DollarSign, label: "Pricing", href: `${PREFIX}/settings/pricing` },
-      { icon: Activity, label: "User Activity", href: `${PREFIX}/settings/activity-logs` },
-      { icon: ExternalLink, label: "External access", href: `${PREFIX}/settings/external-access` },
+      { icon: Shield, label: "Roles & Permissions", href: `${PREFIX}/settings/roles` },
+      { icon: ShieldCheck, label: "My Permissions", href: `${PREFIX}/settings/my-permissions` },
+      { icon: Building2, label: "Tenant Profile", href: `${PREFIX}/settings/tenant` },
+      { icon: DollarSign, label: "Pricing & Billing", href: `${PREFIX}/settings/pricing` },
+      { icon: Activity, label: "Activity & Sessions", href: `${PREFIX}/settings/activity-logs` },
+      { icon: ExternalLink, label: "External Access", href: `${PREFIX}/settings/external-access` },
+      {
+        icon: Webhook,
+        label: "Outbound Webhooks",
+        href: `${PREFIX}/settings/outbound-webhooks`,
+        requiresFeatureFlag: "outbound_webhooks_v1",
+      },
       { icon: DollarSign, label: "Currency", href: `${PREFIX}/settings/currency` },
       { icon: HardDrive, label: "Backup & Restore", href: `${PREFIX}/settings/backup` },
-      { icon: ShieldCheck, label: "Statutory compliance", href: `${PREFIX}/settings/statutory-compliance` },
-      { icon: FileSpreadsheet, label: "Data import", href: `${PREFIX}/settings/data-import` },
-      { icon: Building2, label: "Bulk tenant onboarding", href: `${PREFIX}/settings/bulk-tenant-onboarding` },
+      { icon: ShieldCheck, label: "Statutory Compliance", href: `${PREFIX}/settings/statutory-compliance` },
+      { icon: FileSpreadsheet, label: "Data Import", href: `${PREFIX}/settings/data-import` },
       { icon: FileText, label: "Cheque Templates", href: `${PREFIX}/settings/cheque-templates` },
+      {
+        icon: Building2,
+        label: "Bulk Tenant Onboarding",
+        href: `${PREFIX}/settings/bulk-tenant-onboarding`,
+        platformAdminOnly: true,
+      },
     ],
   },
 ];
